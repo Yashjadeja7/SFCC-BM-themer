@@ -1,0 +1,13 @@
+# Build artifacts
+*.zip
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Node (only used for local tests, not part of the extension)
+node_modules/
+npm-debug.log*

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="popup.css">
+  <title>SFCC BM Themer</title>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <div class="title">BM Themer</div>
+        <div class="sub" id="hostLabel">—</div>
+      </div>
+    </div>
+    <label class="switch" title="Master on/off">
+      <input type="checkbox" id="masterToggle">
+      <span class="slider"></span>
+    </label>
+  </header>
+
+  <main id="panel">
+    <!-- Domain gate: add current BM / active chip -->
+    <section class="block" id="domainBlock">
+      <div id="domainStatus"></div>
+    </section>
+
+    <!-- Theme editor (only when the current BM is added) -->
+    <div id="editor" class="hidden">
+      <section class="block">
+        <div class="row-head">
+          <span class="label">Themes</span>
+          <span class="hint">click to apply</span>
+        </div>
+        <div class="presets" id="presetGrid"></div>
+        <button id="saveThemeBtn" class="ghost small-btn">＋ Save current look as a theme</button>
+      </section>
+
+      <section class="block">
+        <div class="row-head"><span class="label">Mode</span></div>
+        <div class="seg" id="modeSeg">
+          <button data-mode="light">☀ Light</button>
+          <button data-mode="dark">🌙 Dark</button>
+          <button data-mode="auto">🖥 Auto</button>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="ctl">
+          <label for="accent">Accent colour</label>
+          <input type="color" id="accent">
+        </div>
+
+        <div class="ctl toggle-ctl">
+          <label for="headerGradient">Gradient header bar</label>
+          <label class="switch small"><input type="checkbox" id="headerGradient"><span class="slider"></span></label>
+        </div>
+
+        <div id="gradRow">
+          <div class="ctl">
+            <label>Gradient stops</label>
+            <div class="pair">
+              <input type="color" id="gradFrom" title="From">
+              <span class="arrow">→</span>
+              <input type="color" id="gradTo" title="To">
+            </div>
+          </div>
+          <div class="ctl">
+            <label for="gradAngle">Angle <span id="gradAngleVal" class="mono">100°</span></label>
+            <input type="range" id="gradAngle" min="0" max="360" step="5">
+          </div>
+          <div class="grad-preview" id="gradPreview"></div>
+        </div>
+
+        <div class="ctl" id="tintRow">
+          <label for="surfaceTint">Page tint (light)</label>
+          <input type="color" id="surfaceTint">
+        </div>
+
+        <div class="ctl" id="darkRow">
+          <label for="darkSurface">Dark base (dark)</label>
+          <input type="color" id="darkSurface">
+        </div>
+
+        <div class="ctl toggle-ctl">
+          <label for="pageWash">Subtle page wash</label>
+          <label class="switch small"><input type="checkbox" id="pageWash"><span class="slider"></span></label>
+        </div>
+
+        <div class="ctl">
+          <label for="radius">Corner rounding <span id="radiusVal" class="mono">8px</span></label>
+          <input type="range" id="radius" min="0" max="20" step="1">
+        </div>
+      </section>
+
+      <section class="block">
+        <details id="sectionsWrap">
+          <summary><span class="label">Custom section colours</span><span class="hint">pick per region</span></summary>
+          <p class="note-sm">Turn on a region to paint it your own colour. Text contrast is handled automatically.</p>
+          <div class="sections" id="sectionGrid"></div>
+        </details>
+      </section>
+
+      <section class="block">
+        <div class="ctl toggle-ctl">
+          <label for="autoContrast">Auto-fix contrast <span class="hint">(dark mode)</span></label>
+          <label class="switch small"><input type="checkbox" id="autoContrast"><span class="slider"></span></label>
+        </div>
+        <p class="note-sm">Repairs any leftover unreadable spots on screens the theme doesn't fully cover.</p>
+      </section>
+    </div>
+
+    <!-- Manage domains + sharing (always available) -->
+    <section class="block">
+      <details id="manageWrap">
+        <summary><span class="label">Manage domains &amp; sharing</span><span class="hint">team</span></summary>
+
+        <div class="sub-label">Your Business Managers</div>
+        <div id="domainList" class="domain-list"></div>
+        <div class="add-row">
+          <input type="text" id="addDomainInput" placeholder="add a BM host, e.g. abcd-001.my.commercecloud.salesforce.com">
+          <button id="addDomainBtn" class="chip-btn">Add</button>
+        </div>
+
+        <div class="sub-label" style="margin-top:14px;">Share themes with your team</div>
+        <p class="note-sm">Export copies your saved themes as a code. A teammate pastes it into Import. (Domains aren't shared — everyone adds their own.)</p>
+        <div class="share-row">
+          <button id="exportBtn" class="chip-btn wide">Copy themes</button>
+          <button id="importToggleBtn" class="chip-btn wide">Paste to import</button>
+        </div>
+        <div id="importArea" class="hidden">
+          <textarea id="importText" placeholder="Paste theme code here…"></textarea>
+          <button id="importBtn" class="chip-btn wide">Import themes</button>
+        </div>
+        <div id="shareMsg" class="share-msg"></div>
+      </details>
+    </section>
+
+    <p class="foot">Only the BM domains you add get themed. Use on your Dev/Staging profile.</p>
+  </main>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
