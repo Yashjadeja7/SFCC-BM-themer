@@ -8,7 +8,7 @@ Everything runs locally in your browser. It only injects CSS; it never reads, ch
 
 **Manifest V3 · no dependencies · no build step · [MIT](LICENSE)** · see the [changelog](CHANGELOG.md).
 
-> This is an independent, unofficial tool and is not affiliated with or endorsed by Salesforce. It's meant for **Dev/Staging** — keep it out of your Production browser profile.
+> This is an independent, unofficial tool and is not affiliated with or endorsed by Salesforce.
 
 ---
 
