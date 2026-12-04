@@ -3,6 +3,79 @@
 All notable changes to SFCC BM Themer. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] — 2026-12-03
+
+### Added
+- **Scan page** (popup → *Fix*). Lists the spots that are still hard to read
+  on the current BM screen (contrast ratio and where they are). *Show* outlines
+  them on the page; *Save all* keeps them fixed on that domain. Spots that
+  auto-fix contrast is already repairing can be saved too, so they stay fixed
+  without auto-fix.
+- **Pick element.** Click any element on the page and choose its text,
+  background or border colour from your theme's colours, with a live preview.
+  Saved fixes can be undone or cleared from the *Fix* tab.
+- **Report.** Copies the scan result plus suggested fix rules, to paste
+  into a GitHub issue. It includes the BM release and the screen's pipeline
+  name, but no host name, site id, query string or page text.
+- **Rule updates (opt-in, off by default).** Downloads a small list of fixes
+  for new BM screens from this repository's `rules/rules.json` at most once a
+  day, so a broken screen can be fixed for everyone without a new release.
+  Rules are data (selector + theme colour name), not CSS, and are checked
+  before use; nothing is sent with the download. See `rules/README.md`.
+
+### Fixed
+- **Dark mode on BM 26.x.** Business Manager now ships SLDS 2 `light-dark()`
+  colour tokens, so dark mode was picking up Salesforce's own pure-black
+  surfaces (e.g. Page Designer list rows). Those tokens are now pinned to your
+  theme's dark base; accent text/borders are dark-aware.
+- Campaigns / Site Preferences / Jobs grids: unreadable dark-blue column
+  headers, white row-menu and pager buttons, too-dark red "No" / "job invalid"
+  text.
+- Legacy screens: light-grey table/tab/pager borders, the white spacer bar under
+  the product/content lock banner, low-contrast active "Simple" search tab.
+- Text colours from the header bar, icon rail and module menu (incl. custom
+  section colours) no longer leak into their dropdowns, popovers and flyouts.
+- Classic (non-LDS) screens now honour the gradient angle.
+- Header search box was dark text on a dark field with a gradient header in
+  dark mode.
+- Status banners: SLDS toasts keep their own white text; the light scoped
+  notification becomes a dark panel instead of dark-on-dark text.
+- Light mode pins `color-scheme: light`, so BM's `light-dark()` tokens can't flip.
+- Auto-fix contrast picks light or dark text by real contrast ratio (mid-tone
+  backgrounds used to get the wrong one).
+
+### Changed
+- **Popup redesign.** Neutral look that follows your system light/dark setting,
+  with one blue accent. A live preview at the top shows your BM in the current
+  theme (header, rail, menu, card, link, button, section colours). Three tabs:
+  *Theme* (mode, picture tiles for every theme, Customize and Section colours
+  folded away), *Fix* (scan, pick, saved fixes, auto-fix, rule updates) and
+  *Domains* (your BMs and theme sharing). Far less text: explanations moved
+  into hover tips. Keyboard: tabs and the theme grid use arrow keys; Delete
+  removes a saved theme. Removing a domain or deleting a theme shows an Undo
+  toast instead of a confirm dialog.
+- **Readable accents everywhere.** Button text is picked by WCAG contrast
+  (orange, amber, green and light accents now get dark text), links and focus
+  rings are nudged until they reach 4.5:1 / 3:1 on the page, and brand-button
+  hover always moves away from the text colour. Header text is checked along
+  the whole gradient, not just its two ends.
+- Preset tweaks for contrast: Grape and Forest gradients end darker, Sunset
+  uses deeper orange → pink, Cotton Candy is a pastel pink → lavender with dark
+  text, Ocean / Forest / Midnight / Cyberpunk accents are slightly deeper, and
+  light page tints separate cards from the page more clearly. Domains keep
+  their saved look until you re-pick a preset.
+- Dark mode surfaces follow Salesforce's own hierarchy (card, page and modal
+  headers share the card colour; table headers sit one step down), borders
+  and form-field edges are more visible, selected rows use a soft accent tint,
+  and disabled buttons look disabled.
+- Row hover/stripes skip legacy layout rows that wrap a whole nested table.
+- Badges and pills keep their pill shape; button groups keep square inner edges.
+
+### Security
+- Theme values (incl. imported share codes) are validated — colours must be
+  `#rrggbb`, enums/numbers are clamped — before they reach the generated CSS.
+- The popup no longer builds HTML from theme names or host names.
+
 ## [2.0.0] — 2026-08-24
 
 ### Added

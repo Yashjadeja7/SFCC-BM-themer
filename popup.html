@@ -7,139 +7,217 @@
   <title>SFCC BM Themer</title>
 </head>
 <body>
+  <!-- Icons used across the popup -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-scan" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.2 10.2 13.5 13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-pick" viewBox="0 0 16 16"><path d="M3 2.5 12.5 7 8.4 8.4 7 12.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.6 8.6 12.5 12.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 4 2.5 7l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 7h6.5a4 4 0 0 1 0 8H7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.5 4.5h11M6.5 4.5V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1.5M4 4.5l.7 8.6a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M12 1.8v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.6 10.1A6 6 0 0 1 5.9 2.4a6 6 0 1 0 7.7 7.7z" fill="currentColor"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.3 8.2 7.2 10l3.5-3.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.5" r=".9" fill="currentColor"/></symbol>
+  </svg>
+
   <header class="top">
-    <div class="brand">
-      <span class="dot"></span>
-      <div>
-        <div class="title">BM Themer</div>
-        <div class="sub" id="hostLabel">—</div>
-      </div>
+    <img class="mark" src="icons/icon48.png" alt="" width="22" height="22">
+    <div class="brand-text">
+      <div class="title">BM Themer</div>
+      <div class="sub" id="hostLabel">&nbsp;</div>
     </div>
-    <label class="switch" title="Master on/off">
-      <input type="checkbox" id="masterToggle">
-      <span class="slider"></span>
+    <label class="switch" title="Turn theming on or off for every Business Manager">
+      <input type="checkbox" id="masterToggle" role="switch" aria-label="Theming">
+      <span class="slider" aria-hidden="true"></span>
     </label>
   </header>
 
   <main id="panel">
-    <!-- Domain gate: add current BM / active chip -->
-    <section class="block" id="domainBlock">
-      <div id="domainStatus"></div>
+    <!-- Master switch is off -->
+    <section class="state empty hidden" id="stateOff">
+      <h1 class="empty-title">Theming is off</h1>
+      <p class="empty-text">Your domains and themes are kept.</p>
+      <button type="button" id="turnOnBtn" class="btn primary">Turn on</button>
     </section>
 
-    <!-- Theme editor (only when the current BM is added) -->
-    <div id="editor" class="hidden">
-      <section class="block">
-        <div class="row-head">
-          <span class="label">Themes</span>
-          <span class="hint">click to apply</span>
-        </div>
-        <div class="presets" id="presetGrid"></div>
-        <button id="saveThemeBtn" class="ghost small-btn">＋ Save current look as a theme</button>
-      </section>
+    <!-- Active tab isn't a Business Manager -->
+    <section class="state empty hidden" id="stateNoBm">
+      <h1 class="empty-title">Open a Business Manager</h1>
+      <p class="empty-text">Then click the icon again to theme it.</p>
+    </section>
 
-      <section class="block">
-        <div class="row-head"><span class="label">Mode</span></div>
-        <div class="seg" id="modeSeg">
-          <button data-mode="light">☀ Light</button>
-          <button data-mode="dark">🌙 Dark</button>
-          <button data-mode="auto">🖥 Auto</button>
-        </div>
-      </section>
-
-      <section class="block">
-        <div class="ctl">
-          <label for="accent">Accent colour</label>
-          <input type="color" id="accent">
-        </div>
-
-        <div class="ctl toggle-ctl">
-          <label for="headerGradient">Gradient header bar</label>
-          <label class="switch small"><input type="checkbox" id="headerGradient"><span class="slider"></span></label>
-        </div>
-
-        <div id="gradRow">
-          <div class="ctl">
-            <label>Gradient stops</label>
-            <div class="pair">
-              <input type="color" id="gradFrom" title="From">
-              <span class="arrow">→</span>
-              <input type="color" id="gradTo" title="To">
+    <!-- Preview of the look: current theme on an added BM, or the look a new BM would get -->
+    <section class="hero hidden" id="hero" aria-label="Preview">
+      <div class="mock" id="mock" aria-hidden="true">
+        <div class="mk-hdr"><span class="mk-logo"></span><span class="mk-search"></span><span class="mk-dot"></span></div>
+        <div class="mk-main">
+          <div class="mk-rail"><i></i><i></i><i></i><i></i></div>
+          <div class="mk-menu"><i></i><i></i><i></i></div>
+          <div class="mk-page">
+            <div class="mk-card">
+              <b class="mk-h"></b>
+              <i class="mk-t w1"></i><i class="mk-t w2"></i>
+              <span class="mk-row"><span class="mk-link"></span><span class="mk-btn"></span></span>
             </div>
           </div>
+        </div>
+      </div>
+      <div class="hero-bar" id="heroActive">
+        <span class="hero-name"><span id="themeName">&nbsp;</span><span class="hero-mode" id="themeMode"></span></span>
+        <button type="button" id="removeCurrentBtn" class="icon-btn" title="Stop theming this Business Manager" aria-label="Stop theming this Business Manager"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <div class="hero-bar add hidden" id="heroAdd">
+        <button type="button" id="addCurrentBtn" class="btn primary block">Theme this Business Manager</button>
+      </div>
+    </section>
+
+    <!-- Tabs (added BM only) -->
+    <nav class="tabs hidden" id="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" id="tab-look" aria-controls="panel-look" data-tab="look">Theme</button>
+      <button type="button" role="tab" id="tab-fix" aria-controls="panel-fix" data-tab="fix">Fix <span class="count hidden" id="fixCount"></span></button>
+      <button type="button" role="tab" id="tab-manage" aria-controls="panel-manage" data-tab="manage">Domains <span class="count" id="domainCount"></span></button>
+    </nav>
+
+    <!-- ===== Theme ===== -->
+    <section class="panel hidden" id="panel-look" role="tabpanel" aria-labelledby="tab-look">
+      <div class="seg" id="modeSeg" role="group" aria-label="Mode">
+        <button type="button" data-mode="light" aria-pressed="false"><svg><use href="#i-sun"/></svg>Light</button>
+        <button type="button" data-mode="dark" aria-pressed="false"><svg><use href="#i-moon"/></svg>Dark</button>
+        <button type="button" data-mode="auto" aria-pressed="false" title="Follow your system setting"><svg><use href="#i-auto"/></svg>Auto</button>
+      </div>
+
+      <div class="group-head">
+        <span class="label" id="themesLabel">Themes</span>
+        <span class="peek" id="presetPeek" aria-hidden="true"></span>
+      </div>
+      <div class="presets" id="presetGrid" role="group" aria-labelledby="themesLabel"></div>
+      <div id="saveThemeRow" class="inline-form hidden">
+        <input type="text" id="saveThemeName" class="text-input" placeholder="Theme name" maxlength="24" aria-label="Theme name">
+        <button type="button" id="saveThemeGo" class="btn primary">Save</button>
+        <button type="button" id="saveThemeCancel" class="icon-btn" title="Cancel" aria-label="Cancel"><svg><use href="#i-x"/></svg></button>
+      </div>
+
+      <details id="customizeWrap" class="fold">
+        <summary><span class="label">Customize</span><span class="fold-peek" id="customPeek" aria-hidden="true"></span></summary>
+        <div class="fold-body">
           <div class="ctl">
-            <label for="gradAngle">Angle <span id="gradAngleVal" class="mono">100°</span></label>
-            <input type="range" id="gradAngle" min="0" max="360" step="5">
+            <label for="accent">Accent</label>
+            <input type="color" id="accent">
           </div>
-          <div class="grad-preview" id="gradPreview"></div>
+          <div class="ctl">
+            <label for="headerGradient">Header gradient</label>
+            <label class="switch small"><input type="checkbox" id="headerGradient" role="switch"><span class="slider" aria-hidden="true"></span></label>
+          </div>
+          <div id="gradRow" class="grad-ctl">
+            <div class="grad-edit">
+              <input type="color" id="gradFrom" title="Start colour" aria-label="Gradient start colour">
+              <div class="grad-preview" id="gradPreview" aria-hidden="true"></div>
+              <input type="color" id="gradTo" title="End colour" aria-label="Gradient end colour">
+            </div>
+            <div class="ctl">
+              <label for="gradAngle">Angle</label>
+              <span class="range"><input type="range" id="gradAngle" min="0" max="360" step="5"><output id="gradAngleVal" class="val">100°</output></span>
+            </div>
+          </div>
+          <div class="ctl" id="tintRow">
+            <label for="surfaceTint">Page tint</label>
+            <input type="color" id="surfaceTint">
+          </div>
+          <div class="ctl" id="darkRow">
+            <label for="darkSurface">Dark base</label>
+            <input type="color" id="darkSurface">
+          </div>
+          <div class="ctl">
+            <label for="pageWash" title="A faint gradient behind the content area">Page wash</label>
+            <label class="switch small"><input type="checkbox" id="pageWash" role="switch"><span class="slider" aria-hidden="true"></span></label>
+          </div>
+          <div class="ctl">
+            <label for="radius">Corners</label>
+            <span class="range"><input type="range" id="radius" min="0" max="20" step="1"><output id="radiusVal" class="val">8px</output></span>
+          </div>
         </div>
+      </details>
 
-        <div class="ctl" id="tintRow">
-          <label for="surfaceTint">Page tint (light)</label>
-          <input type="color" id="surfaceTint">
-        </div>
-
-        <div class="ctl" id="darkRow">
-          <label for="darkSurface">Dark base (dark)</label>
-          <input type="color" id="darkSurface">
-        </div>
-
-        <div class="ctl toggle-ctl">
-          <label for="pageWash">Subtle page wash</label>
-          <label class="switch small"><input type="checkbox" id="pageWash"><span class="slider"></span></label>
-        </div>
-
-        <div class="ctl">
-          <label for="radius">Corner rounding <span id="radiusVal" class="mono">8px</span></label>
-          <input type="range" id="radius" min="0" max="20" step="1">
-        </div>
-      </section>
-
-      <section class="block">
-        <details id="sectionsWrap">
-          <summary><span class="label">Custom section colours</span><span class="hint">pick per region</span></summary>
-          <p class="note-sm">Turn on a region to paint it your own colour. Text contrast is handled automatically.</p>
+      <details id="sectionsWrap" class="fold">
+        <summary title="Paint parts of BM your own colour. Text contrast is handled for you."><span class="label">Section colours</span><span class="count hidden" id="sectionsCount"></span></summary>
+        <div class="fold-body">
           <div class="sections" id="sectionGrid"></div>
-        </details>
-      </section>
-
-      <section class="block">
-        <div class="ctl toggle-ctl">
-          <label for="autoContrast">Auto-fix contrast <span class="hint">(dark mode)</span></label>
-          <label class="switch small"><input type="checkbox" id="autoContrast"><span class="slider"></span></label>
         </div>
-        <p class="note-sm">Repairs any leftover unreadable spots on screens the theme doesn't fully cover.</p>
-      </section>
-    </div>
-
-    <!-- Manage domains + sharing (always available) -->
-    <section class="block">
-      <details id="manageWrap">
-        <summary><span class="label">Manage domains &amp; sharing</span><span class="hint">team</span></summary>
-
-        <div class="sub-label">Your Business Managers</div>
-        <div id="domainList" class="domain-list"></div>
-        <div class="add-row">
-          <input type="text" id="addDomainInput" placeholder="add a BM host, e.g. abcd-001.my.commercecloud.salesforce.com">
-          <button id="addDomainBtn" class="chip-btn">Add</button>
-        </div>
-
-        <div class="sub-label" style="margin-top:14px;">Share themes with your team</div>
-        <p class="note-sm">Export copies your saved themes as a code. A teammate pastes it into Import. (Domains aren't shared — everyone adds their own.)</p>
-        <div class="share-row">
-          <button id="exportBtn" class="chip-btn wide">Copy themes</button>
-          <button id="importToggleBtn" class="chip-btn wide">Paste to import</button>
-        </div>
-        <div id="importArea" class="hidden">
-          <textarea id="importText" placeholder="Paste theme code here…"></textarea>
-          <button id="importBtn" class="chip-btn wide">Import themes</button>
-        </div>
-        <div id="shareMsg" class="share-msg"></div>
       </details>
     </section>
 
-    <p class="foot">Only the BM domains you add get themed. Use on your Dev/Staging profile.</p>
+    <!-- ===== Fix ===== -->
+    <section class="panel hidden" id="panel-fix" role="tabpanel" aria-labelledby="tab-fix">
+      <div class="tools">
+        <button type="button" id="scanBtn" class="tool" title="Find hard-to-read text on this screen">
+          <svg><use href="#i-scan"/></svg><span id="scanLabel">Scan page</span>
+        </button>
+        <button type="button" id="pickBtn" class="tool" title="Click any element on the page to recolour it">
+          <svg><use href="#i-pick"/></svg><span>Pick element</span>
+        </button>
+      </div>
+
+      <div id="scanResult" class="result hidden" role="status" aria-live="polite">
+        <div class="result-head" id="scanHead"></div>
+        <ul id="scanList" class="issues"></ul>
+        <div id="scanActions" class="result-actions"></div>
+      </div>
+
+      <div id="fixesRow" class="saved hidden">
+        <span class="saved-text" id="fixesText"></span>
+        <button type="button" id="fixesUndo" class="icon-btn" title="Undo the last saved fix" aria-label="Undo the last saved fix"><svg><use href="#i-undo"/></svg></button>
+        <button type="button" id="fixesClear" class="icon-btn danger" title="Remove all saved fixes for this domain" aria-label="Remove all saved fixes for this domain"><svg><use href="#i-trash"/></svg></button>
+      </div>
+
+      <div class="list">
+        <div class="list-row" title="Repairs leftover unreadable spots on screens the theme doesn't fully cover. Only acts in dark mode.">
+          <div class="lr-main">
+            <label for="autoContrast" class="lr-title">Auto-fix contrast</label>
+            <span class="lr-sub" id="autoContrastTag">Dark mode only</span>
+          </div>
+          <label class="switch small"><input type="checkbox" id="autoContrast" role="switch" aria-describedby="autoContrastTag"><span class="slider" aria-hidden="true"></span></label>
+        </div>
+        <div class="list-row" title="Downloads shared fixes for new BM screens from the project's GitHub once a day. Plain file download: nothing about you or your BM is sent.">
+          <div class="lr-main">
+            <label for="packToggle" class="lr-title">Rule updates</label>
+            <span class="lr-sub" id="packStatus" role="status" aria-live="polite"></span>
+          </div>
+          <button type="button" id="packCheck" class="icon-btn" title="Check for updates now" aria-label="Check for rule updates now"><svg><use href="#i-refresh"/></svg></button>
+          <label class="switch small"><input type="checkbox" id="packToggle" role="switch" aria-describedby="packStatus"><span class="slider" aria-hidden="true"></span></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Domains + sharing ===== -->
+    <section class="panel hidden" id="panel-manage" role="tabpanel" aria-labelledby="tab-manage">
+      <div class="group-head"><span class="label">Business Managers</span></div>
+      <div id="domainList" class="domain-list"></div>
+      <div class="inline-form">
+        <input type="text" id="addDomainInput" class="text-input" placeholder="Add a host, e.g. abcd-001.demandware.net" aria-label="Business Manager host to add" spellcheck="false" autocomplete="off">
+        <button type="button" id="addDomainBtn" class="icon-btn boxed" title="Add" aria-label="Add host"><svg><use href="#i-plus"/></svg></button>
+      </div>
+      <div id="domainMsg" class="form-msg" role="status" aria-live="polite"></div>
+
+      <div class="group-head" title="Share your saved themes as a code. Domains aren't included."><span class="label">Share themes</span></div>
+      <div class="pair">
+        <button type="button" id="exportBtn" class="btn">Copy code</button>
+        <button type="button" id="importToggleBtn" class="btn" aria-expanded="false" aria-controls="importArea">Import</button>
+      </div>
+      <div id="importArea" class="hidden">
+        <textarea id="importText" placeholder="Paste a theme code" aria-label="Theme code to import" spellcheck="false"></textarea>
+        <button type="button" id="importBtn" class="btn primary block">Import themes</button>
+      </div>
+      <div id="shareMsg" class="form-msg" role="status" aria-live="polite"></div>
+    </section>
   </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="shared.js"></script>
   <script src="popup.js"></script>
