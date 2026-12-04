@@ -459,6 +459,7 @@
       $("radius").value = t.radius;
       $("radiusVal").textContent = t.radius + "px";
       $("autoContrast").checked = !!c.autoContrast;
+      $("smoothNav").checked = settings.smoothNav !== false;
 
       const dark = isDark(t);
       $("gradRow").classList.toggle("hidden", !t.headerGradient);
@@ -778,6 +779,7 @@
     $("pageWash").addEventListener("change", (e) => setTheme("pageWash", e.target.checked));
     $("radius").addEventListener("input", (e) => { $("radiusVal").textContent = e.target.value + "px"; setTheme("radius", parseInt(e.target.value, 10)); });
     $("autoContrast").addEventListener("change", (e) => { const c = cfg(); if (c) { c.autoContrast = e.target.checked; save(); renderDomainList(); } });
+    $("smoothNav").addEventListener("change", (e) => { settings.smoothNav = e.target.checked; save(); });
 
     $("presetGrid").addEventListener("keydown", onPresetKeys);
     $("saveThemeGo").addEventListener("click", (e) => commitSaveTheme(viaKeyboard(e)));

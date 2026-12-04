@@ -12,6 +12,12 @@ Everything runs locally in your browser. It only injects CSS and never changes o
 
 ---
 
+## What's new in 2.2.0 — smooth page changes
+
+- **No more white flash between screens.** Each BM screen opens already themed, the old page fades into the new one, and a thin loading bar in your header colour shows while the next screen loads. Toggle it under **Fix → Smooth page changes**.
+- Dark mode: hovered tabs on order/product/customer screens and hovered options in dropdowns were light grey under light text; they're now dark and readable.
+- Works with the **Demandware With Ease** extension: its smart search (Alt+S) panel follows dark mode instead of showing light grey text on white.
+
 ## What's new in 2.1.0 — dark mode for BM 26.x
 
 Business Manager 26.x moved more screens onto SLDS 2, whose colours are now `light-dark()` pairs. 2.1.0 catches up:
@@ -95,6 +101,7 @@ Click the toolbar icon to open the control panel. First, on a BM tab, click **Th
 - **Scan page** lists hard-to-read spots, then **Show**, **Save all** or **Report**. **Pick element** lets you click something on the page and recolour it from your theme. Saved fixes apply to that domain; the undo and bin icons remove the last one or all of them.
 - **Auto-fix contrast** — a catch-all that repairs leftover unreadable spots in dark mode (off by default).
 - **Rule updates** — the daily download of shared fixes (off by default).
+- **Smooth page changes** — no white flash between BM screens: pages fade into each other and a thin loading bar shows while the next one loads (on by default).
 
 **Domains tab**
 - See or remove your added BMs, add one by host name, and **Copy code** / **Import** to share saved themes with teammates.
@@ -123,7 +130,7 @@ Business Manager is built on Salesforce Lightning Design System 2, which exposes
 
 Saved fixes and downloaded rules are data, not CSS: a selector, which colour to set (text, background or border) and a colour name from your theme. The extension writes the CSS itself, so a rule can't load anything or change other properties.
 
-Settings, saved fixes and the downloaded rule pack are stored in `chrome.storage.local`.
+Settings, saved fixes and the downloaded rule pack are stored in `chrome.storage.local`. To avoid a white flash on each page load, a copy of the current domain's generated theme CSS (nothing else) is also kept in that BM site's own `localStorage`, so the first frame is already themed. It's cleared the next time you open that BM with theming off (domain removed or the main switch off).
 
 ---
 
