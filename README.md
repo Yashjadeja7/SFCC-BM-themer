@@ -2,7 +2,7 @@
 
 > A tiny, local, cosmetic-only Chrome extension that recolors the Salesforce Commerce Cloud Business Manager.
 
-Give the SFCC **Business Manager** a custom accent color, preset themes, gradient headers, corner rounding, and a proper **dark mode** — so Dev/Staging stops being a wall of gray. Each BM domain you add keeps its own look, and you can save and share your own themes.
+Give the SFCC **Business Manager** a custom accent color, preset themes, gradient headers, corner rounding, and a proper **dark mode** — so Dev/Staging stops being a wall of gray. And **no more white flash on every click**: each BM screen opens already themed and cross-fades from the last one, with a thin loading bar while BM works. Each BM domain you add keeps its own look, and you can save and share your own themes.
 
 Everything runs locally in your browser. It only injects CSS and never changes or transmits your BM data or session. The page check reads colours on the screen, locally, only when you click it. The one network request is the optional rule-update download (off by default), a plain file fetch that sends nothing.
 

@@ -136,6 +136,31 @@
     } catch (e) {}
     // back/forward cache restore: the old bar would still be showing
     window.addEventListener("pageshow", hideNavBar);
+
+    // BM's first frame is empty: <ccbm class="is-loading"> stays hidden until
+    // its scripts run, so the fade would go old page → blank page → content
+    // (a white or black flash). Hold the fade on the old page until BM shows
+    // the new one, then cross-fade straight to it.
+    window.addEventListener("pagereveal", (e) => {
+      const vt = e.viewTransition;
+      if (!vt) return;
+      const t0 = performance.now();
+      vt.ready.then(() => {
+        const anims = document.getAnimations().filter((a) =>
+          a.effect && /^::view-transition/.test(a.effect.pseudoElement || ""));
+        anims.forEach((a) => a.pause());
+        const shown = () => {
+          if (document.readyState === "loading") return false;
+          const app = document.querySelector("ccbm");
+          return !app || getComputedStyle(app).display !== "none";
+        };
+        const wait = () => {
+          if (shown() || performance.now() - t0 > 1500) anims.forEach((a) => a.play());
+          else requestAnimationFrame(wait);
+        };
+        wait();
+      }).catch(() => {});
+    });
   }
 
   /* ---------- colour helpers ---------- */

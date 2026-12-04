@@ -460,7 +460,9 @@
 
   // Smooth page changes. BM reloads the whole page on every click, so:
   //  - @view-transition lets Chrome cross-fade from the old page to the new one
-  //    (both pages opt in, since this CSS is on every themed page);
+  //    (both pages opt in, since this CSS is on every themed page). Old and new
+  //    share one duration and easing: the UA blends them with plus-lighter, so
+  //    their opacities always add up to 1 and the page never shows through;
   //  - #sfcc-themer-progress is a thin bar the content script shows at the top
   //    while BM prepares the next page.
   // Reduced-motion users get no animation (an instant swap, still no flash).
@@ -472,9 +474,9 @@
       : (T.dark ? T.link : ensureContrast(t.accent, ["#ffffff"], 3));
     return `
 @view-transition{navigation:auto;}
-::view-transition-group(root){animation-duration:.22s;}
-::view-transition-old(root){animation:.18s ease-in both sfcc-nav-out;}
-::view-transition-new(root){animation:.24s ease-out both sfcc-nav-in;}
+::view-transition-group(root){animation-duration:.24s;}
+::view-transition-old(root){animation:.24s ease-in-out both sfcc-nav-out;}
+::view-transition-new(root){animation:.24s ease-in-out both sfcc-nav-in;}
 @keyframes sfcc-nav-out{to{opacity:0;}}
 @keyframes sfcc-nav-in{from{opacity:0;}}
 #sfcc-themer-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483646;pointer-events:none;

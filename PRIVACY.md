@@ -1,0 +1,59 @@
+# Privacy policy: SFCC BM Themer
+
+_Last updated: 2026-12-04_
+
+SFCC BM Themer is a browser extension that changes the colours of the
+Salesforce Commerce Cloud Business Manager (BM). It does not collect, sell or
+share any personal data, and it has no analytics, tracking or advertising.
+
+## What the extension stores
+
+Everything stays on your computer:
+
+- **Your settings** — which BM domains you've added, the theme for each
+  domain, saved themes, saved fixes and switches such as auto-fix contrast.
+  These are kept in the browser's extension storage (`chrome.storage.local`).
+  They are not synced to your Google account.
+- **A copy of the current theme's CSS** in the BM site's own `localStorage`
+  (key `sfccThemer.boot.top` / `sfccThemer.boot.frame`), so the next BM page
+  can be painted in your theme straight away instead of flashing white. It
+  contains only colours and style rules. It is cleared the next time that BM
+  loads with theming off.
+- The popup remembers which tab and which folded sections you last had open.
+
+The extension never reads, stores or sends the content of BM pages, your
+login, customer or order data, or your browsing history. The page check
+("Scan page") measures text and background colours on the open BM screen and
+shows the result only to you.
+
+## Network requests
+
+The extension makes one optional request. When you turn on **Rule updates**
+(off by default), the popup downloads
+`https://raw.githubusercontent.com/Yashjadeja7/SFCC-BM-themer/main/rules/rules.json`
+at most once a day, or when you click **Check now**. The request sends no
+cookies, no referrer and no information about you or your BM. The file holds
+colour rules (a selector plus a theme colour name), not code.
+
+## Reports you copy
+
+**Report** in the *Fix* tab copies a text summary of the page check to your
+clipboard, for you to paste into a GitHub issue if you choose. It contains the
+BM release and screen name, colour values and CSS selectors. It contains no
+host name, site id, query string or page text. Nothing is sent automatically.
+
+## Permissions
+
+- `storage`: to save your settings and themes on your computer.
+- Access to `*.demandware.net` and `*.commercecloud.salesforce.com`: to apply
+  the theme to Business Manager pages. The extension only changes the BM
+  domains you add in the popup.
+
+## Changes and contact
+
+Changes to this policy are published in this file in the project repository.
+Questions: open an issue at
+<https://github.com/Yashjadeja7/SFCC-BM-themer/issues>.
+
+SFCC BM Themer is an independent project and is not affiliated with or
+endorsed by Salesforce, Inc.

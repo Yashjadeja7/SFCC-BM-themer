@@ -2,9 +2,12 @@
   "manifest_version": 3,
   "name": "SFCC BM Themer",
   "version": "2.2.0",
-  "description": "Dark mode, gradients and per-domain themes for the Salesforce Commerce Cloud Business Manager, plus a check for unreadable text.",
+  "description": "Dark mode, per-domain themes and smooth, flash-free page changes for the Salesforce Commerce Cloud Business Manager.",
+  "homepage_url": "https://github.com/Yashjadeja7/SFCC-BM-themer",
+  "minimum_chrome_version": "105",
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
@@ -13,18 +16,26 @@
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
   },
-  "permissions": ["storage", "tabs"],
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://*.commercecloud.salesforce.com/*",
+    "https://*.demandware.net/*"
+  ],
   "content_scripts": [
     {
       "matches": [
         "https://*.commercecloud.salesforce.com/*",
         "https://*.demandware.net/*"
       ],
-      "js": ["shared.js", "content.js"],
+      "js": [
+        "shared.js",
+        "content.js"
+      ],
       "run_at": "document_start",
       "all_frames": true
     }

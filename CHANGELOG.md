@@ -14,7 +14,19 @@ All notable changes to SFCC BM Themer. This project follows
   To paint the first frame before the extension's settings load, the generated
   theme CSS is cached in the BM page's own `localStorage`
   (`sfccThemer.boot.*`); it is cleared the next time that BM loads with
-  theming off.
+  theming off. BM hides its whole screen while its scripts start, so the fade
+  waits on the old page until BM shows the new one, then cross-fades straight
+  to it (no blank white or black frame in between).
+- Privacy policy (`PRIVACY.md`) and Chrome Web Store listing material
+  (`store/`).
+
+### Changed
+- **New icon**: a Business Manager window, half dark and half light, on a blue
+  tile (replaces the purple/pink dots). Adds a 32 px size for high-DPI toolbars.
+- **Fewer permissions**: the `tabs` permission is gone (and with it the "Read
+  your browsing history" install warning). The popup only needs the address
+  of BM tabs, which the BM host permissions already cover.
+- Requires Chrome 105 or later (`:has()` selectors).
 
 ### Fixed
 - Dark mode: hovered tabs on legacy screens (order, product, customer detail)
