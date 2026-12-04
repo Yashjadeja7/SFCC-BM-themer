@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SFCC BM Themer",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Dark mode, gradients and per-domain themes for the Salesforce Commerce Cloud Business Manager, plus a check for unreadable text.",
   "icons": {
     "16": "icons/icon16.png",

@@ -180,7 +180,8 @@
     domains: {},                           // host -> { theme, autoContrast, label, presetId }
     customThemes: [],                      // [{ id, name, ...theme fields }]
     seedTheme: Object.assign({}, DEFAULT_THEME), // starting look for a newly added domain
-    rulePack: false                        // opt-in: download the project's rule pack
+    rulePack: false,                       // opt-in: download the project's rule pack
+    smoothNav: true                        // fade between BM pages + loading bar
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -243,7 +244,8 @@
         domains: {},
         customThemes: Array.isArray(s.customThemes) ? s.customThemes.map(normalizeCustom) : [],
         seedTheme: normalizeTheme(s.seedTheme),
-        rulePack: !!s.rulePack
+        rulePack: !!s.rulePack,
+        smoothNav: s.smoothNav !== false
       };
       const d = s.domains || {};
       for (const host in d) {
@@ -329,7 +331,10 @@
   // Dropdowns, popovers and flyouts live INSIDE the header bar / icon rail /
   // module menu but sit on their own panel colour. Region text colours must not
   // leak into them (white text on a white favourites dropdown, etc.).
-  const NOT_POP = ":not(.slds-dropdown *):not(.slds-popover *):not(.slds-listbox *):not(.cc-utility-bar__flyout *)";
+  // .action-search .dropdown = the "Demandware With Ease" extension's smart-search
+  // results panel, injected into the header bar.
+  const NOT_POP = ":not(.slds-dropdown *):not(.slds-popover *):not(.slds-listbox *):not(.cc-utility-bar__flyout *)" +
+    ":not(.action-search .dropdown *)";
   function inBar(bar, parts) { return parts.map(p => `${bar} ${p}${NOT_POP}`).join(","); }
 
   // Search box inside a coloured header bar. In dark mode inputs get a dark
@@ -453,6 +458,37 @@
     return css;
   }
 
+  // Smooth page changes. BM reloads the whole page on every click, so:
+  //  - @view-transition lets Chrome cross-fade from the old page to the new one
+  //    (both pages opt in, since this CSS is on every themed page);
+  //  - #sfcc-themer-progress is a thin bar the content script shows at the top
+  //    while BM prepares the next page.
+  // Reduced-motion users get no animation (an instant swap, still no flash).
+  function buildNavCSS(t) {
+    const T = themeTokens(t);
+    const s = t.sections && t.sections.header;
+    const bar = s && s.on ? readable(s.color)
+      : t.headerGradient ? readableOnGradient(t.gradFrom, t.gradTo)
+      : (T.dark ? T.link : ensureContrast(t.accent, ["#ffffff"], 3));
+    return `
+@view-transition{navigation:auto;}
+::view-transition-group(root){animation-duration:.22s;}
+::view-transition-old(root){animation:.18s ease-in both sfcc-nav-out;}
+::view-transition-new(root){animation:.24s ease-out both sfcc-nav-in;}
+@keyframes sfcc-nav-out{to{opacity:0;}}
+@keyframes sfcc-nav-in{from{opacity:0;}}
+#sfcc-themer-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483646;pointer-events:none;
+  background:${bar};box-shadow:0 0 6px ${bar};transform-origin:0 50%;transform:scaleX(0);opacity:.9;
+  animation:sfcc-nav-bar 10s cubic-bezier(.08,.8,.2,1) forwards;}
+#sfcc-themer-progress.done{animation:none;transform:scaleX(1);opacity:0;transition:opacity .3s;}
+@keyframes sfcc-nav-bar{0%{transform:scaleX(0);}8%{transform:scaleX(.3);}100%{transform:scaleX(.94);}}
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;}
+  #sfcc-themer-progress{animation:none;transform:scaleX(.6);}
+}
+`;
+  }
+
   // Build CSS for the modern LDS Business Manager (ccbm / slds-*).
   function buildModernCSS(t) {
     const T = themeTokens(t);
@@ -504,6 +540,10 @@
     css += `
       ccbm a:not([class*="slds-button"]), .ldsbm a:not([class*="slds-button"]){color:${linkColor}${B};}
       ccbm a:hover:not([class*="slds-button"]){color:${linkHover}${B};}
+      /* "Demandware With Ease" smart search: its results panel sits inside the
+         header bar, so a light header text colour would be inherited onto its
+         white panel */
+      ccbm .action-search .dropdown,ccbm .action-search .dw-search-option{color:#181818${B};}
       ccbm .slds-button_brand,ccbm .slds-button--brand,ccbm button.slds-button_brand{
         background-color:${a}${B};border-color:${a}${B};color:${btnFg}${B};}
       ccbm .slds-button_brand:hover,ccbm .slds-button--brand:hover{
@@ -615,6 +655,13 @@
         --slds-g-color-brand-base-100:${bg2}${B};
         --p-slds-grid-bg:${bg2}${B};
         --sds-c-button-neutral-color-border:${border}${B};
+        /* hover/active surfaces SLDS leaves light (#f3f3f3 listbox options, #cde8fe
+           focused menu items, #fafaf9 neutral buttons) — under light text they read
+           as white-on-white */
+        --sds-c-button-neutral-color-background-hover:${bg3}${B};
+        --slds-c-listbox-item-color-background-hover:${bg3}${B};
+        --slds-s-menu-item-color-background-hover:${bg3}${B};
+        --slds-s-menu-item-color-background-active:${bg3}${B};
       }
       html,body,ccbm,.ldsbm{background-color:${bg}${B};color:${fg}${B};}
       ccbm .slds-brand-band,ccbm .ldsbm-content,ccbm main,ccbm [role=main]{background-color:${bg}${B};}
@@ -696,6 +743,28 @@
       ccbm .pagecursorbtn,ccbm .ldsbm-right-sidebar,
       ccbm .bm-context-fields .fields,ccbm .dw-quickview,
       ccbm .dw-grid-container,ccbm .dw-grid-container :is(table,thead,tr,th,td){border-color:${border}${B};}
+      /* legacy tab strip (order detail, product, customer …): SFCC paints the hovered
+         tab #eee and the active label #00629b, both unreadable on dark */
+      ccbm .dwClassic :is(.bm-tab > a,.table_tabs_dis):hover{background-color:${bg3}${B};color:${linkHover}${B};}
+      ccbm .dwClassic :is(.bm-tab-active,.table_tabs_en_background),
+      ccbm .dwClassic :is(.bm-tab-active,.table_tabs_en_background) a{color:${fg}${B};}
+      ccbm .dwClassic :is(.bm-tab-active,.table_tabs_en_background){background-color:transparent${B};}
+      ccbm .dwClassic :is(.table_tabs_en_background2,.table_tabs_dis_background2){background-color:${bg3}${B};color:${fg}${B};}
+      ccbm .cc-utility-bar__action_active:hover{color:${fg}${B};}
+      /* "Demandware With Ease" smart search (Alt+S): white results panel → dark */
+      ccbm .action-search .dropdown{background-color:${bg2}${B};border-color:${border}${B};color:${fg}${B};
+        box-shadow:0 10px 28px rgba(0,0,0,.45)${B};}
+      ccbm .action-search .dropdown :is(.search-results-container,.site-prefs-results-container) a,
+      ccbm .action-search .dropdown .custom-preference-link{color:${fg}${B};}
+      ccbm .action-search .dropdown sup,ccbm .action-search .additional-search--item--hint{color:${fgMut}${B};}
+      ccbm .action-search .dropdown :is(.bm-section-label,.bm-menu-head a,.custom-preference-group,
+        .custom-preference-group .custom-preference-link),ccbm .action-search .additional-search--item--label{color:${linkColor}${B};}
+      ccbm .action-search .additional-search{background-color:${bg2}${B};border-color:${border}${B};}
+      ccbm .action-search .additional-search--item:is(.selected,:hover){background-color:${bg3}${B};}
+      ccbm .action-search .dropdown .link-header .bm-nav-icon{fill:${fgMut}${B};}
+      ccbm .action-search .dw-search-option{background-color:${bg3}${B};color:${fg}${B};}
+      ccbm .action-search .dropdown ::-webkit-scrollbar,ccbm .action-search .dropdown ::-webkit-scrollbar-track{background-color:${bg2}${B};}
+      ccbm .action-search .dropdown ::-webkit-scrollbar-thumb{background-color:${shade(bg2, 20)}${B};border-color:${bg2}${B};}
       /* inline white spacer borders / white cell backgrounds in legacy markup */
       ccbm [style*="solid white" i],ccbm [style*="solid #fff" i]{border-color:transparent${B};}
       ccbm [bgcolor="#ffffff" i],ccbm [bgcolor="#fff" i],ccbm [bgcolor="white" i]{background-color:${bg2}${B};}
@@ -872,7 +941,7 @@
     SECTION_DEFS,
     makeScale, shade, readable, resolveDark,
     luminance, contrast, ensureContrast, mixHex, readableOnGradient, themeTokens,
-    RULE_TOKENS, safeSelector, normalizeRule, normalizeRules, normalizeFixes, normalizePack, buildRulesCSS,
+    RULE_TOKENS, safeSelector, normalizeRule, normalizeRules, normalizeFixes, normalizePack, buildRulesCSS, buildNavCSS,
     buildModernCSS, buildClassicCSS, buildSectionCSS,
     clone, newId, normalizeTheme, normalizeSettings, normalizeCustom,
     themeFields, gradientCSS, exportConfig, importConfig

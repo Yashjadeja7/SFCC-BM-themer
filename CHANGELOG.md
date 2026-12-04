@@ -3,6 +3,30 @@
 All notable changes to SFCC BM Themer. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] — 2026-12-04
+
+### Added
+- **Smooth page changes** (popup → *Fix*, on by default). BM screens are full
+  page loads, so every click used to flash a white page. Now the next page opens
+  already themed, the old page fades into the new one (Chrome's cross-document
+  view transitions), and a thin loading bar in your header colour shows while
+  the next screen loads. Turned off when your system asks for reduced motion.
+  To paint the first frame before the extension's settings load, the generated
+  theme CSS is cached in the BM page's own `localStorage`
+  (`sfccThemer.boot.*`); it is cleared the next time that BM loads with
+  theming off.
+
+### Fixed
+- Dark mode: hovered tabs on legacy screens (order, product, customer detail)
+  turned light grey with light text, so the label vanished; the active tab
+  label was dark blue on dark.
+- Dark mode: hovered and focused options in search/combobox dropdowns and menus
+  used SLDS's light `#f3f3f3` / `#cde8fe` surfaces under light text. Neutral
+  buttons on classic screens had the same light hover.
+- Works with the **Demandware With Ease** extension: its smart search
+  (Alt+S) results panel is dark in dark mode, and the header's light text no
+  longer leaks onto its white panel (light grey on white).
+
 ## [2.1.0] — 2026-12-03
 
 ### Added

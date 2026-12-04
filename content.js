@@ -28,8 +28,10 @@
   function isActive() {
     return !!(settings && settings.enabled && domainCfg());
   }
+  // Before the body is parsed we can't tell; use what the last page was.
   function isModern() {
-    return !!document.querySelector("ccbm, [class*='slds-'], .ldsbm");
+    if (document.querySelector("ccbm, [class*='slds-'], .ldsbm")) return true;
+    return !document.body && bootModern != null ? bootModern : false;
   }
   function theme() {
     const c = domainCfg();
@@ -49,23 +51,91 @@
     return el;
   }
 
+  /* ---------- instant first paint ---------- */
+  // Extension storage answers asynchronously, so a new BM page could paint
+  // stock white before the theme arrives: the white flash between pages. The
+  // last CSS this host rendered is cached in the page's own localStorage (read
+  // synchronously) and applied at document_start; storage then confirms it.
+  const BOOT_KEY = "sfccThemer.boot." + (isTop ? "top" : "frame");
+  const BOOT_V = 1;
+  let bootModern = null;
+  let bootWritten = null;
+  (function bootPaint() {
+    try {
+      const b = JSON.parse(localStorage.getItem(BOOT_KEY) || "null");
+      if (!b || b.v !== BOOT_V || typeof b.css !== "string") return;
+      bootModern = !!b.modern;
+      bootWritten = b.css;
+      ensureStyleEl().textContent = b.css;
+    } catch (e) {}
+  })();
+  function writeBoot(css, modern) {
+    if (css === bootWritten) return;
+    bootWritten = css;
+    try {
+      if (css == null) localStorage.removeItem(BOOT_KEY);
+      else localStorage.setItem(BOOT_KEY, JSON.stringify({ v: BOOT_V, modern: modern, css: css }));
+    } catch (e) {}
+  }
+
   function render() {
+    if (!settings) return;   // not loaded yet: keep the cached first paint
     const el = document.getElementById(STYLE_ID);
     const cfg = domainCfg();
     if (!isActive() || !cfg) {
       if (el) el.textContent = "";
+      writeBoot(null);
       clearAutoFix();
       stopPicker();
+      hideNavBar();
       return;
     }
     const t = cfg.theme || ENGINE.DEFAULT_THEME;
-    let css = isModern() ? ENGINE.buildModernCSS(t) : ENGINE.buildClassicCSS(t);
+    const modern = isModern();
+    let css = modern ? ENGINE.buildModernCSS(t) : ENGINE.buildClassicCSS(t);
+    if (settings.smoothNav) css += ENGINE.buildNavCSS(t);
     // rule pack first, then this domain's own fixes (which win on a tie)
     if (settings.rulePack && pack) css += ENGINE.buildRulesCSS(pack.rules, t);
     css += ENGINE.buildRulesCSS(fixes, t);
-    ensureStyleEl().textContent = css;
+    const st = ensureStyleEl();
+    if (st.textContent !== css) st.textContent = css;
+    // only cache once the page shows what it is (classic vs modern)
+    if (document.body) writeBoot(css, modern);
+    if (!settings.smoothNav) hideNavBar();
     if (cfg.autoContrast) scheduleAutoFix();
     else clearAutoFix();
+  }
+
+  /* ---------- loading bar while BM fetches the next page ---------- */
+  const NAV_ID = "sfcc-themer-progress";
+  let navTimer = null;
+  function showNavBar() {
+    hideNavBar();
+    const bar = document.createElement("div");
+    bar.id = NAV_ID;
+    bar.setAttribute("aria-hidden", "true");
+    (document.documentElement).appendChild(bar);
+    // a download or a cancelled navigation leaves the page in place
+    navTimer = setTimeout(() => { bar.classList.add("done"); setTimeout(hideNavBar, 400); }, 12000);
+  }
+  function hideNavBar() {
+    clearTimeout(navTimer); navTimer = null;
+    const b = document.getElementById(NAV_ID);
+    if (b) b.remove();
+  }
+  if (isTop) {
+    try {
+      if (window.navigation) {
+        window.navigation.addEventListener("navigate", (e) => {
+          if (!settings || !settings.smoothNav || !isActive()) return;
+          if (e.hashChange || e.downloadRequest != null) return;
+          if (e.destination && e.destination.sameDocument) return;
+          showNavBar();
+        });
+      }
+    } catch (e) {}
+    // back/forward cache restore: the old bar would still be showing
+    window.addEventListener("pageshow", hideNavBar);
   }
 
   /* ---------- colour helpers ---------- */
