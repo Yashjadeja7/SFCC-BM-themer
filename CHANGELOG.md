@@ -14,9 +14,13 @@ All notable changes to SFCC BM Themer. This project follows
   To paint the first frame before the extension's settings load, the generated
   theme CSS is cached in the BM page's own `localStorage`
   (`sfccThemer.boot.*`); it is cleared the next time that BM loads with
-  theming off. BM hides its whole screen while its scripts start, so the fade
-  waits on the old page until BM shows the new one, then cross-fades straight
-  to it (no blank white or black frame in between).
+  theming off. BM hides its whole screen while its scripts start, and the
+  Demandware With Ease extension keeps the page at `opacity:0` until its
+  toolbar has loaded, so the fade starts paused on the old page and only runs
+  once the new page is really visible (no blank white or black frame in
+  between; released after 3 s at the latest). On a refresh, where the browser
+  has nothing to fade from, the themed background shows the loading bar until
+  the page appears.
 - Privacy policy (`PRIVACY.md`) and Chrome Web Store listing material
   (`store/`).
 
