@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SFCC BM Themer",
   "version": "2.1.0",
-  "description": "Recolor & dark-mode the Salesforce Commerce Cloud Business Manager. Per-domain themes, custom gradients you can save & share, dark mode, per-section colours — for your Dev/Staging profile.",
+  "description": "Dark mode, gradients and per-domain themes for the Salesforce Commerce Cloud Business Manager, plus a check for unreadable text.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
