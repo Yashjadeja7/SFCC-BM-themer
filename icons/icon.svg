@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <!-- SFCC BM Themer: a Business Manager window, half dark / half light -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f6fe4"/>
+      <stop offset="1" stop-color="#1e4fc2"/>
+    </linearGradient>
+    <clipPath id="win"><rect x="17" y="21" width="62" height="54" rx="8"/></clipPath>
+  </defs>
+  <rect width="96" height="96" rx="22" fill="url(#tile)"/>
+  <g clip-path="url(#win)">
+    <rect x="17" y="21" width="31" height="54" fill="#0f172a"/>
+    <rect x="48" y="21" width="31" height="54" fill="#f8fafc"/>
+    <rect x="17" y="21" width="62" height="13" fill="#9cc3ff"/>
+  </g>
+</svg>
