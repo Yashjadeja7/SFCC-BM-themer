@@ -21,8 +21,11 @@ All notable changes to SFCC BM Themer. This project follows
   between; released after 3 s at the latest). On a refresh, where the browser
   has nothing to fade from, the themed background shows the loading bar until
   the page appears.
-- Privacy policy (`PRIVACY.md`) and Chrome Web Store listing material
-  (`store/`).
+- About row at the bottom of the popup's *Domains* tab: the extension
+  version, a link to the source code and a link to report a problem.
+- Privacy policy (`PRIVACY.md`), Chrome Web Store listing material
+  (`store/`), contributing guide, security policy, issue templates, and a
+  release workflow that publishes each version's zip on GitHub Releases.
 
 ### Changed
 - **New icon**: a Business Manager window, half dark and half light, on a blue
@@ -168,3 +171,7 @@ All notable changes to SFCC BM Themer. This project follows
 ### Added
 - Initial release: accent recolouring, 13 presets, gradient header, corner
   rounding, dark mode, and a live-applying popup, built on SLDS 2 styling hooks.
+
+[2.2.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.1.0...v2.2.0
+[2.1.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.0.0...v2.1.0
+[2.0.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/releases/tag/v2.0.0

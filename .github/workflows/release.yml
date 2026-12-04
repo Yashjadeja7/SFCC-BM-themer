@@ -1,0 +1,59 @@
+name: Release
+
+# Push a tag like v2.2.0 (matching "version" in manifest.json) to build the
+# extension zip and publish it on the Releases page, with notes from CHANGELOG.md.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build, e.g. v2.2.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Check the tag matches manifest.json
+        run: |
+          version=$(jq -r .version manifest.json)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match manifest version $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build the zip
+        run: |
+          files="manifest.json LICENSE $(jq -r '[.content_scripts[].js[], .action.default_popup, .icons[]] | unique | .[]' manifest.json)"
+          for f in popup.css popup.js; do [ -f "$f" ] && files="$files $f"; done
+          zip -X "sfcc-bm-themer-$VERSION.zip" $files
+          unzip -l "sfcc-bm-themer-$VERSION.zip"
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v v="$VERSION" '
+            /^## \[/ { if (on) exit; if (index($0, "## [" v "]") == 1) { on = 1; next } }
+            on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See [CHANGELOG.md](CHANGELOG.md)." > notes.md
+          printf '\n---\n**Install:** download `sfcc-bm-themer-%s.zip`, unzip it, then in `chrome://extensions` turn on Developer mode and *Load unpacked* the folder.\n' "$VERSION" >> notes.md
+
+      - name: Publish
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file notes.md
+            gh release upload "$TAG" "sfcc-bm-themer-$VERSION.zip" --clobber
+          else
+            gh release create "$TAG" "sfcc-bm-themer-$VERSION.zip" --title "$TAG" --notes-file notes.md --verify-tag
+          fi

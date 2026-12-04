@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in the extension or its popup doesn't work.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      description: Shown at the bottom of the popup's Domains tab.
+      placeholder: "2.2.0"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: "Chrome 131"
+  - type: input
+    id: others
+    attributes:
+      label: Other BM extensions installed
+      placeholder: "Demandware With Ease"
