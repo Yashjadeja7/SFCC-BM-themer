@@ -681,6 +681,8 @@
   // Plain GET of a public JSON file; nothing is sent. Rules are validated by
   // ENGINE.normalizePack (selector + property + named theme colour only).
   const PACK_URL = "https://raw.githubusercontent.com/Yashjadeja7/SFCC-BM-themer/main/rules/rules.json";
+  // One-time "support the project" page (Buy Me a Coffee). Empty = link hidden.
+  const SUPPORT_URL = "";
   const PACK_MAX_AGE = 24 * 60 * 60 * 1000;
   let packInfo = null;
   function loadPack() {
@@ -750,7 +752,16 @@
   }
 
   /* ---------- wire ---------- */
+  function wireAbout() {
+    const v = appVersion();
+    $("aboutVersion").textContent = v ? "v" + v : "";
+    if (/^https:\/\//.test(SUPPORT_URL)) {
+      $("supportLink").href = SUPPORT_URL;
+      $("supportLink").classList.remove("hidden");
+    }
+  }
   function wire() {
+    wireAbout();
     $("masterToggle").addEventListener("change", (e) => { settings.enabled = e.target.checked; save(); renderAll(); });
     $("turnOnBtn").addEventListener("click", (e) => {
       settings.enabled = true; save(); renderAll();

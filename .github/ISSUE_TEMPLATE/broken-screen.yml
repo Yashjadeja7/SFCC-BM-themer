@@ -1,0 +1,41 @@
+name: Broken screen
+description: A Business Manager screen is hard to read or looks wrong with the theme on.
+labels: ["broken screen"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Before posting a screenshot, please blur customer names, emails, order numbers and anything else from your instance.
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+      description: Where in BM, e.g. "Merchant Tools > Ordering > Orders > order detail".
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options: ["Dark", "Light", "Both"]
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Scan report
+      description: In the popup, open Fix > Scan page, click Report and paste the result here.
+      render: text
+  - type: textarea
+    id: details
+    attributes:
+      label: What looks wrong
+      description: A sentence and a screenshot, if you can.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      description: Shown at the bottom of the popup's Domains tab.
+      placeholder: "2.2.0"
