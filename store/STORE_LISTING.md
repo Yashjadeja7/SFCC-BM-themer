@@ -42,7 +42,7 @@ A THEME PER INSTANCE
 • Colour individual regions: header, icon rail, menu, page, cards and buttons.
 • Save themes and share them with your team as a short code.
 
-FIX WHAT SALESFORCE CHANGES
+FIX HARD-TO-READ SCREENS YOURSELF
 • Scan page lists any text that is still hard to read on the current screen and outlines it.
 • Pick element lets you recolour anything on the page from your theme's colours, with a live preview. Fixes are saved per domain and can be undone.
 • Auto-fix contrast (optional) repairs leftover low-contrast spots automatically.
@@ -80,7 +80,7 @@ SFCC BM Themer is an independent project and is not affiliated with or endorsed 
 **Single purpose description:**
 
 ```
-Changes the colours of the Salesforce Commerce Cloud Business Manager (dark mode and per-domain colour themes) and helps fix text on its screens that is hard to read.
+Restyles the Salesforce Commerce Cloud Business Manager so it is easier to read and use: dark mode, a colour theme per Business Manager domain, smooth page changes without a white flash, and tools to fix text on its screens that is hard to read.
 ```
 
 **Permission justifications:**
@@ -122,14 +122,11 @@ Tick all three certifications:
 
 ## Test instructions tab (for the reviewer)
 
+Leave **Username** and **Password** empty (never share a client's BM login).
+**Additional instructions** (max 500 characters; this is 465):
+
 ```
-The extension only runs on Salesforce Commerce Cloud Business Manager, which needs a customer's Salesforce login, so it can't be shown on a public page.
-
-What it does: on a Business Manager domain the user has added (popup → "Theme this Business Manager"), it injects one <style> element with the chosen colours. Nothing else on the page is changed, and no data leaves the browser.
-
-On any other site the popup shows "No Business Manager in this tab" and the extension does nothing.
-
-Network: the only request is the optional, off-by-default "Rule updates" download of https://raw.githubusercontent.com/Yashjadeja7/SFCC-BM-themer/main/rules/rules.json (JSON colour rules, no code).
+Runs only on Salesforce Commerce Cloud Business Manager (*.demandware.net, *.commercecloud.salesforce.com), which needs a customer Salesforce login, so no test account can be shared. On a BM domain the user adds in the popup, it injects one <style> element with the chosen colours; nothing else changes and no data leaves the browser. On other sites it does nothing. Only network request: optional, off by default, GitHub rules.json (colour rules as JSON, no code).
 ```
 
 ---
