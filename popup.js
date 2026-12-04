@@ -162,7 +162,9 @@
     show("panel-fix", tabbed && activeTab === "fix");
     show("panel-manage", !tabbed || activeTab === "manage");
     $("panel-manage").classList.toggle("solo", !tabbed);
-    if (tabbed) $("panel-manage").setAttribute("role", "tabpanel"); else $("panel-manage").removeAttribute("role");
+    // Shown on its own (no tab bar), the panel is labelled by its own heading.
+    $("panel-manage").setAttribute("role", tabbed ? "tabpanel" : "region");
+    $("panel-manage").setAttribute("aria-labelledby", tabbed ? "tab-manage" : "domainsLabel");
     [...$("tabs").querySelectorAll("[role=tab]")].forEach((b) => {
       const sel = b.dataset.tab === activeTab;
       b.setAttribute("aria-selected", sel ? "true" : "false");
@@ -590,7 +592,7 @@
       const x = await sendToPage({ type: "highlight" });
       if (!x) toast(NO_PAGE);
     }));
-    if (r.rules.length) acts.appendChild(actBtn("i-check", "Save all", "Keep " + plural(r.rules.length, "spot", "spots") + " fixed on this domain", saveScanFixes));
+    if (r.rules.length) acts.appendChild(actBtn("i-check", "Save all", "Save " + plural(r.rules.length, "fix", "fixes") + " for this domain", saveScanFixes));
     acts.appendChild(actBtn("i-copy", "Report", "Copy a report to paste into a GitHub issue", async () => {
       const ok = await writeClipboard(reportText(r));
       toast(ok ? "Report copied" : "Couldn't copy the report");
