@@ -463,20 +463,28 @@
   //    (both pages opt in, since this CSS is on every themed page). Old and new
   //    share one duration and easing: the UA blends them with plus-lighter, so
   //    their opacities always add up to 1 and the page never shows through;
+  //  - BM's first frame is empty (<ccbm class="is-loading"> stays hidden until
+  //    its navigation module loads), so the fade starts PAUSED on the old page;
+  //    the content script sets html[data-sfcc-nav=go] once BM shows the new page
+  //    (or after a hard timeout), and only then does the cross-fade run;
   //  - #sfcc-themer-progress is a thin bar the content script shows at the top
   //    while BM prepares the next page.
-  // Reduced-motion users get no animation (an instant swap, still no flash).
+  // Reduced-motion users get an instant swap, still held until the page shows.
   function buildNavCSS(t) {
     const T = themeTokens(t);
     const s = t.sections && t.sections.header;
     const bar = s && s.on ? readable(s.color)
       : t.headerGradient ? readableOnGradient(t.gradFrom, t.gradTo)
       : (T.dark ? T.link : ensureContrast(t.accent, ["#ffffff"], 3));
+    const VT = "::view-transition-group(root),::view-transition-old(root),::view-transition-new(root)";
+    const GO = VT.split(",").map((p) => "html[data-sfcc-nav=go]" + p).join(",");
     return `
 @view-transition{navigation:auto;}
 ::view-transition-group(root){animation-duration:.24s;}
 ::view-transition-old(root){animation:.24s ease-in-out both sfcc-nav-out;}
 ::view-transition-new(root){animation:.24s ease-in-out both sfcc-nav-in;}
+${VT}{animation-play-state:paused;}
+${GO}{animation-play-state:running;}
 @keyframes sfcc-nav-out{to{opacity:0;}}
 @keyframes sfcc-nav-in{from{opacity:0;}}
 #sfcc-themer-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483646;pointer-events:none;
@@ -485,7 +493,8 @@
 #sfcc-themer-progress.done{animation:none;transform:scaleX(1);opacity:0;transition:opacity .3s;}
 @keyframes sfcc-nav-bar{0%{transform:scaleX(0);}8%{transform:scaleX(.3);}100%{transform:scaleX(.94);}}
 @media (prefers-reduced-motion:reduce){
-  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;}
+  ::view-transition-group(*){animation:none!important;}
+  ::view-transition-old(*),::view-transition-new(*){animation-duration:.01s!important;}
   #sfcc-themer-progress{animation:none;transform:scaleX(.6);}
 }
 `;

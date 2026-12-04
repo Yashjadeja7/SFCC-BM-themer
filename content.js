@@ -135,32 +135,42 @@
       }
     } catch (e) {}
     // back/forward cache restore: the old bar would still be showing
-    window.addEventListener("pageshow", hideNavBar);
+    window.addEventListener("pageshow", (e) => { if (e.persisted) hideNavBar(); });
 
     // BM's first frame is empty: <ccbm class="is-loading"> stays hidden until
-    // its scripts run, so the fade would go old page → blank page → content
-    // (a white or black flash). Hold the fade on the old page until BM shows
-    // the new one, then cross-fade straight to it.
-    window.addEventListener("pagereveal", (e) => {
-      const vt = e.viewTransition;
-      if (!vt) return;
-      const t0 = performance.now();
-      vt.ready.then(() => {
-        const anims = document.getAnimations().filter((a) =>
-          a.effect && /^::view-transition/.test(a.effect.pseudoElement || ""));
-        anims.forEach((a) => a.pause());
-        const shown = () => {
-          if (document.readyState === "loading") return false;
-          const app = document.querySelector("ccbm");
-          return !app || getComputedStyle(app).display !== "none";
-        };
-        const wait = () => {
-          if (shown() || performance.now() - t0 > 1500) anims.forEach((a) => a.play());
-          else requestAnimationFrame(wait);
-        };
-        wait();
-      }).catch(() => {});
-    });
+    // its navigation module loads, so the fade would go old page → blank page →
+    // content (a white or black flash). The theme CSS starts the fade paused on
+    // the old page; release it once BM shows the new one. Only a DOM attribute
+    // and CSS, so it works from the content script's isolated world, and a
+    // hard timer always releases it.
+    const root = document.documentElement;
+    let released = false, bootBar = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      try { root.setAttribute("data-sfcc-nav", "go"); } catch (e) {}
+      if (bootBar) hideNavBar();
+    };
+    // Shown = BM revealed its app AND nothing keeps the body invisible: the
+    // "Demandware With Ease" extension sets body{opacity:0} until its toolbar
+    // has loaded, which is later still.
+    const shown = () => {
+      if (document.readyState === "loading" || !document.body) return false;
+      const b = getComputedStyle(document.body);
+      if (parseFloat(b.opacity) < 0.05 || b.visibility === "hidden") return false;
+      const app = document.querySelector("ccbm");
+      return !app || getComputedStyle(app).display !== "none";
+    };
+    const waitShown = () => {
+      if (released) return;
+      if (shown()) requestAnimationFrame(release);   // one frame to paint it
+      else requestAnimationFrame(waitShown);
+    };
+    // A reload has no old page to hold, so the hidden phase shows the (themed)
+    // background: keep the loading bar up there too until the page appears.
+    if (bootWritten && bootWritten.indexOf(NAV_ID) >= 0) { showNavBar(); bootBar = true; }
+    requestAnimationFrame(waitShown);
+    setTimeout(release, 3000);
   }
 
   /* ---------- colour helpers ---------- */
