@@ -51,9 +51,12 @@ jobs:
 
       - name: Publish
         run: |
+          # Only the highest version is marked "Latest", so rebuilding an old tag can't take it.
+          newest=$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/##' | sort -V | tail -n 1)
+          latest=$([ "$newest" = "$TAG" ] && echo true || echo false)
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release edit "$TAG" --notes-file notes.md
+            gh release edit "$TAG" --notes-file notes.md --latest="$latest"
             gh release upload "$TAG" "sfcc-bm-themer-$VERSION.zip" --clobber
           else
-            gh release create "$TAG" "sfcc-bm-themer-$VERSION.zip" --title "$TAG" --notes-file notes.md --verify-tag
+            gh release create "$TAG" "sfcc-bm-themer-$VERSION.zip" --title "$TAG" --notes-file notes.md --verify-tag --latest="$latest"
           fi
