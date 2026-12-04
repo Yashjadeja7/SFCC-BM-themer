@@ -69,9 +69,34 @@
   }
 
   /* ---------- colour helpers ---------- */
+  // Computed colours, as Chrome reports them: rgb()/rgba() (comma or space
+  // syntax), color(srgb …) from color-mix(), and anything else (oklch(), lab()…)
+  // converted by painting one canvas pixel. null for transparent / unknown.
+  const alphaOf = (v) => v == null ? 1 : /%$/.test(v) ? parseFloat(v) / 100 : +v;
+  const colorCache = new Map();
+  let colorCtx = null;
   function parseColor(c) {
-    const m = String(c).match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/);
-    return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] == null ? 1 : +m[4] } : null;
+    c = String(c || "").trim();
+    if (!c || c === "transparent" || c === "none") return null;
+    let m = c.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[,/]\s*([\d.]+%?)\s*)?\)$/);
+    if (m) return { r: +m[1], g: +m[2], b: +m[3], a: alphaOf(m[4]) };
+    m = c.match(/^color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
+    const to255 = (v) => Math.max(0, Math.min(255, Math.round(+v * 255)));
+    if (m) return { r: to255(m[1]), g: to255(m[2]), b: to255(m[3]), a: alphaOf(m[4]) };
+    if (colorCache.has(c)) return colorCache.get(c);
+    let out = null;
+    try {
+      if (!colorCtx) colorCtx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      colorCtx.clearRect(0, 0, 1, 1);
+      colorCtx.fillStyle = "rgba(0,0,0,0)";
+      colorCtx.fillStyle = c;            // ignored (stays transparent) if c isn't a colour
+      colorCtx.fillRect(0, 0, 1, 1);
+      const d = colorCtx.getImageData(0, 0, 1, 1).data;
+      out = d[3] ? { r: d[0], g: d[1], b: d[2], a: d[3] / 255 } : null;
+    } catch (e) { out = null; }
+    if (colorCache.size > 500) colorCache.clear();
+    colorCache.set(c, out);
+    return out;
   }
   function rgbOfHex(hex) {
     if (hex === "transparent") return null;
@@ -114,6 +139,11 @@
     }
     return { c: { r: 255, g: 255, b: 255, a: 1 }, el: null };
   }
+  // Elements whose colours aren't text/background: media, script, and all SVG
+  // (SVG text is painted with fill, which colour fixes don't change).
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const SKIP_TAGS = { IMG: 1, VIDEO: 1, CANVAS: 1, IFRAME: 1, SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, PICTURE: 1, OPTION: 1 };
+  function classOf(el) { return el.getAttribute("class") || ""; }
   function hasOwnText(el) {
     for (let c = el.firstChild; c; c = c.nextSibling) {
       if (c.nodeType === 3 && c.textContent.trim().length > 1) return true;
@@ -122,10 +152,19 @@
   }
 
   /* ---------- auto-fix contrast ---------- */
+  // AF_ORIG holds, per property auto-fix set, the inline value and priority it
+  // replaced ({"color":["","" ]}), so undoing touches only those properties and
+  // keeps any inline style BM set since (display, size, position…).
+  function readOrig(el) {
+    try { const o = JSON.parse(el.getAttribute(AF_ORIG) || "{}"); return o && typeof o === "object" ? o : {}; }
+    catch (e) { return {}; }
+  }
   function markAndSet(el, prop, val, tok) {
-    if (!el.hasAttribute(AF)) {
-      el.setAttribute(AF_ORIG, el.getAttribute("style") || "");
-      el.setAttribute(AF, "");
+    if (!el.hasAttribute(AF)) el.setAttribute(AF, "");
+    const orig = readOrig(el);
+    if (!(prop in orig)) {
+      orig[prop] = [el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)];
+      el.setAttribute(AF_ORIG, JSON.stringify(orig));
     }
     el.style.setProperty(prop, val, "important");
     // remember which theme token this stands for, so a scan can save it as a fix
@@ -134,13 +173,20 @@
     parts.push(key + ":" + tok);
     el.setAttribute(AF, parts.join(" "));
   }
-  function clearAutoFix() {
-    document.querySelectorAll("[" + AF + "]").forEach((el) => {
-      const orig = el.getAttribute(AF_ORIG);
-      if (orig) el.setAttribute("style", orig); else el.removeAttribute("style");
-      el.removeAttribute(AF);
-      el.removeAttribute(AF_ORIG);
-    });
+  function unfixEl(el) {
+    const orig = readOrig(el);
+    for (const prop in orig) {
+      const o = Array.isArray(orig[prop]) ? orig[prop] : ["", ""];
+      if (o[0]) el.style.setProperty(prop, o[0], o[1] || ""); else el.style.removeProperty(prop);
+    }
+    if (el.getAttribute("style") === "") el.removeAttribute("style");
+    el.removeAttribute(AF);
+    el.removeAttribute(AF_ORIG);
+  }
+  function clearAutoFix(root) {
+    const scope = root || document;
+    if (root && root.hasAttribute && root.hasAttribute(AF)) unfixEl(root);
+    scope.querySelectorAll("[" + AF + "]").forEach(unfixEl);
   }
   function scheduleAutoFix() {
     if (afTimer) clearTimeout(afTimer);
@@ -157,16 +203,19 @@
     const panel = ENGINE.shade(surface, 6);
     const lightFg = "#e8e8ea", darkFg = "#181818";
     let scanned = 0;
+    // the element being fixed in the picker keeps its real colours, so the
+    // live preview isn't hidden behind auto-fix's inline !important
+    const picked = picker && picker.st.selected;
     const nodes = document.querySelectorAll("ccbm *");
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
-      const tag = el.tagName;
-      if (tag === "IMG" || tag === "SVG" || tag === "VIDEO" || tag === "CANVAS" || tag === "IFRAME") continue;
+      if (SKIP_TAGS[el.tagName] || el.namespaceURI === SVG_NS) continue;
+      if (picked && picked.contains(el)) continue;
       if (++scanned > 6000) break;
       const cs = getComputedStyle(el);
       if (cs.display === "none" || cs.visibility === "hidden") continue;
       if (!el.getClientRects().length) continue;
-      const cls = (el.className || "").toString();
+      const cls = classOf(el);
       const ownBg = parseColor(cs.backgroundColor);
       if (ownBg && ownBg.a > 0.6) {
         const L = lum(ownBg);
@@ -225,7 +274,6 @@
   let lastScan = [];   // [{ el, kind, fixes:[{p,v}] }]  kind: "text" | "bg" | "auto" | "follow"
   let lastRules = [];
   let hlTimer = null;
-  const SKIP_TAGS = { IMG: 1, SVG: 1, svg: 1, VIDEO: 1, CANVAS: 1, IFRAME: 1, SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, PICTURE: 1, OPTION: 1 };
 
   function textToken(T, bg) {
     if (contrast(rgbOfHex(T.tok.text), bg) >= 4.5) return "text";
@@ -243,7 +291,7 @@
     const nodes = document.body ? document.body.getElementsByTagName("*") : [];
     for (let i = 0; i < nodes.length && scanned < 8000; i++) {
       const el = nodes[i];
-      if (SKIP_TAGS[el.tagName] || el.id === UI_ID) continue;
+      if (SKIP_TAGS[el.tagName] || el.namespaceURI === SVG_NS || el.id === UI_ID) continue;
       scanned++;
       const cs = getComputedStyle(el);
       if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") continue;
@@ -258,7 +306,7 @@
         continue;
       }
       if (el.closest("[disabled],[aria-disabled='true']")) continue; // disabled text is meant to be faint
-      const cls = (el.className || "").toString();
+      const cls = classOf(el);
       if (dark) {
         const own = parseColor(cs.backgroundColor);
         if (own && own.a > 0.6 && (!cs.backgroundImage || cs.backgroundImage === "none")) {
@@ -504,8 +552,12 @@
       preview();
     }
     function select(t) {
+      const before = st.selected;
       st.selected = t; st.choice = {};
       const prev = document.getElementById(PREVIEW_ID); if (prev) prev.remove();
+      // show (and preview against) the element's own colours, not auto-fix's
+      clearAutoFix(t);
+      if (before && !t.contains(before)) scheduleAutoFixIfOn();
       drawBox(t);
       tip.style.display = "none";
       st.sel = selectorFor(t);
@@ -581,18 +633,34 @@
     const prev = document.getElementById(PREVIEW_ID);
     if (prev) prev.remove();
     picker = null;
+    scheduleAutoFixIfOn();   // re-repair whatever the picker left alone
+  }
+  function scheduleAutoFixIfOn() {
+    const c = domainCfg();
+    if (isActive() && c && c.autoContrast) scheduleAutoFix();
   }
 
   /* ---------- popup messages (top frame only) ---------- */
+  // Settings arrive asynchronously; a popup message that comes in first waits
+  // for them instead of being told the page isn't themed.
+  let markReady = null;
+  const ready = new Promise((res) => { markReady = res; });
+  // Returns true when the answer is sent later (fixAll).
+  function answer(msg, sendResponse) {
+    if (!isActive()) { sendResponse({ ok: false, error: "inactive" }); return false; }
+    if (msg.type === "scan") { sendResponse(scanPage()); return false; }
+    if (msg.type === "highlight") { sendResponse({ ok: true, n: highlight() }); return false; }
+    if (msg.type === "pick") { startPicker(); sendResponse({ ok: true }); return false; }
+    if (msg.type === "fixAll") { saveFixes(lastRules).then(sendResponse); return true; }
+    sendResponse({ ok: false, error: "unknown" });
+    return false;
+  }
   if (isTop) {
     try {
       chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (!msg || msg.sfccThemer !== 1 || !sender || sender.id !== chrome.runtime.id) return;
-        if (!isActive()) { sendResponse({ ok: false, error: "inactive" }); return; }
-        if (msg.type === "scan") { sendResponse(scanPage()); return; }
-        if (msg.type === "highlight") { sendResponse({ ok: true, n: highlight() }); return; }
-        if (msg.type === "pick") { startPicker(); sendResponse({ ok: true }); return; }
-        if (msg.type === "fixAll") { saveFixes(lastRules).then(sendResponse); return true; }
+        if (!settings) { ready.then(() => answer(msg, sendResponse)); return true; }
+        return answer(msg, sendResponse);
       });
     } catch (e) {}
   }
@@ -614,6 +682,7 @@
       save(); // persists the v2 shape
     }
     render();
+    markReady();
   }
   function save() {
     try { chrome.storage.local.set({ sfccThemer: settings }); } catch (e) {}
@@ -651,14 +720,24 @@
 
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render); } catch (e) {}
 
+  // Keep the theme's <style> last in its parent, so stylesheets BM adds later
+  // (often to <head>) can't override it. Capped per second in case another
+  // extension fights for the last slot too.
+  let reorders = 0, reorderWindow = 0;
   const obs = new MutationObserver(() => {
     if (!isActive()) return;
     const el = document.getElementById(STYLE_ID);
-    if (!el || el.parentNode.lastChild !== el) render();
-    else { const c = domainCfg(); if (c && c.autoContrast) scheduleAutoFix(); }
+    if (!el) render();
+    else if (el.parentNode.lastChild !== el) {
+      const now = Date.now();
+      if (now - reorderWindow > 1000) { reorderWindow = now; reorders = 0; }
+      if (++reorders <= 20) el.parentNode.appendChild(el);
+    }
+    const c = domainCfg(); if (c && c.autoContrast) scheduleAutoFix();
   });
   function startObserver() {
     if (document.documentElement) obs.observe(document.documentElement, { childList: true, subtree: false });
+    if (document.head) obs.observe(document.head, { childList: true });
     if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   }
 
