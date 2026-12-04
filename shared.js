@@ -72,11 +72,49 @@
     return hslToHex(h, s, clamp(l + delta, 0, 100));
   }
 
-  // Readable text color (black/white) for a given background.
-  function readable(hex) {
+  // WCAG relative luminance + contrast ratio.
+  function luminance(hex) {
     const c = hexToRgb(hex);
-    const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
-    return lum > 0.6 ? "#181818" : "#ffffff";
+    const f = v => (v /= 255) <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  }
+  function contrast(a, b) {
+    const x = luminance(a), y = luminance(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+
+  // Readable text color (white or near-black) for a given background: whichever
+  // actually has the higher contrast ratio (a fixed lightness cut-off picked
+  // white on mid-tone orange/teal/green, at under 3:1).
+  function readable(hex) {
+    return contrast("#ffffff", hex) >= contrast("#181818", hex) ? "#ffffff" : "#181818";
+  }
+
+  // Nudge fg's lightness (away from the backgrounds) until it reaches `ratio`
+  // against every background in `bgs`. Used for accent-as-text (links, focus).
+  function ensureContrast(fg, bgs, ratio) {
+    bgs = [].concat(bgs);
+    const ok = c => bgs.every(b => contrast(c, b) >= ratio);
+    if (ok(fg)) return fg;
+    const dir = luminance(bgs[0]) > 0.18 ? -1 : 1;
+    for (let d = dir; Math.abs(d) <= 100; d += dir) {
+      const c = shade(fg, d);
+      if (ok(c)) return c;
+    }
+    return dir < 0 ? "#000000" : "#ffffff";
+  }
+
+  function mixHex(a, b, t) {
+    const x = hexToRgb(a), y = hexToRgb(b);
+    return rgbToHex(x.r + (y.r - x.r) * t, x.g + (y.g - x.g) * t, x.b + (y.b - x.b) * t);
+  }
+
+  // Text colour for a two-stop gradient: judged on the worst point along it,
+  // not just the two ends.
+  function readableOnGradient(from, to) {
+    const stops = [0, 0.25, 0.5, 0.75, 1].map(t => mixHex(from, to, t));
+    const worst = c => Math.min.apply(null, stops.map(s => contrast(c, s)));
+    return worst("#ffffff") >= worst("#151515") ? "#ffffff" : "#151515";
   }
 
   /* ---------- defaults & presets ---------- */
@@ -87,7 +125,7 @@
     mode: "light",
     headerGradient: true,
     gradFrom: "#7c3aed",
-    gradTo: "#ec4899",
+    gradTo: "#db2777",
     gradAngle: 100,
     surfaceTint: "#f7f5ff",
     darkSurface: "#1b1a24",
@@ -118,14 +156,14 @@
 
   // Fun presets. Each fully defines a theme.
   const PRESETS = [
-    { id: "grape",     name: "Grape Soda",   accent: "#7c3aed", mode: "light", headerGradient: true, gradFrom: "#7c3aed", gradTo: "#ec4899", surfaceTint: "#f7f5ff", darkSurface: "#1b1a24", radius: 8,  pageWash: false },
-    { id: "sunset",    name: "Sunset",       accent: "#f97316", mode: "light", headerGradient: true, gradFrom: "#f97316", gradTo: "#db2777", surfaceTint: "#fff7f0", darkSurface: "#241a17", radius: 10, pageWash: true  },
-    { id: "ocean",     name: "Ocean",        accent: "#0891b2", mode: "light", headerGradient: true, gradFrom: "#0e7490", gradTo: "#2563eb", surfaceTint: "#eff9fb", darkSurface: "#16232a", radius: 8,  pageWash: false },
-    { id: "forest",    name: "Forest",       accent: "#059669", mode: "light", headerGradient: true, gradFrom: "#047857", gradTo: "#65a30d", surfaceTint: "#f0faf4", darkSurface: "#16211c", radius: 8,  pageWash: false },
-    { id: "candy",     name: "Cotton Candy", accent: "#db2777", mode: "light", headerGradient: true, gradFrom: "#ec4899", gradTo: "#8b5cf6", surfaceTint: "#fff5fb", darkSurface: "#251a22", radius: 14, pageWash: true  },
-    { id: "mango",     name: "Mango",        accent: "#d97706", mode: "light", headerGradient: true, gradFrom: "#f59e0b", gradTo: "#ef4444", surfaceTint: "#fffaf0", darkSurface: "#241d14", radius: 8,  pageWash: false },
-    { id: "midnight",  name: "Midnight",     accent: "#6366f1", mode: "dark",  headerGradient: true, gradFrom: "#312e81", gradTo: "#4338ca", surfaceTint: "#f4f4ff", darkSurface: "#15151f", radius: 8,  pageWash: false },
-    { id: "cyberpunk", name: "Cyberpunk",    accent: "#e11d8f", mode: "dark",  headerGradient: true, gradFrom: "#7f1d97", gradTo: "#0ea5b7", surfaceTint: "#fdf0f8", darkSurface: "#12111a", radius: 6,  pageWash: false },
+    { id: "grape",     name: "Grape Soda",   accent: "#7c3aed", mode: "light", headerGradient: true, gradFrom: "#7c3aed", gradTo: "#db2777", surfaceTint: "#f7f5ff", darkSurface: "#1b1a24", radius: 8,  pageWash: false },
+    { id: "sunset",    name: "Sunset",       accent: "#f97316", mode: "light", headerGradient: true, gradFrom: "#c2410c", gradTo: "#be185d", surfaceTint: "#fff0e3", darkSurface: "#241a17", radius: 10, pageWash: true  },
+    { id: "ocean",     name: "Ocean",        accent: "#0e7490", mode: "light", headerGradient: true, gradFrom: "#0e7490", gradTo: "#2563eb", surfaceTint: "#e7f6f9", darkSurface: "#16232a", radius: 8,  pageWash: false },
+    { id: "forest",    name: "Forest",       accent: "#047857", mode: "light", headerGradient: true, gradFrom: "#047857", gradTo: "#4d7c0f", surfaceTint: "#e8f7ee", darkSurface: "#16211c", radius: 8,  pageWash: false },
+    { id: "candy",     name: "Cotton Candy", accent: "#db2777", mode: "light", headerGradient: true, gradFrom: "#f9a8d4", gradTo: "#c4b5fd", surfaceTint: "#fff5fb", darkSurface: "#251a22", radius: 14, pageWash: true  },
+    { id: "mango",     name: "Mango",        accent: "#d97706", mode: "light", headerGradient: true, gradFrom: "#f59e0b", gradTo: "#ef4444", surfaceTint: "#fff2d9", darkSurface: "#241d14", radius: 8,  pageWash: false },
+    { id: "midnight",  name: "Midnight",     accent: "#585bef", mode: "dark",  headerGradient: true, gradFrom: "#312e81", gradTo: "#4338ca", surfaceTint: "#f4f4ff", darkSurface: "#15151f", radius: 8,  pageWash: false },
+    { id: "cyberpunk", name: "Cyberpunk",    accent: "#d41b87", mode: "dark",  headerGradient: true, gradFrom: "#7f1d97", gradTo: "#0e7490", surfaceTint: "#fdf0f8", darkSurface: "#12111a", radius: 6,  pageWash: false },
     { id: "matrix",    name: "Matrix",       accent: "#22c55e", mode: "dark",  headerGradient: true, gradFrom: "#064e3b", gradTo: "#065f46", surfaceTint: "#effaf1", darkSurface: "#0f140f", radius: 4,  pageWash: false },
     { id: "dracula",   name: "Dracula",      accent: "#bd93f9", mode: "dark",  headerGradient: true, gradFrom: "#44475a", gradTo: "#6272a4", surfaceTint: "#f6f4fe", darkSurface: "#282a36", radius: 8,  pageWash: false },
     { id: "slate",     name: "Slate Dark",   accent: "#38bdf8", mode: "dark",  headerGradient: false, gradFrom: "#1e293b", gradTo: "#334155", surfaceTint: "#eef6fc", darkSurface: "#1a1f29", radius: 8, pageWash: false },
@@ -141,21 +179,55 @@
     enabled: true,                         // master switch
     domains: {},                           // host -> { theme, autoContrast, label, presetId }
     customThemes: [],                      // [{ id, name, ...theme fields }]
-    seedTheme: Object.assign({}, DEFAULT_THEME) // starting look for a newly added domain
+    seedTheme: Object.assign({}, DEFAULT_THEME), // starting look for a newly added domain
+    rulePack: false                        // opt-in: download the project's rule pack
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   function newId() {
-    // deterministic-enough unique id without Date/Math.random (unavailable in some ctx)
-    return "t" + (newId._n = (newId._n || 0) + 1) + "_" + (globalThis.performance && performance.now ?
-      Math.floor(performance.now() * 1000) % 1e7 : (newId._n * 7919 % 1e7));
+    if (globalThis.crypto && typeof crypto.randomUUID === "function") return "t" + crypto.randomUUID().slice(0, 13);
+    return "t" + (newId._n = (newId._n || 0) + 1) + "_" + Date.now().toString(36);
   }
 
-  // Fill any missing theme fields from DEFAULT_THEME (incl. nested sections).
+  // Theme values end up inside generated CSS and the popup's markup, and themes
+  // can be imported from a teammate's share code — so every field is validated:
+  // colours must be #rrggbb, enums must be known, numbers are clamped.
+  const HEX_RE = /^#[0-9a-f]{6}$/i;
+  function safeHex(v, fallback) {
+    if (typeof v !== "string") return fallback;
+    v = v.trim();
+    if (/^#[0-9a-f]{3}$/i.test(v)) v = "#" + v.slice(1).split("").map(c => c + c).join("");
+    return HEX_RE.test(v) ? v.toLowerCase() : fallback;
+  }
+  function safeNum(v, lo, hi, fallback) {
+    const n = Number(v);
+    return Number.isFinite(n) ? clamp(Math.round(n), lo, hi) : fallback;
+  }
+
+  // Fill any missing theme fields from DEFAULT_THEME (incl. nested sections)
+  // and drop anything malformed.
   function normalizeTheme(t) {
-    const out = Object.assign(clone(DEFAULT_THEME), t || {});
-    out.sections = Object.assign(clone(DEFAULT_THEME.sections), (t && t.sections) || {});
+    const d = DEFAULT_THEME;
+    t = t && typeof t === "object" ? t : {};
+    const out = {
+      accent: safeHex(t.accent, d.accent),
+      mode: ["light", "dark", "auto"].indexOf(t.mode) >= 0 ? t.mode : d.mode,
+      headerGradient: t.headerGradient == null ? d.headerGradient : !!t.headerGradient,
+      gradFrom: safeHex(t.gradFrom, d.gradFrom),
+      gradTo: safeHex(t.gradTo, d.gradTo),
+      gradAngle: safeNum(t.gradAngle, 0, 360, d.gradAngle),
+      surfaceTint: safeHex(t.surfaceTint, d.surfaceTint),
+      darkSurface: safeHex(t.darkSurface, d.darkSurface),
+      radius: safeNum(t.radius, 0, 20, d.radius),
+      pageWash: !!t.pageWash,
+      sections: {}
+    };
+    const ts = t.sections && typeof t.sections === "object" ? t.sections : {};
+    for (const k in d.sections) {
+      const s = ts[k] && typeof ts[k] === "object" ? ts[k] : {};
+      out.sections[k] = { on: !!s.on, color: safeHex(s.color, d.sections[k].color) };
+    }
     return out;
   }
 
@@ -170,11 +242,12 @@
         enabled: s.enabled !== false,
         domains: {},
         customThemes: Array.isArray(s.customThemes) ? s.customThemes.map(normalizeCustom) : [],
-        seedTheme: normalizeTheme(s.seedTheme)
+        seedTheme: normalizeTheme(s.seedTheme),
+        rulePack: !!s.rulePack
       };
       const d = s.domains || {};
       for (const host in d) {
-        if (!d[host]) continue;
+        if (!d[host] || !/^[a-z0-9.-]{1,253}$/i.test(host)) continue;
         out.domains[host] = {
           theme: normalizeTheme(d[host].theme),
           autoContrast: !!d[host].autoContrast,
@@ -195,9 +268,10 @@
   }
 
   function normalizeCustom(c) {
+    c = c && typeof c === "object" ? c : {};
     const t = normalizeTheme(c);
-    t.id = c.id || newId();
-    t.name = c.name || "Custom";
+    t.id = typeof c.id === "string" && /^[\w-]{1,40}$/.test(c.id) ? c.id : newId();
+    t.name = (typeof c.name === "string" ? c.name.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 24) : "") || "Custom";
     return t;
   }
 
@@ -235,7 +309,7 @@
       return { ok: false, error: "Not an SFCC BM Themer config.", added: 0 };
     const have = new Set((settings.customThemes || []).map(t => (t.name || "").toLowerCase()));
     let added = 0;
-    data.customThemes.forEach(c => {
+    data.customThemes.slice(0, 50).forEach(c => {
       const t = normalizeCustom(c);
       let name = t.name, i = 2;
       while (have.has(name.toLowerCase())) { name = t.name + " " + i++; }
@@ -252,14 +326,150 @@
     return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
   }
 
-  // Build CSS for the modern LDS Business Manager (ccbm / slds-*).
-  function buildModernCSS(t) {
+  // Dropdowns, popovers and flyouts live INSIDE the header bar / icon rail /
+  // module menu but sit on their own panel colour. Region text colours must not
+  // leak into them (white text on a white favourites dropdown, etc.).
+  const NOT_POP = ":not(.slds-dropdown *):not(.slds-popover *):not(.slds-listbox *):not(.cc-utility-bar__flyout *)";
+  function inBar(bar, parts) { return parts.map(p => `${bar} ${p}${NOT_POP}`).join(","); }
+
+  // Search box inside a coloured header bar. In dark mode inputs get a dark
+  // fill, so the text must be light (dark text there was ~1.1:1).
+  function barInputs(bar, dark, bg) {
+    const B = "!important";
+    return `${bar} input,${bar} .slds-combobox__input,${bar} .slds-input,${bar} textarea{` +
+      (dark ? `background-color:${shade(bg, -3)}${B};color:#e8e8ea${B};` : `color:#181818${B};`) +
+      `fill:initial${B};}`;
+  }
+
+  // The colours a theme resolves to (for the current light/dark mode). Shared by
+  // the generated CSS and by page fixes / rule packs, which refer to these by
+  // name instead of carrying their own colours.
+  function themeTokens(t) {
     const dark = resolveDark(t.mode);
     const a = t.accent;
     const sc = makeScale(a);
+    const bg = t.darkSurface || "#1b1a24";
+    const bg0 = shade(bg, -3);   // inputs / rail (darker)
+    const bg2 = shade(bg, 5);    // cards / panels (lighter)
+    const bg3 = shade(bg, 9);    // hover / raised
+    const border = shade(bg, 17);
+    const tint = t.surfaceTint || "#ffffff";
+    // selected/highlight fill: a little accent mixed into the card colour
+    const cont1 = dark ? mixHex(a, bg2, 0.78) : sc[95];
+    // Accent used as TEXT (links, outline buttons, focus) must stay readable on
+    // the surfaces it sits on; nudge it lighter/darker until it is.
+    const textBgs = dark ? [bg2, bg3, cont1] : ["#ffffff", tint];
+    const link = ensureContrast(dark ? sc[70] : a, textBgs, 4.5);
+    const linkHover = ensureContrast(dark ? sc[80] : shade(link, -10), textBgs, 4.5);
+    const focus = ensureContrast(a, textBgs.slice(0, 2), 3);
+    const tok = dark
+      ? { text: "#e8e8ea", muted: "#a9a9b2", page: bg, card: bg2, raised: bg3, inset: bg0, border: border }
+      : { text: "#181818", muted: "#5c5c5c", page: tint, card: "#ffffff", raised: shade(tint, -4), inset: "#ffffff", border: "#d8d8d8" };
+    Object.assign(tok, { link: link, none: "transparent", ink: "#181818", paper: "#ffffff" });
+    return { dark, sc, bg, bg0, bg2, bg3, border, cont1, link, linkHover, focus, tok };
+  }
+
+  /* ---------- page fixes & rule packs ---------- */
+  // A rule is DATA, never raw CSS:
+  //   { s: selector, p: "fg" | "bg" | "bd", v: <token name>, m: "dark" | "light" | "both" }
+  // The extension writes the declaration itself from the theme tokens above, so
+  // a rule (a saved fix, or one downloaded in a rule pack) can only recolour
+  // what its selector matches: it can't load URLs, set other properties, or
+  // break out of its block.
+  const RULE_PROPS = { fg: "color", bg: "background-color", bd: "border-color" };
+  const RULE_TOKENS = ["text", "muted", "page", "card", "raised", "inset", "border", "link", "none", "ink", "paper"];
+  const RULE_MODES = ["dark", "light", "both"];
+
+  function safeSelector(s) {
+    if (typeof s !== "string") return null;
+    s = s.trim();
+    if (!s || s.length > 300) return null;
+    // no block/statement syntax, comments, escapes, control chars or url()
+    if (/[{};@\\<!\u0000-\u001f]|\/\*|url\s*\(/i.test(s)) return null;
+    // brackets, parens and quotes must balance, so a selector can't swallow
+    // the CSS that follows it
+    const stack = []; let q = null;
+    for (const ch of s) {
+      if (q) { if (ch === q) q = null; continue; }
+      if (ch === '"' || ch === "'") q = ch;
+      else if (ch === "(" || ch === "[") stack.push(ch === "(" ? ")" : "]");
+      else if (ch === ")" || ch === "]") { if (stack.pop() !== ch) return null; }
+    }
+    return q || stack.length ? null : s;
+  }
+  function normalizeRule(r) {
+    if (!r || typeof r !== "object") return null;
+    const s = safeSelector(r.s);
+    if (!s || !Object.prototype.hasOwnProperty.call(RULE_PROPS, r.p) || RULE_TOKENS.indexOf(r.v) < 0) return null;
+    return { s: s, p: r.p, v: r.v, m: RULE_MODES.indexOf(r.m) >= 0 ? r.m : "both" };
+  }
+  function ruleKey(r) { return r.s + "|" + r.p + "|" + r.m; }
+  // Valid rules only, one per selector+property+mode (the later one wins).
+  function normalizeRules(list, max) {
+    const map = new Map();
+    (Array.isArray(list) ? list : []).forEach((r) => {
+      const n = normalizeRule(r);
+      if (!n) return;
+      map.delete(ruleKey(n));
+      map.set(ruleKey(n), n);
+    });
+    const out = [...map.values()];
+    return out.slice(Math.max(0, out.length - (max || 300)));
+  }
+  // { host: [rules] } saved by the page-check tools.
+  function normalizeFixes(obj) {
+    const out = {};
+    if (!obj || typeof obj !== "object") return out;
+    for (const host in obj) {
+      if (!/^[a-z0-9.-]{1,253}$/i.test(host)) continue;
+      const list = normalizeRules(obj[host], 300);
+      if (list.length) out[host] = list;
+    }
+    return out;
+  }
+  // A downloaded rule pack: { sfccThemerRules: 1, version, rules: [...] }.
+  function normalizePack(p) {
+    if (!p || typeof p !== "object" || p.sfccThemerRules !== 1) return null;
+    return {
+      sfccThemerRules: 1,
+      version: typeof p.version === "string" ? p.version.replace(/[^\w.:-]/g, "").slice(0, 32) : "",
+      rules: normalizeRules(p.rules, 500),
+      fetchedAt: Number.isFinite(p.fetchedAt) ? p.fetchedAt : 0,
+      missing: !!p.missing   // checked, but nothing is published yet
+    };
+  }
+  // Rules -> CSS for the current mode. Each rule is its own block, wrapped in
+  // :is() (a selector the browser can't parse only disables itself) plus an
+  // id-level bump (:not(#sfcc-fix)) so a fix wins over the theme's own rules.
+  function buildRulesCSS(rules, t) {
+    if (!rules || !rules.length) return "";
+    const T = themeTokens(t), mode = T.dark ? "dark" : "light";
+    let css = "";
+    rules.forEach((r0) => {
+      const r = normalizeRule(r0);
+      if (!r || (r.m !== "both" && r.m !== mode)) return;
+      css += `:is(${r.s}):not(#sfcc-fix){${RULE_PROPS[r.p]}:${T.tok[r.v]}!important;}\n`;
+    });
+    return css;
+  }
+
+  // Build CSS for the modern LDS Business Manager (ccbm / slds-*).
+  function buildModernCSS(t) {
+    const T = themeTokens(t);
+    const dark = T.dark;
+    const a = t.accent;
+    const sc = T.sc;
     const scope = "html, :root, ccbm, .ldsbm, body";
     const B = "!important";
     let css = "";
+
+    const bg = T.bg, bg2 = T.bg2, bg3 = T.bg3, cont1 = T.cont1;
+    const linkColor = T.link, linkHover = T.linkHover, focusRing = T.focus;
+    // Brand button: text picked by contrast; hover moves AWAY from the text colour
+    // (an absolute scale step made some hovers lighter or invisible).
+    const btnFg = readable(a);
+    let btnHover = shade(a, -7);
+    if (contrast(btnFg, btnHover) < 4.5) btnHover = shade(a, 7);
 
     // ---- accent tokens ----
     css += `${scope}{
@@ -273,32 +483,40 @@
       --slds-g-color-brand-base-60:${sc[60]}${B};--slds-g-color-brand-base-70:${sc[70]}${B};
       --slds-g-color-brand-base-80:${sc[80]}${B};--slds-g-color-brand-base-90:${sc[90]}${B};
       --slds-g-color-brand-base-95:${sc[95]}${B};
-      --slds-g-color-accent-1:${a}${B};--slds-g-color-accent-2:${sc[40]}${B};--slds-g-color-accent-3:${sc[30]}${B};
-      --slds-g-color-accent-container-1:${dark ? sc[20] : sc[95]}${B};
-      --slds-g-color-accent-container-2:${dark ? sc[15] : sc[90]}${B};
-      --slds-g-link-color:${dark ? sc[70] : a}${B};
-      --slds-g-link-color-hover:${dark ? sc[80] : sc[40]}${B};
+      --slds-g-color-brand-base-45:${sc[40]}${B};--slds-g-color-brand-base-55:${sc[60]}${B};
+      --slds-g-color-brand-base-65:${sc[65]}${B};
+      --slds-g-color-accent-1:${linkColor}${B};--slds-g-color-accent-2:${dark ? sc[65] : sc[40]}${B};
+      --slds-g-color-accent-3:${dark ? sc[60] : sc[30]}${B};
+      --slds-g-color-accent-container-1:${cont1}${B};
+      --slds-g-color-accent-container-2:${dark ? mixHex(a, bg2, 0.86) : sc[90]}${B};
+      --slds-g-color-accent-container-3:${dark ? sc[80] : sc[30]}${B};
+      --slds-g-color-on-accent-3:${readable(dark ? sc[80] : sc[30])}${B};
+      --slds-g-color-border-accent-1:${dark ? sc[60] : a}${B};
+      --slds-g-color-border-accent-2:${dark ? sc[70] : sc[40]}${B};
+      --slds-g-color-border-accent-3:${dark ? sc[80] : sc[30]}${B};
+      --slds-g-link-color:${linkColor}${B};
+      --slds-g-link-color-hover:${linkHover}${B};
       --slds-g-color-border-brand-1:${a}${B};
       --sds-c-button-brand-color-background:${a}${B};
     }`;
 
     // ---- element-level accent fallbacks ----
-    const linkColor = dark ? sc[70] : a;
     css += `
       ccbm a:not([class*="slds-button"]), .ldsbm a:not([class*="slds-button"]){color:${linkColor}${B};}
-      ccbm a:hover:not([class*="slds-button"]){color:${dark ? sc[80] : sc[40]}${B};}
+      ccbm a:hover:not([class*="slds-button"]){color:${linkHover}${B};}
       ccbm .slds-button_brand,ccbm .slds-button--brand,ccbm button.slds-button_brand{
-        background-color:${a}${B};border-color:${a}${B};color:${readable(a)}${B};}
-      ccbm .slds-button_brand:hover,ccbm .slds-button--brand:hover{background-color:${sc[40]}${B};border-color:${sc[40]}${B};}
-      ccbm .slds-button_outline-brand,ccbm .slds-button_neutral.slds-button_brand{color:${a}${B};border-color:${a}${B};}
+        background-color:${a}${B};border-color:${a}${B};color:${btnFg}${B};}
+      ccbm .slds-button_brand:hover,ccbm .slds-button--brand:hover{
+        background-color:${btnHover}${B};border-color:${btnHover}${B};color:${btnFg}${B};}
+      ccbm .slds-button_outline-brand{color:${linkColor}${B};border-color:${focusRing}${B};}
       ccbm .slds-checkbox [type=checkbox]:checked+.slds-checkbox_faux,
       ccbm .slds-checkbox__label .slds-checkbox_faux{border-color:${a}${B};}
       ccbm .slds-checkbox [type=checkbox]:checked+.slds-checkbox_faux{background-color:${a}${B};}
       ccbm .slds-radio [type=radio]:checked+.slds-radio_faux{border-color:${a}${B};}
-      ccbm .slds-is-active,ccbm .slds-is-selected,ccbm .slds-tabs_default__item.slds-is-active a{
+      ccbm .slds-is-active,ccbm .slds-is-selected:not(tr),ccbm .slds-tabs_default__item.slds-is-active a{
         color:${linkColor}${B};border-color:${a}${B};}
       ccbm .slds-tabs_default__item.slds-is-active{box-shadow:inset 0 -2px 0 ${a}${B};}
-      ccbm :focus{outline-color:${a}${B};}
+      ccbm :focus{outline-color:${focusRing}${B};}
       ccbm .slds-spinner__dot-a,ccbm .slds-spinner__dot-b{background-color:${a}${B};}
       ccbm progress::-webkit-progress-value{background-color:${a}${B};}
     `;
@@ -315,17 +533,19 @@
     // ---- corner radius ----
     if (t.radius != null) {
       const r = t.radius + "px";
-      css += `ccbm .slds-button,ccbm .slds-card,ccbm .slds-box,ccbm .slds-input,ccbm .slds-select,
-        ccbm .slds-combobox__input,ccbm .slds-modal__container,ccbm .slds-badge,ccbm .slds-pill,
+      // badges/pills keep SLDS's pill shape; buttons inside a button group keep
+      // their square inner edges
+      css += `ccbm .slds-button:not(:is(.slds-button-group,.slds-button-group-list) .slds-button),
+        ccbm .slds-card,ccbm .slds-box,ccbm .slds-input,ccbm .slds-select,
+        ccbm .slds-combobox__input,ccbm .slds-modal__container,
         ccbm .slds-dropdown,ccbm .slds-popover,ccbm .slds-textarea{border-radius:${r}${B};}`;
     }
 
     // ---- header gradient ----
     if (t.headerGradient) {
       const g = `linear-gradient(${t.gradAngle == null ? 100 : t.gradAngle}deg, ${t.gradFrom} 0%, ${t.gradTo} 100%)`;
-      // Readable text/icon color over the gradient (sample both stops).
-      const onGrad = (readable(t.gradFrom) === "#ffffff" || readable(t.gradTo) === "#ffffff")
-        ? "#ffffff" : "#151515";
+      // Readable text/icon color over the gradient (worst point along it).
+      const onGrad = readableOnGradient(t.gradFrom, t.gradTo);
       // The visible top bar is the surface-container-3 wrapper that HOLDS the
       // global header items. Paint the gradient there; keep inner header layers
       // transparent so it shows through once (no double-paint).
@@ -334,11 +554,10 @@
         ${bar}{background:${g}${B};box-shadow:0 1px 8px rgba(0,0,0,.22)${B};}
         .slds-global-header,.slds-global-header__container,ccbm .slds-global-header{
           background:${g}${B};border-bottom:none${B};}
-        ${bar},${bar} a,${bar} button:not(.slds-button_brand),${bar} .slds-icon,${bar} svg,
-        ${bar} .slds-text-title,${bar} h1{color:${onGrad}${B};fill:${onGrad}${B};}
+        ${bar},${inBar(bar, ["a", "button:not(.slds-button_brand)", ".slds-icon", "svg", ".slds-text-title", "h1"])}{
+          color:${onGrad}${B};fill:${onGrad}${B};}
         ${bar} .slds-icon-waffle span,${bar} .slds-icon-waffle__lines{background-color:${onGrad}${B};}
-        ${bar} input,${bar} .slds-combobox__input,${bar} .slds-input,${bar} textarea{
-          color:#181818${B};fill:initial${B};}
+        ${barInputs(bar, dark, bg)}
       `;
     }
 
@@ -347,6 +566,10 @@
       css += `ccbm .slds-brand-band,ccbm .ldsbm-content,ccbm [class*="brand-band"]{
         background-image:linear-gradient(160deg, ${t.gradFrom}14 0%, ${t.gradTo}14 100%)${B};}`;
     }
+
+    // Pin light mode explicitly: if BM ever opts into `color-scheme: light dark`,
+    // its light-dark() token pairs would otherwise flip under a light theme.
+    if (!dark) css += `${scope}{color-scheme:light${B};}`;
 
     // ---- light surface tint ----
     if (!dark && t.surfaceTint) {
@@ -361,42 +584,59 @@
 
     // ---- DARK MODE ----
     if (dark) {
-      const bg = t.darkSurface || "#1b1a24";
-      const bg0 = shade(bg, -3);   // headers / inputs (darker)
-      const bg2 = shade(bg, 5);    // cards / panels (lighter)
-      const bg3 = shade(bg, 9);    // hover / raised
-      const border = shade(bg, 14);
+      // bg (page), bg2 (cards), bg3 (hover) are declared at the top
+      const bg0 = T.bg0;   // inputs / rail (darker)
+      const border = T.border;
       const fg = "#e8e8ea";
       const fgMut = "#a9a9b2";
-      css += `${scope}{color-scheme:dark;
+      // form fields need a visible edge (~3:1 against their fill)
+      const inputBorder = mixHex(fgMut, bg2, 0.5);
+      css += `${scope}{color-scheme:dark${B};
         --ldsbm-primary-background-color:${bg}${B};
         --ldsbm-global-header-background-color:${bg0}${B};
         --ldsbm-shade-background-color:${bg0}${B};
-        --slds-g-color-surface-1:${bg}${B};--slds-g-color-surface-2:${bg2}${B};--slds-g-color-surface-3:${bg3}${B};
-        --slds-g-color-surface-container-1:${bg2}${B};--slds-g-color-surface-container-2:${bg2}${B};
+        /* BM 26.x: surface-1 / container-1 = cards (#fff in light), surface-2 /
+           container-2 = page (#f3f3f3), surface-3 / container-3 = raised */
+        --slds-g-color-surface-1:${bg2}${B};--slds-g-color-surface-2:${bg}${B};--slds-g-color-surface-3:${bg3}${B};
+        --slds-g-color-surface-container-1:${bg2}${B};--slds-g-color-surface-container-2:${bg}${B};
         --slds-g-color-surface-container-3:${bg3}${B};
         --slds-g-color-on-surface-1:${fg}${B};--slds-g-color-on-surface-2:${fgMut}${B};
         --slds-g-color-on-surface-3:${fgMut}${B};
         --slds-g-color-border-1:${border}${B};--slds-g-color-border-2:${border}${B};
         --neutral-base-100:${bg}${B};--neutral-base-95:${bg2}${B};--neutral-base-90:${border}${B};
         --palette-neutral-100:${bg}${B};--palette-neutral-95:${bg2}${B};--palette-neutral-90:${border}${B};
+        /* SLDS 2 ships light-dark() pairs for these. color-scheme:dark would resolve
+           them to Salesforce's own near-black (#000/#020202/#181818) instead of the
+           theme's dark base — pin them to the theme surfaces. */
+        --slds-g-color-neutral-base-100:${bg2}${B};--slds-g-color-neutral-base-95:${bg}${B};
+        --slds-g-color-neutral-base-90:${bg3}${B};--slds-g-color-neutral-base-80:${border}${B};
+        --slds-g-color-palette-neutral-100:${bg2}${B};--slds-g-color-palette-neutral-95:${bg}${B};
+        --slds-g-color-palette-neutral-90:${bg3}${B};--slds-g-color-palette-neutral-80:${border}${B};
+        --slds-g-color-brand-base-100:${bg2}${B};
+        --p-slds-grid-bg:${bg2}${B};
+        --sds-c-button-neutral-color-border:${border}${B};
       }
       html,body,ccbm,.ldsbm{background-color:${bg}${B};color:${fg}${B};}
       ccbm .slds-brand-band,ccbm .ldsbm-content,ccbm main,ccbm [role=main]{background-color:${bg}${B};}
       ccbm .slds-card,ccbm article.slds-card,ccbm .slds-box,ccbm .slds-tile,ccbm .slds-modal__container,
       ccbm .slds-modal__content,ccbm .slds-popover,ccbm .slds-dropdown,ccbm .slds-panel,ccbm .slds-docked-composer{
         background-color:${bg2}${B};color:${fg}${B};border-color:${border}${B};}
-      ccbm .slds-modal__header,ccbm .slds-modal__footer,ccbm .slds-card__header,ccbm .slds-page-header{
-        background-color:${bg0}${B};color:${fg}${B};border-color:${border}${B};}
+      /* same hierarchy as stock light SLDS: card/page/modal headers share the card
+         colour, table headers and modal footers sit one step down (page colour) */
+      ccbm .slds-card__header{background-color:transparent${B};color:${fg}${B};border-color:${border}${B};}
+      ccbm .slds-modal__header,ccbm .slds-page-header{background-color:${bg2}${B};color:${fg}${B};border-color:${border}${B};}
+      ccbm .slds-modal__footer{background-color:${bg}${B};color:${fg}${B};border-color:${border}${B};}
       ccbm input,ccbm textarea,ccbm select,ccbm .slds-input,ccbm .slds-select,ccbm .slds-textarea,
       ccbm .slds-combobox__input,ccbm .slds-input__field{
-        background-color:${bg0}${B};color:${fg}${B};border-color:${border}${B};}
+        background-color:${bg0}${B};color:${fg}${B};border-color:${inputBorder}${B};}
       ccbm ::placeholder{color:${fgMut}${B};}
       ccbm table,ccbm .slds-table{background-color:${bg2}${B};color:${fg}${B};}
-      ccbm .slds-table thead th,ccbm .slds-table th,ccbm thead{background-color:${bg0}${B};color:${fgMut}${B};border-color:${border}${B};}
+      ccbm .slds-table thead th,ccbm .slds-table th,ccbm thead{background-color:${bg}${B};color:${fgMut}${B};border-color:${border}${B};}
       ccbm .slds-table td,ccbm .slds-table tr,ccbm td,ccbm tr{border-color:${border}${B};}
-      ccbm .slds-table tbody tr:hover,ccbm tr:hover{background-color:${bg3}${B};}
-      ccbm .slds-table_striped tbody tr:nth-of-type(even),ccbm tr:nth-of-type(even){background-color:${shade(bg, 2)}${B};}
+      /* hover/stripes only on rows that hold data, not legacy layout rows that wrap
+         a whole nested table */
+      ccbm .slds-table tbody tr:hover,ccbm tr:hover:not(:has(table)){background-color:${bg3}${B};}
+      ccbm .slds-table_striped tbody tr:nth-of-type(even),ccbm tr:nth-of-type(even):not(:has(table)){background-color:${shade(bg2, 2)}${B};}
       ccbm h1,ccbm h2,ccbm h3,ccbm h4,ccbm h5,ccbm label,ccbm legend,ccbm .slds-form-element__label,
       ccbm .slds-text-heading_large,ccbm .slds-text-heading_medium,ccbm .slds-text-heading_small,
       ccbm .slds-page-header__title{color:${fg}${B};}
@@ -404,10 +644,10 @@
       ccbm .slds-form-element__help,ccbm small{color:${fgMut}${B};}
       ccbm hr,ccbm .slds-has-divider_bottom,ccbm .slds-border_bottom,ccbm .slds-border_top{border-color:${border}${B};}
       ccbm .slds-scrollable,ccbm .slds-scrollable_y{scrollbar-color:${shade(bg,20)} ${bg};}
-      ccbm code,ccbm pre,ccbm .slds-code{background-color:${bg0}${B};color:${sc[70]}${B};border-color:${border}${B};}
+      ccbm code,ccbm pre,ccbm .slds-code{background-color:${bg0}${B};color:${linkColor}${B};border-color:${border}${B};}
       ccbm .slds-badge{background-color:${bg3}${B};color:${fg}${B};}
       ccbm .cc-utility-bar{background-color:${bg0}${B};}
-      ccbm .cc-utility-bar a,ccbm .cc-utility-bar__action,ccbm .cc-utility-bar .slds-icon,ccbm .cc-utility-bar svg{color:${fgMut}${B};fill:${fgMut}${B};}
+      ${inBar("ccbm .cc-utility-bar", ["a", ".cc-utility-bar__action", ".slds-icon", "svg"])}{color:${fgMut}${B};fill:${fgMut}${B};}
       ccbm .cc-utility-bar__action_active{background-color:${bg3}${B};color:${fg}${B};}
       ccbm .uda-leftside{background-color:${bg}${B};}
       ccbm .uda-leftside a,ccbm .uda-leftside span,ccbm .uda-leftside label,ccbm .uda-leftside .slds-tree__item{color:${fg}${B};}
@@ -415,7 +655,7 @@
       ccbm .slds-button_neutral,ccbm .slds-button--neutral,ccbm .slds-button_icon-border,ccbm .action-element{
         background-color:${bg2}${B};border-color:${border}${B};color:${fg}${B};}
       ccbm .slds-button_neutral:disabled,ccbm .slds-button--neutral:disabled,ccbm .slds-button[disabled],
-      ccbm .slds-button.slds-is-disabled,ccbm .action-element:disabled{color:${fgMut}${B};background-color:${bg2}${B};}
+      ccbm .slds-button.slds-is-disabled,ccbm .action-element:disabled{color:${mixHex(fgMut, bg2, 0.45)}${B};background-color:${bg2}${B};}
       ccbm .slds-button_neutral:hover:not(:disabled),ccbm .slds-button--neutral:hover:not(:disabled){background-color:${bg3}${B};}
       /* legacy "cosmos" BM chrome (older screens: jobs, import/export, etc.) */
       ccbm .bm-screen-header,ccbm .dwScreenHeader,ccbm .dw-screen-header{background-color:${bg0}${B};border-color:${border}${B};}
@@ -431,7 +671,7 @@
          the light section-header bands and white tables/buttons that recur everywhere */
       ccbm .table_header,ccbm td.table_header,ccbm th.table_header,ccbm .tableheader,
       ccbm th.tableheader,ccbm .tabledata_title,ccbm .list_title{
-        background-color:${bg0}${B};color:${fg}${B};}
+        background-color:${bg}${B};color:${fg}${B};}
       /* page title + description (doubled class beats SFCC's own !important colour) */
       ccbm .table_title.table_title{background-color:transparent${B};color:${fg}${B};}
       ccbm .table_title.table_title *{color:${fg}${B};}
@@ -449,10 +689,52 @@
       ccbm .button,ccbm input.button,ccbm button.button,ccbm .buttonstyle,ccbm input[type=button],
       ccbm input[type=submit]{background-color:${bg2}${B};color:${fg}${B};border-color:${border}${B};}
       ccbm .button:hover,ccbm input.button:hover,ccbm button.button:hover{background-color:${bg3}${B};}
-      /* don't wash out text on coloured status banners (info/warning/success) */
-      ccbm [class*="scoped-notification"] :is(h1,h2,h3,h4,h5,p,span,a,strong),
-      ccbm [class*="slds-notify"] :is(h1,h2,h3,h4,h5,p,span,a,strong),
-      ccbm .slds-scoped-notification,ccbm .info-box :is(h1,h2,h3,h4,p,span){color:#0a1f26${B};}
+      /* legacy border helpers (.n/.e/.s/.w = north/east/south/west), info boxes,
+         tab strips, pagers: SFCC hard-codes #ccc/#dadada borders on these */
+      ccbm .n,ccbm .e,ccbm .s,ccbm .w,ccbm .infobox,ccbm .infobox_locale,ccbm .confirm_box,
+      ccbm [class*="table_tabs"],ccbm .dwClassic :is(.table_tabs_en_background,.table_tabs_dis_background,.bm-tab,.bm-tab-space),
+      ccbm .pagecursorbtn,ccbm .ldsbm-right-sidebar,
+      ccbm .bm-context-fields .fields,ccbm .dw-quickview,
+      ccbm .dw-grid-container,ccbm .dw-grid-container :is(table,thead,tr,th,td){border-color:${border}${B};}
+      /* inline white spacer borders / white cell backgrounds in legacy markup */
+      ccbm [style*="solid white" i],ccbm [style*="solid #fff" i]{border-color:transparent${B};}
+      ccbm [bgcolor="#ffffff" i],ccbm [bgcolor="#fff" i],ccbm [bgcolor="white" i]{background-color:${bg2}${B};}
+      /* "dw" component grids (Campaigns, Site Preferences, Jobs …): header labels
+         and the white row/pager buttons */
+      ccbm .dw-grid-header,ccbm .dw-grid-header .dw-grid-column-inner,ccbm .dw-grid-header a{color:${fgMut}${B};}
+      ccbm .dw-button:not(.dw-primary){background-color:${bg2}${B};border-color:${border}${B};color:${fg}${B};}
+      ccbm .dw-button:not(.dw-primary):hover:not(:disabled){background-color:${bg3}${B};}
+      ccbm .dw-button.dw-primary{border-color:${a}${B};}
+      ccbm .dw-grid .dw-head,ccbm .dw-quickview-trigger-click .dw-quickview{background-color:${bg2}${B};color:${fg}${B};}
+      ccbm .dw-quickview .dw-label{color:${fg}${B};}
+      ccbm .dw-search .dw-add-filter .dw-quickview{background-color:transparent${B};}
+      ccbm .dw-button:disabled,ccbm .dw-button[disabled]{color:${fgMut}${B};opacity:.6;}
+      /* hard-coded status colours that are too dark on a dark surface */
+      ccbm .enabled-no,ccbm .job-invalid,ccbm .ldsbm-color-error,ccbm .slds-text-color_error{color:#fe8a7c${B};}
+      ccbm .ldsbm-color-warning{color:#fcc003${B};}
+      ccbm .switch_link{color:${linkHover}${B};}
+      /* BM tints the content frame per instance type (light green on Development);
+         that light frame would surround every dark card */
+      ccbm .ldsbm-content--with-sidebar{background-color:${bg}${B};}
+      ccbm .dwClassic .library-breadcrumb,ccbm #bm-breadcrumb{color:${fgMut}${B};}
+      /* overview screens (Orders, …): SFCC forces #181818 !important on the title */
+      ccbm .dwClassic .overview_title.overview_title{color:${fg}${B};}
+      ccbm .overview_title_description,ccbm .overview_title_description :not(a){color:${fgMut}${B};}
+      ccbm .dwClassic .switch_link:is(:link,:visited){background-color:${bg3}${B};}
+      /* legacy pager ("Show 50 | 100", page numbers) */
+      ccbm .dwClassic button.pagecursorbtn,ccbm button.pagecursorbtn{background-color:${bg2}${B};border-color:${border}${B};}
+      ccbm .dwClassic button.pagecursorbtn:hover:not(:disabled){background-color:${bg3}${B};}
+      ccbm .dwClassic .pagecursoritem b{border-color:${border}${B};}
+      /* Page Designer (Angular) list screen */
+      ccbm .list-screen__content{background-color:${bg}${B};}
+      ccbm .results-v2__grid-container{border-color:${border}${B};}
+      /* status banners: dark text only where the banner stays light (warning
+         yellow, legacy info-box). SLDS toasts keep their own white text, and the
+         "light" scoped notification becomes a raised dark panel. */
+      ccbm .slds-theme_warning :is(h2,h3,p,span,a,strong),
+      ccbm .info-box :is(h1,h2,h3,h4,p,span){color:#0a1f26${B};}
+      ccbm .slds-scoped-notification_light{background-color:${bg3}${B};color:${fg}${B};}
+      ccbm .slds-scoped-notification_light :is(h1,h2,h3,h4,h5,p,span,strong){color:${fg}${B};}
       `;
       if (!t.headerGradient) {
         // The real top bar is the surface-container-3 wrapper (no .slds-global-header
@@ -460,10 +742,11 @@
         const bar = ".ldsbm-bg-surface-container-3:has(.slds-global-header__item)";
         css += `
           ${bar}{background-color:${bg0}${B};border-bottom:1px solid ${border}${B};box-shadow:none${B};}
-          ${bar},${bar} a,${bar} button:not(.slds-button_brand),${bar} .slds-icon,${bar} svg,
-          ${bar} .slds-text-title,${bar} .slds-listbox__option-text,${bar} span{color:${fg}${B};fill:${fg}${B};}
+          ${bar},${inBar(bar, ["a", "button:not(.slds-button_brand)", ".slds-icon", "svg", ".slds-text-title", "span"])}{
+            color:${fg}${B};fill:${fg}${B};}
+          ${bar} .slds-listbox__option-text{color:${fg}${B};}
           ${bar} .slds-icon-waffle span,${bar} .slds-icon-waffle__lines{background-color:${fg}${B};}
-          ${bar} input,${bar} .slds-combobox__input,${bar} .slds-input{color:${fg}${B};background-color:${bg}${B};}
+          ${bar} input,${bar} .slds-combobox__input,${bar} .slds-input{color:${fg}${B};background-color:${bg}${B};border-color:${inputBorder}${B};}
           .slds-global-header,ccbm .slds-global-header{background-color:${bg0}${B};}`;
       }
     }
@@ -489,9 +772,10 @@
         ${bar}{background:${c}${B};box-shadow:0 1px 8px rgba(0,0,0,.18)${B};}
         .slds-global-header,.slds-global-header__container,ccbm .slds-global-header{
           background:transparent${B};background-color:transparent${B};border-bottom:none${B};}
-        ${bar},${bar} a,${bar} button:not(.slds-button_brand),${bar} .slds-icon,${bar} svg{color:${on}${B};fill:${on}${B};}
+        ${bar},${inBar(bar, ["a", "button:not(.slds-button_brand)", ".slds-icon", "svg", ".slds-text-title", "h1"])}{
+          color:${on}${B};fill:${on}${B};}
         ${bar} .slds-icon-waffle span,${bar} .slds-icon-waffle__lines{background-color:${on}${B};}
-        ${bar} input,${bar} .slds-combobox__input,${bar} .slds-input{color:#181818${B};fill:initial${B};}`;
+        ${barInputs(bar, resolveDark(t.mode), t.darkSurface || "#1b1a24")}`;
     }
 
     if (s.rail && s.rail.on) {
@@ -499,8 +783,8 @@
       const activeBg = shade(c, on === "#ffffff" ? 9 : -9);
       css += `
         ccbm .cc-utility-bar{background-color:${c}${B};}
-        ccbm .cc-utility-bar a,ccbm .cc-utility-bar__action,ccbm .cc-utility-bar span,
-        ccbm .cc-utility-bar .slds-icon,ccbm .cc-utility-bar svg{color:${on}${B};fill:${on}${B};}
+        ${inBar("ccbm .cc-utility-bar", ["a", ".cc-utility-bar__action", "span", ".slds-icon", "svg"])}{
+          color:${on}${B};fill:${on}${B};}
         ccbm .cc-utility-bar__action_active{background-color:${activeBg}${B};color:${on}${B};}`;
     }
 
@@ -509,10 +793,9 @@
       const hoverBg = shade(c, on === "#ffffff" ? 7 : -7);
       css += `
         ccbm .uda-leftside{background-color:${c}${B};}
-        ccbm .uda-leftside a,ccbm .uda-leftside span,ccbm .uda-leftside label,
-        ccbm .uda-leftside .slds-tree__item,ccbm .uda-leftside .slds-text-heading_label{color:${on}${B};}
-        ccbm .uda-leftside .slds-icon,ccbm .uda-leftside svg{fill:${on}${B};}
-        ccbm .uda-leftside a:hover{background-color:${hoverBg}${B};}`;
+        ${inBar("ccbm .uda-leftside", ["a", "span", "label", ".slds-tree__item", ".slds-text-heading_label"])}{color:${on}${B};}
+        ${inBar("ccbm .uda-leftside", [".slds-icon", "svg"])}{fill:${on}${B};}
+        ${inBar("ccbm .uda-leftside", ["a:hover"])}{background-color:${hoverBg}${B};}`;
     }
 
     if (s.content && s.content.on) {
@@ -537,11 +820,13 @@
 
     if (s.button && s.button.on) {
       const c = s.button.color, on = readable(c);
+      let hov = shade(c, -8);
+      if (contrast(on, hov) < 4.5) hov = shade(c, 8);
       css += `
         ccbm .slds-button_brand,ccbm .slds-button--brand,ccbm button.slds-button_brand{
           background-color:${c}${B};border-color:${c}${B};color:${on}${B};}
         ccbm .slds-button_brand:hover,ccbm .slds-button--brand:hover{
-          background-color:${shade(c, -8)}${B};border-color:${shade(c, -8)}${B};}`;
+          background-color:${hov}${B};border-color:${hov}${B};color:${on}${B};}`;
     }
 
     return css;
@@ -554,25 +839,25 @@
     const sc = makeScale(a);
     const B = "!important";
     let css = "";
+    const bg = t.darkSurface || "#1b1a24";
+    const link = ensureContrast(dark ? sc[70] : a, dark ? [bg, shade(bg, 5)] : ["#ffffff", t.surfaceTint || "#ffffff"], 4.5);
     // Accent for links & primary buttons on classic screens.
     css += `
-      a{color:${dark ? sc[70] : a}${B};}
+      a{color:${link}${B};}
       input[type=button],input[type=submit],button{border-color:${a}${B};}
       .button,.buttonstyle{background-color:${a}${B};color:${readable(a)}${B};border-color:${a}${B};}
     `;
     if (t.headerGradient) {
       css += `.menubar,.tophead,#header,td.menu,.pt_menu{
-        background-image:linear-gradient(100deg, ${t.gradFrom}, ${t.gradTo})${B};}`;
+        background-image:linear-gradient(${t.gradAngle == null ? 100 : t.gradAngle}deg, ${t.gradFrom}, ${t.gradTo})${B};}`;
     }
     if (dark) {
-      const bg = t.darkSurface || "#1b1a24";
-      const bg0 = shade(bg, -3), bg2 = shade(bg, 5), border = shade(bg, 14), fg = "#e8e8ea", fgMut = "#a9a9b2";
+      const bg0 = shade(bg, -3), bg2 = shade(bg, 5), border = shade(bg, 17), fg = "#e8e8ea", fgMut = "#a9a9b2";
       css += `html,body{background:${bg}${B};color:${fg}${B};}
         table,td,tr,th,div,fieldset{background-color:transparent${B};color:${fg}${B};border-color:${border}${B};}
         body>table,.table,.list,table.w{background-color:${bg2}${B};}
         th,.tableheader,.header,thead td{background-color:${bg0}${B};color:${fgMut}${B};}
         input,textarea,select{background-color:${bg0}${B};color:${fg}${B};border-color:${border}${B};}
-        a{color:${sc[70]}${B};}
         h1,h2,h3,h4,b,strong,label{color:${fg}${B};}`;
     } else if (t.surfaceTint) {
       css += `body{background-color:${t.surfaceTint}${B};}`;
@@ -586,6 +871,8 @@
     PRESETS,
     SECTION_DEFS,
     makeScale, shade, readable, resolveDark,
+    luminance, contrast, ensureContrast, mixHex, readableOnGradient, themeTokens,
+    RULE_TOKENS, safeSelector, normalizeRule, normalizeRules, normalizeFixes, normalizePack, buildRulesCSS,
     buildModernCSS, buildClassicCSS, buildSectionCSS,
     clone, newId, normalizeTheme, normalizeSettings, normalizeCustom,
     themeFields, gradientCSS, exportConfig, importConfig

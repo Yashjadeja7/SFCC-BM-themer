@@ -4,13 +4,34 @@
 
 Give the SFCC **Business Manager** a custom accent color, preset themes, gradient headers, corner rounding, and a proper **dark mode** — so Dev/Staging stops being a wall of gray. Each BM domain you add keeps its own look, and you can save and share your own themes.
 
-Everything runs locally in your browser. It only injects CSS; it never reads, changes, or transmits your data, your session, or anything over the network.
+Everything runs locally in your browser. It only injects CSS and never changes or transmits your BM data or session. The page check reads colours on the screen, locally, only when you click it. The one network request is the optional rule-update download (off by default), a plain file fetch that sends nothing.
 
 **Manifest V3 · no dependencies · no build step · [MIT](LICENSE)** · see the [changelog](CHANGELOG.md).
 
 > This is an independent, unofficial tool and is not affiliated with or endorsed by Salesforce.
 
 ---
+
+## What's new in 2.1.0 — dark mode for BM 26.x
+
+Business Manager 26.x moved more screens onto SLDS 2, whose colours are now `light-dark()` pairs. 2.1.0 catches up:
+
+- **Dark mode uses *your* dark base everywhere.** Newer screens (e.g. Page Designer lists) were falling back to Salesforce's own pure-black surfaces; they now follow the theme.
+- **Campaigns, Site Preferences, Jobs**: readable column headers, dark row-menu and pager buttons, readable red/amber status text.
+- **Older screens**: no more light-grey table/tab/pager borders, white spacer bars on product/content pages, the light-green Development frame, or near-black page titles on Orders.
+- Dropdowns and flyouts inside the header, icon rail and module menu keep their own readable text colour, even with custom section colours.
+- **Readable accents.** Button text, links, focus rings and header text are now chosen by real contrast ratio, so bright themes (Sunset, Mango, Matrix…) stay readable. A few presets were nudged slightly for contrast.
+- **A new popup.** A live preview of your BM in the current theme, picture tiles for every theme, and three tabs (Theme / Fix / Domains) instead of one long page. It follows your system light/dark setting, and removing a domain or theme can be undone.
+- Imported theme codes are validated before use.
+
+### Keeping up with BM updates
+
+Salesforce changes Business Manager screens with every release, so 2.1.0 adds ways to fix a new screen yourself, without waiting for an extension update:
+
+- **Fix → Scan page** finds text that's still hard to read on the current screen. **Show** outlines it, and **Save all** keeps those spots fixed on that domain.
+- **Pick element** lets you click anything on the page and pick its text, background or border colour from your theme, with a live preview. Saved fixes can be undone from the popup.
+- **Report** copies what the scan found plus ready-made fix rules, to paste into a GitHub issue. No host name, site id or page text is included.
+- **Rule updates** (off by default, in the *Fix* tab) downloads shared fixes for new BM screens from [`rules/rules.json`](rules/README.md) once a day.
 
 ## What's new in 2.0.0 — per-domain themes & sharing
 
@@ -62,19 +83,21 @@ That's it. Changes apply **live** — no page reload needed.
 
 ## Using it
 
-Click the toolbar icon to open the control panel. First, on a BM tab, click **＋ Add this Business Manager** — theming only applies to domains you add. Then:
+Click the toolbar icon to open the control panel. First, on a BM tab, click **Theme this Business Manager** — theming only applies to domains you add. The preview at the top shows your BM in the current theme, and the switch in the top-right turns the whole extension on or off. Then:
 
-- **Master switch** (top-right) — turn the whole extension on/off.
-- **Themes** — 13 built-in presets plus any you've saved. Click one to apply it to the current domain. **＋ Save current look as a theme** stores your current settings (accent + gradient + mode + sections) as a named theme; saved themes show in the row with a ✕ to delete.
+**Theme tab**
 - **Mode** — Light / Dark / Auto (Auto follows your OS setting).
-- **Accent colour** — the main highlight color (links, buttons, active items, checkboxes, focus rings).
-- **Gradient header bar** — paints the top bar with a two-color gradient; pick the two stops and the **angle**, with a live preview.
-- **Page tint** (light) / **Dark base** (dark) — the background shade.
-- **Subtle page wash** — a faint gradient behind the content area.
-- **Corner rounding** — 0–20px on buttons, cards, inputs, modals.
-- **Custom section colours** — paint individual regions your own colour: **Header bar**, **Icon rail**, **Module menu**, **Content background**, **Cards & panels**, **Primary buttons**. Contrast is handled for you.
+- **Themes** — 13 built-in presets plus any you've saved, shown as small pictures (hover for the name). Click one to apply it to the current domain. The **+** tile saves your current settings (accent + gradient + mode + sections) as a named theme; hover a saved theme for its ✕ to delete it (with Undo).
+- **Customize** — **Accent**, **Header gradient** (two colours and an **angle**), **Page tint** (light) / **Dark base** (dark), **Page wash** (a faint gradient behind the content), and **Corners** (0–20px).
+- **Section colours** — paint individual regions your own colour: **Header**, **Icon rail**, **Menu**, **Page**, **Cards**, **Buttons**. Contrast is handled for you.
+
+**Fix tab**
+- **Scan page** lists hard-to-read spots, then **Show**, **Save all** or **Report**. **Pick element** lets you click something on the page and recolour it from your theme. Saved fixes apply to that domain; the undo and bin icons remove the last one or all of them.
 - **Auto-fix contrast** — a catch-all that repairs leftover unreadable spots in dark mode (off by default).
-- **Manage domains & sharing** — see/remove all your added BMs, add one by host name, and **Copy / Import** themes to share with teammates.
+- **Rule updates** — the daily download of shared fixes (off by default).
+
+**Domains tab**
+- See or remove your added BMs, add one by host name, and **Copy code** / **Import** to share saved themes with teammates.
 
 Everything you change applies live to the current domain and saves automatically. Each domain remembers its own theme.
 
@@ -94,15 +117,18 @@ Business Manager is built on Salesforce Lightning Design System 2, which exposes
 
 - `manifest.json` — MV3 config + host matches.
 - `shared.js` — color math + presets + the CSS generator (used by both the page and the popup).
-- `content.js` — injects/updates the style, live, in every frame.
+- `content.js` — injects/updates the style, live, in every frame; runs the page check and the click-to-fix picker.
 - `popup.html` / `popup.css` / `popup.js` — the control panel.
+- `rules/` — the optional shared rule pack (`rules.json`) and how to add to it.
 
-Settings are stored in `chrome.storage.local`.
+Saved fixes and downloaded rules are data, not CSS: a selector, which colour to set (text, background or border) and a colour name from your theme. The extension writes the CSS itself, so a rule can't load anything or change other properties.
+
+Settings, saved fixes and the downloaded rule pack are stored in `chrome.storage.local`.
 
 ---
 
 ## Notes & limits
 
-- It's cosmetic only. If a screen ever looks off, flip the **Master switch** off and it's instantly back to stock.
-- BM has hundreds of screens; the common ones (dashboard, list views, forms, tables, modals, Page Designer chrome) are covered well. A rare legacy popup might not be fully themed — that's harmless.
+- It's cosmetic only. If a screen ever looks off, flip the switch in the popup's top-right off and it's instantly back to stock.
+- BM has hundreds of screens; the common ones (dashboard, list views, forms, tables, modals, Page Designer chrome) are covered well. A rare legacy popup might not be fully themed — that's harmless, and **Page check** can usually fix it.
 - To update later, edit the files and hit the **reload** icon on the extension card in `chrome://extensions`.
