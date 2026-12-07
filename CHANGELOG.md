@@ -3,6 +3,19 @@
 All notable changes to SFCC BM Themer. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [2.4.1] — 2026-12-07
+
+### Fixed
+- **Customer Groups still showed a blank (black in dark mode) screen.** Its
+  menu link opens an empty page that only redirects to the real screen, and
+  Chrome takes about half a second to follow it, so every page change went
+  through that empty page. The extension now follows such redirects at once
+  and remembers which links do it; from the second click on, it resolves the
+  redirect in the background while the current screen stays up and goes
+  straight to the real one.
+- App screens such as Customer Groups first show their frame with a loading
+  table; the fade now also waits for the rows (up to 8 s).
+
 ## [2.4.0] — 2026-12-07
 
 ### Added
@@ -221,6 +234,7 @@ All notable changes to SFCC BM Themer. This project follows
 - Initial release: accent recolouring, 13 presets, gradient header, corner
   rounding, dark mode, and a live-applying popup, built on SLDS 2 styling hooks.
 
+[2.4.1]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.1.0...v2.2.0

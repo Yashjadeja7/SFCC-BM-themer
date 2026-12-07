@@ -21,6 +21,12 @@ Everything stays on your computer:
   loads with theming off.
 - **Whether the Demandware With Ease extension runs on that BM** (key
   `sfccThemer.dwe`, value `1`), so page changes can wait for its toolbar.
+- **Which kinds of BM link only redirect** (key `sfccThemer.redirects`), such
+  as the Customer Groups menu link, so the extension can go straight to the
+  screen they lead to. Each entry is a screen name, a menu item and the names
+  of the link's parameters (for example
+  `ViewApplication-BM|customers_groups|CurrentMenuItemId,SelectedMenuItem,…`),
+  never their values or security tokens.
 - The popup remembers which tab and which folded sections you last had open.
 - **A troubleshooting log, only if you turn it on.** Setting
   `sfccThemer.debug` to `1` in a BM site's `localStorage` makes the extension
