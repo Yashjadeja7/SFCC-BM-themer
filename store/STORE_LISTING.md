@@ -38,7 +38,7 @@ DARK MODE THAT COVERS BM
 
 A THEME PER INSTANCE
 • Give each sandbox, development, staging or production BM its own colour, so you always know where you are.
-• 19 built-in themes, or build your own: accent colour, header gradient with angle, page tint or dark base, page wash and corner radius.
+• 20 built-in themes, or build your own: accent colour, header gradient with angle, page tint or dark base, page wash and corner radius.
 • Colour individual regions: header, icon rail, menu, page, cards and buttons.
 • Save themes and share them with your team as a short code.
 
@@ -89,6 +89,10 @@ Restyles the Salesforce Commerce Cloud Business Manager so it is easier to read 
   ```
   Saves the user's settings on their computer: which Business Manager domains to theme, the theme for each domain, saved themes and saved colour fixes.
   ```
+- `scripting`
+  ```
+  When the extension is installed or updated, Business Manager tabs that are already open don't have the content script yet. The background script injects the extension's own content scripts (shared.js, content.js) into those Business Manager tabs once, so the theme shows without a page refresh. It never injects into other sites and never runs remote code.
+  ```
 - Host permissions (`https://*.demandware.net/*`, `https://*.commercecloud.salesforce.com/*`)
   ```
   Business Manager runs on these Salesforce Commerce Cloud domains. The content script injects the theme's CSS into Business Manager pages and, when the user asks, checks the page for low-contrast text. It only changes the domains the user adds in the popup. No page content is read out or sent anywhere.
@@ -138,7 +142,7 @@ Runs only on Salesforce Commerce Cloud Business Manager (*.demandware.net, *.com
 3. Build the zip from the repo root (forward-slash paths; don't use PowerShell
    `Compress-Archive`, it writes backslashes the store rejects):
    ```
-   tar.exe -a -c -f sfcc-bm-themer-<version>.zip manifest.json shared.js content.js popup.html popup.css popup.js icons/icon16.png icons/icon32.png icons/icon48.png icons/icon128.png LICENSE
+   tar.exe -a -c -f sfcc-bm-themer-<version>.zip manifest.json background.js shared.js content.js popup.html popup.css popup.js icons/icon16.png icons/icon32.png icons/icon48.png icons/icon128.png LICENSE
    ```
 4. Load the unzipped folder with *Load unpacked* once and check a BM page.
 5. Upload, then **Submit for review**. Reviews usually take a few days;

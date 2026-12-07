@@ -8,6 +8,14 @@
   "use strict";
   const ENGINE = window.SFCCTHEMER;
   if (!ENGINE) return;
+  // background.js injects this into tabs that were open at install/update time.
+  // Skip it only if a copy from the CURRENT extension lifetime already runs
+  // here. After an update the old copy is orphaned (chrome.runtime.id is gone):
+  // let the new one start, and the old one stands down (see alive()).
+  const RT = chrome.runtime;
+  const alive = () => { try { return !!RT.id; } catch (e) { return false; } };
+  if (typeof window.__sfccThemerAlive === "function" && window.__sfccThemerAlive()) return;
+  window.__sfccThemerAlive = alive;
 
   const STYLE_ID = "sfcc-bm-themer-style";
   const AF = "data-sfcc-af";          // value: what auto-fix set, e.g. "bg:card fg:text"
@@ -18,6 +26,24 @@
   const host = location.hostname;
   const isTop = window.top === window;
   let settings = null;
+
+  // Page-change timeline, off unless localStorage["sfccThemer.debug"] === "1"
+  // on the BM site. Keeps the last few page changes (page name + timings only,
+  // no query string or page text) in localStorage["sfccThemer.debuglog"].
+  let dbg = null;
+  try { if (isTop && localStorage.getItem("sfccThemer.debug") === "1") dbg = []; } catch (e) {}
+  const note = function () {
+    if (dbg) dbg.push([Math.round(performance.now())].concat(Array.prototype.slice.call(arguments)));
+  };
+  function flushDbg() {
+    if (!dbg || !dbg.length) return;
+    try {
+      const all = JSON.parse(localStorage.getItem("sfccThemer.debuglog") || "[]");
+      all.push({ page: location.pathname.split("/").pop(), log: dbg });
+      localStorage.setItem("sfccThemer.debuglog", JSON.stringify(all.slice(-8)));
+    } catch (e) {}
+    dbg = [];
+  }
   let fixes = [];   // this host's saved page fixes
   let pack = null;  // downloaded rule pack (applied only when settings.rulePack)
   let afTimer = null;
@@ -78,7 +104,20 @@
     } catch (e) {}
   }
 
+  // An orphaned copy (extension updated or reloaded while this page stayed
+  // open) must not repaint its stale theme over the new copy's.
+  let retired = false;
+  function retireIfOrphaned() {
+    if (retired) return true;
+    if (alive()) return false;
+    retired = true;
+    try { obs.disconnect(); } catch (e) {}
+    clearTimeout(afTimer);
+    return true;
+  }
+
   function render() {
+    if (retireIfOrphaned()) return;
     if (!settings) return;   // not loaded yet: keep the cached first paint
     const el = document.getElementById(STYLE_ID);
     const cfg = domainCfg();
@@ -127,7 +166,7 @@
     try {
       if (window.navigation) {
         window.navigation.addEventListener("navigate", (e) => {
-          if (!settings || !settings.smoothNav || !isActive()) return;
+          if (retireIfOrphaned() || !settings || !settings.smoothNav || !isActive()) return;
           if (e.hashChange || e.downloadRequest != null) return;
           if (e.destination && e.destination.sameDocument) return;
           showNavBar();
@@ -145,9 +184,10 @@
     // hard timer always releases it.
     const root = document.documentElement;
     let released = false, bootBar = false;
-    const release = () => {
+    const release = (why) => {
       if (released) return;
       released = true;
+      note("release", why);
       try { root.setAttribute("data-sfcc-nav", "go"); } catch (e) {}
       if (bootBar) hideNavBar();
     };
@@ -163,14 +203,45 @@
     };
     const waitShown = () => {
       if (released) return;
-      if (shown()) requestAnimationFrame(release);   // one frame to paint it
+      if (shown()) requestAnimationFrame(() => release("shown"));   // one frame to paint it
       else requestAnimationFrame(waitShown);
     };
     // A reload has no old page to hold, so the hidden phase shows the (themed)
     // background: keep the loading bar up there too until the page appears.
     if (bootWritten && bootWritten.indexOf(NAV_ID) >= 0) { showNavBar(); bootBar = true; }
     requestAnimationFrame(waitShown);
-    setTimeout(release, 3000);
+    setTimeout(() => release("timeout"), 3000);
+
+    if (dbg) {
+      note("boot", !!bootWritten, bootWritten ? /paused!important/.test(bootWritten) : false);
+      addEventListener("pagereveal", (e) => {
+        const vt = e.viewTransition;
+        note("pagereveal", vt ? "vt" : "no-vt");
+        // finished always resolves; only ready rejects when the transition is skipped
+        if (vt) {
+          vt.ready.then(() => note("vt-ready"), () => note("vt-skipped"));
+          vt.finished.then(() => note("vt-finished"));
+        }
+      });
+      addEventListener("pageswap", (e) => { note("pageswap", e.viewTransition ? "vt" : "no-vt"); flushDbg(); });
+      addEventListener("pagehide", flushDbg);
+      let prev = "";
+      const sample = () => {
+        const c = document.querySelector("ccbm"), b = document.body;
+        let vt = "";
+        try {
+          vt = document.getAnimations().filter((a) => a.effect && /view-transition/.test(a.effect.pseudoElement || ""))
+            .map((a) => a.effect.pseudoElement.replace("::view-transition-", "") + ":" + a.playState).join(" ");
+        } catch (e) {}
+        const hidden = [].filter.call(document.querySelectorAll(".is-loading"), (el) => getComputedStyle(el).display === "none").length;
+        const k = [document.readyState, c ? getComputedStyle(c).display : "no-ccbm", "hidden:" + hidden,
+          b ? "body:" + getComputedStyle(b).opacity : "no-body", vt].join(" ");
+        if (k !== prev) { note(k); prev = k; }
+        if (performance.now() < 8000) requestAnimationFrame(sample);
+        else flushDbg();
+      };
+      requestAnimationFrame(sample);
+    }
   }
 
   /* ---------- colour helpers ---------- */
@@ -774,6 +845,7 @@
   function apply(raw) {
     const res = ENGINE.normalizeSettings(raw);
     settings = res.settings;
+    note("settings");
     // Migration from v1: auto-add THIS host once, preserving the old look.
     if (res.migratedFromV1 && isTop && settings.enabled && !settings.domains[host]) {
       settings.domains[host] = {
@@ -792,13 +864,17 @@
   function save() {
     try { chrome.storage.local.set({ sfccThemer: settings }); } catch (e) {}
   }
+  // which stored values a storage change has already given us
+  const seen = { settings: false, fixes: false, pack: false };
   function load() {
     try {
       chrome.storage.local.get(["sfccThemer", "sfccThemerFixes", "sfccThemerPack"], (res) => {
         res = res || {};
-        fixes = ENGINE.normalizeFixes(res.sfccThemerFixes)[host] || [];
-        pack = ENGINE.normalizePack(res.sfccThemerPack);
-        apply(res.sfccThemer);
+        // A change that arrived while this read was pending is newer: keep it.
+        if (!seen.fixes) fixes = ENGINE.normalizeFixes(res.sfccThemerFixes)[host] || [];
+        if (!seen.pack) pack = ENGINE.normalizePack(res.sfccThemerPack);
+        if (seen.settings) { render(); markReady(); }
+        else apply(res.sfccThemer);
       });
     } catch (e) { apply(null); }
   }
@@ -809,15 +885,15 @@
       let changed = false;
       if (changes.sfccThemer) {
         settings = ENGINE.normalizeSettings(changes.sfccThemer.newValue).settings;
-        changed = true;
+        seen.settings = changed = true;
       }
       if (changes.sfccThemerFixes) {
         fixes = ENGINE.normalizeFixes(changes.sfccThemerFixes.newValue)[host] || [];
-        changed = true;
+        seen.fixes = changed = true;
       }
       if (changes.sfccThemerPack) {
         pack = ENGINE.normalizePack(changes.sfccThemerPack.newValue);
-        changed = true;
+        seen.pack = changed = true;
       }
       if (changed && settings) { clearAutoFix(); render(); }
     });
@@ -830,7 +906,7 @@
   // extension fights for the last slot too.
   let reorders = 0, reorderWindow = 0;
   const obs = new MutationObserver(() => {
-    if (!isActive()) return;
+    if (retireIfOrphaned() || !isActive()) return;
     const el = document.getElementById(STYLE_ID);
     if (!el) render();
     else if (el.parentNode.lastChild !== el) {

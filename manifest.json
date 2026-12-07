@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SFCC BM Themer",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Dark mode, per-domain themes and smooth, flash-free page changes for the Salesforce Commerce Cloud Business Manager.",
   "homepage_url": "https://github.com/Yashjadeja7/SFCC-BM-themer",
   "minimum_chrome_version": "105",
@@ -21,11 +21,17 @@
       "128": "icons/icon128.png"
     }
   },
-  "permissions": ["storage"],
+  "permissions": [
+    "storage",
+    "scripting"
+  ],
   "host_permissions": [
     "https://*.commercecloud.salesforce.com/*",
     "https://*.demandware.net/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
       "matches": [
