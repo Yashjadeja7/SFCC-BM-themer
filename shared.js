@@ -174,7 +174,8 @@
     { id: "solarized", name: "Solarized",    accent: "#b58900", mode: "light", headerGradient: true, gradFrom: "#073642", gradTo: "#0b4f5e", surfaceTint: "#fdf6e3", darkSurface: "#002b36", radius: 6,  pageWash: false },
     { id: "spruce",    name: "Spruce",       accent: "#2f7570", mode: "light", headerGradient: true, gradFrom: "#24524f", gradTo: "#356d68", surfaceTint: "#eef5f3", darkSurface: "#18201f", radius: 8,  pageWash: false },
     { id: "plum",      name: "Plum",         accent: "#94508a", mode: "dark",  headerGradient: true, gradFrom: "#3e1f3b", gradTo: "#5e2d57", surfaceTint: "#faf3f8", darkSurface: "#1e171d", radius: 10, pageWash: false },
-    { id: "terracotta",name: "Terracotta",   accent: "#b0503a", mode: "light", headerGradient: true, gradFrom: "#8e4030", gradTo: "#a3563f", surfaceTint: "#fbf2ec", darkSurface: "#221a17", radius: 10, pageWash: false }
+    { id: "terracotta",name: "Terracotta",   accent: "#b0503a", mode: "light", headerGradient: true, gradFrom: "#8e4030", gradTo: "#a3563f", surfaceTint: "#fbf2ec", darkSurface: "#221a17", radius: 10, pageWash: false },
+    { id: "black",     name: "AMOLED Black",   accent: "#60a5fa", mode: "dark", headerGradient: true, gradFrom: "#000000", gradTo: "#16181d", surfaceTint: "#f4f5f7", darkSurface: "#000000", radius: 6,  pageWash: false },
   ];
 
   // v2 model: theming is opt-in PER DOMAIN. Only hosts the user adds get themed,

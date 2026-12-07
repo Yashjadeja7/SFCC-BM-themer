@@ -1,0 +1,21 @@
+/* SFCC BM Themer — background service worker.
+   Chrome only runs content scripts in pages loaded after the extension was
+   installed or updated, so Business Manager tabs that were already open would
+   need a refresh before the theme shows. Inject the content scripts into those
+   tabs instead. */
+"use strict";
+
+chrome.runtime.onInstalled.addListener(async (details) => {
+  if (details.reason !== "install" && details.reason !== "update") return;
+  for (const cs of chrome.runtime.getManifest().content_scripts || []) {
+    let tabs = [];
+    try { tabs = await chrome.tabs.query({ url: cs.matches }); } catch (e) { continue; }
+    for (const tab of tabs) {
+      if (tab.discarded || tab.status === "unloaded") continue;
+      chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: !!cs.all_frames },
+        files: cs.js
+      }).catch(() => {});   // e.g. an error page or a frame we can't access
+    }
+  }
+});

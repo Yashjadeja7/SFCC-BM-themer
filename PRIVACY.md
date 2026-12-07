@@ -1,6 +1,6 @@
 # Privacy policy: SFCC BM Themer
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-07_
 
 SFCC BM Themer is a browser extension that changes the colours of the
 Salesforce Commerce Cloud Business Manager (BM). It does not collect, sell or
@@ -20,6 +20,12 @@ Everything stays on your computer:
   contains only colours and style rules. It is cleared the next time that BM
   loads with theming off.
 - The popup remembers which tab and which folded sections you last had open.
+- **A troubleshooting log, only if you turn it on.** Setting
+  `sfccThemer.debug` to `1` in a BM site's `localStorage` makes the extension
+  record how its last few page changes went (the screen name, such as
+  `ViewProductList-Start`, and timings) under `sfccThemer.debuglog` in that
+  site's `localStorage`. It holds no query string, page text or personal data,
+  is off by default and never leaves your computer.
 
 The extension never reads, stores or sends the content of BM pages, your
 login, customer or order data, or your browsing history. The page check
@@ -45,6 +51,11 @@ host name, site id, query string or page text. Nothing is sent automatically.
 ## Permissions
 
 - `storage`: to save your settings and themes on your computer.
+- `scripting`: when the extension is installed or updated, Business Manager
+  tabs that are already open don't have its page script yet. The extension
+  adds its own bundled script to those BM tabs once, so the theme shows
+  without a page refresh. It never adds scripts to other sites and never runs
+  code from the internet.
 - Access to `*.demandware.net` and `*.commercecloud.salesforce.com`: to apply
   the theme to Business Manager pages. The extension only changes the BM
   domains you add in the popup.

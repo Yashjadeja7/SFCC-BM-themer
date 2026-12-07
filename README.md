@@ -21,7 +21,7 @@ Dev, Staging and each client apart at a glance, and smooth page changes with no 
   the previous one, with a thin loading bar while BM loads.
 - **Dark mode** for both the Lightning (SLDS 2) screens and the older legacy screens.
   Light, Dark or Auto (follows your system).
-- **A theme per instance.** 19 built-in themes, custom accents, gradient headers, corner
+- **A theme per instance.** 20 built-in themes, custom accents, gradient headers, corner
   rounding and per-region colours. Each BM domain you add keeps its own look; domains you
   don't add are never touched.
 - **Fix screens yourself.** *Scan page* finds hard-to-read text, *Pick element* recolours
@@ -81,6 +81,7 @@ transitions.
 | `manifest.json` | Extension manifest (MV3) |
 | `shared.js` | Colour maths, presets and the CSS generator, shared by page and popup |
 | `content.js` | Injects and updates the theme in every frame; page scan and element picker |
+| `background.js` | Adds the theme to BM tabs that were already open when the extension was installed or updated |
 | `popup.html` / `.css` / `.js` | The control panel |
 | `rules/` | The optional shared rule pack and how to contribute to it |
 | `store/` | Chrome Web Store listing text and images |

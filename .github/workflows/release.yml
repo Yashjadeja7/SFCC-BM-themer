@@ -36,7 +36,7 @@ jobs:
 
       - name: Build the zip
         run: |
-          files="manifest.json LICENSE $(jq -r '[.content_scripts[].js[], .action.default_popup, .icons[]] | unique | .[]' manifest.json)"
+          files="manifest.json LICENSE $(jq -r '[.content_scripts[].js[], .action.default_popup, .icons[], (.background.service_worker // empty)] | unique | .[]' manifest.json)"
           for f in popup.css popup.js; do [ -f "$f" ] && files="$files $f"; done
           zip -X "sfcc-bm-themer-$VERSION.zip" $files
           unzip -l "sfcc-bm-themer-$VERSION.zip"

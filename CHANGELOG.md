@@ -3,6 +3,26 @@
 All notable changes to SFCC BM Themer. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [2.3.1] — 2026-12-07
+
+### Added
+- **AMOLED Black** theme: true black (#000) dark mode for OLED screens, with a soft blue accent.
+- **No refresh needed after installing or updating.** Business Manager tabs
+  that were already open get the theme straight away (new `scripting`
+  permission; the extension only adds its own bundled script to BM tabs).
+- Troubleshooting log for page changes, off by default: set
+  `localStorage["sfccThemer.debug"] = "1"` on the BM site and the last few page
+  changes are recorded under `sfccThemer.debuglog` (screen name and timings
+  only).
+
+### Fixed
+- A theme change made while a BM page was still starting up could be undone
+  by the page's own (older) settings read, leaving the page unthemed until
+  the next reload.
+- After an update, the copy of the extension left running in already-open
+  tabs no longer repaints the previous theme (for example when the system
+  switches between light and dark).
+
 ## [2.3.0] — 2026-12-07
 
 ### Added
@@ -187,6 +207,7 @@ All notable changes to SFCC BM Themer. This project follows
 - Initial release: accent recolouring, 13 presets, gradient header, corner
   rounding, dark mode, and a live-applying popup, built on SLDS 2 styling hooks.
 
+[2.3.1]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.0.0...v2.1.0
