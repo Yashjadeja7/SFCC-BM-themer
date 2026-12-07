@@ -18,7 +18,8 @@ Dev, Staging and each client apart at a glance, and smooth page changes with no 
 ## Features
 
 - **No white flash between screens.** Each BM screen opens already themed and fades in from
-  the previous one, with a thin loading bar while BM loads.
+  the previous one, with a thin loading bar while BM loads. Want only this? Choose
+  *Only smooth page changes* and BM keeps its own look.
 - **Dark mode** for both the Lightning (SLDS 2) screens and the older legacy screens.
   Light, Dark or Auto (follows your system).
 - **A theme per instance.** 20 built-in themes, custom accents, gradient headers, corner
@@ -54,11 +55,12 @@ extension's card in `chrome://extensions`. Your settings are kept.
 ## Usage
 
 Open a Business Manager tab, click the toolbar icon, and choose **Theme this Business
-Manager**. Changes apply live and save automatically.
+Manager** (or *Only smooth page changes, keep BM's look*). Changes apply live and save
+automatically.
 
 | Tab | What it does |
 | --- | --- |
-| **Theme** | Mode (Light / Dark / Auto), theme tiles, *Customize* (accent, gradient and angle, page tint, corners) and *Section colours* (header, icon rail, menu, page, cards, buttons). The **+** tile saves your current look as a theme. |
+| **Theme** | *Restyle Business Manager* (turn off to keep BM's own look with only smooth page changes), mode (Light / Dark / Auto), theme tiles, *Customize* (accent, gradient and angle, page tint, corners) and *Section colours* (header, icon rail, menu, page, cards, buttons). The **+** tile saves your current look as a theme. |
 | **Fix** | *Scan page*, *Pick element* and saved fixes; *Auto-fix contrast* (off by default); *Rule updates* (off by default); *Smooth page changes* (on by default). |
 | **Domains** | Your added BMs, add one by host name, and copy or import shared themes. |
 

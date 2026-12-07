@@ -75,6 +75,7 @@
       </div>
       <div class="hero-bar add hidden" id="heroAdd">
         <button type="button" id="addCurrentBtn" class="btn primary block">Theme this Business Manager</button>
+        <button type="button" id="addSmoothBtn" class="text-btn" title="Adds only the fade between pages and the loading bar. BM keeps its own look.">Only smooth page changes, keep BM's look</button>
       </div>
     </section>
 
@@ -87,6 +88,18 @@
 
     <!-- ===== Theme ===== -->
     <section class="panel hidden" id="panel-look" role="tabpanel" aria-labelledby="tab-look">
+      <div class="list restyle-list">
+        <div class="list-row" title="Off: Business Manager keeps its own look and gets only the smooth page changes.">
+          <div class="lr-main">
+            <label for="restyle" class="lr-title">Restyle Business Manager</label>
+            <span class="lr-sub" id="restyleSub"></span>
+          </div>
+          <label class="switch small"><input type="checkbox" id="restyle" role="switch" aria-describedby="restyleSub"><span class="slider" aria-hidden="true"></span></label>
+        </div>
+      </div>
+      <p class="original-note hidden" id="originalNote" role="status"></p>
+
+      <div id="themeControls">
       <div class="seg" id="modeSeg" role="group" aria-label="Mode">
         <button type="button" data-mode="light" aria-pressed="false"><svg><use href="#i-sun"/></svg>Light</button>
         <button type="button" data-mode="dark" aria-pressed="false"><svg><use href="#i-moon"/></svg>Dark</button>
@@ -151,11 +164,12 @@
           <div class="sections" id="sectionGrid"></div>
         </div>
       </details>
+      </div>
     </section>
 
     <!-- ===== Fix ===== -->
     <section class="panel hidden" id="panel-fix" role="tabpanel" aria-labelledby="tab-fix">
-      <div class="tools">
+      <div class="tools" data-restyle>
         <button type="button" id="scanBtn" class="tool" title="Find hard-to-read text on this screen">
           <svg><use href="#i-scan"/></svg><span id="scanLabel">Scan page</span>
         </button>
@@ -164,20 +178,20 @@
         </button>
       </div>
 
-      <div id="scanResult" class="result hidden" role="status" aria-live="polite">
+      <div id="scanResult" data-restyle class="result hidden" role="status" aria-live="polite">
         <div class="result-head" id="scanHead"></div>
         <ul id="scanList" class="issues"></ul>
         <div id="scanActions" class="result-actions"></div>
       </div>
 
-      <div id="fixesRow" class="saved hidden">
+      <div id="fixesRow" data-restyle class="saved hidden">
         <span class="saved-text" id="fixesText"></span>
         <button type="button" id="fixesUndo" class="icon-btn" title="Undo the last saved fix" aria-label="Undo the last saved fix"><svg><use href="#i-undo"/></svg></button>
         <button type="button" id="fixesClear" class="icon-btn danger" title="Remove all saved fixes for this domain" aria-label="Remove all saved fixes for this domain"><svg><use href="#i-trash"/></svg></button>
       </div>
 
       <div class="list">
-        <div class="list-row" title="Repairs leftover unreadable spots on screens the theme doesn't fully cover. Only acts in dark mode.">
+        <div class="list-row" data-restyle title="Repairs leftover unreadable spots on screens the theme doesn't fully cover. Only acts in dark mode.">
           <div class="lr-main">
             <label for="autoContrast" class="lr-title">Auto-fix contrast</label>
             <span class="lr-sub" id="autoContrastTag">Dark mode only</span>

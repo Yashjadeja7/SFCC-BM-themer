@@ -54,6 +54,10 @@
   function isActive() {
     return !!(settings && settings.enabled && domainCfg());
   }
+  // Active AND restyled (not "smooth page changes only")
+  function restyles() {
+    return isActive() && !domainCfg().original;
+  }
   // Before the body is parsed we can't tell; use what the last page was.
   function isModern() {
     if (document.querySelector("ccbm, [class*='slds-'], .ldsbm")) return true;
@@ -131,6 +135,17 @@
     }
     const t = cfg.theme || ENGINE.DEFAULT_THEME;
     const modern = isModern();
+    if (cfg.original) {
+      // BM keeps its own look: only the smooth page changes, if they're on
+      const nav = settings.smoothNav ? ENGINE.buildNavCSS(t, true) : "";
+      const st = ensureStyleEl();
+      if (st.textContent !== nav) st.textContent = nav;
+      if (document.body) writeBoot(nav || null, modern);
+      if (!nav) hideNavBar();
+      clearAutoFix();
+      stopPicker();
+      return;
+    }
     let css = modern ? ENGINE.buildModernCSS(t) : ENGINE.buildClassicCSS(t);
     if (settings.smoothNav) css += ENGINE.buildNavCSS(t);
     // rule pack first, then this domain's own fixes (which win on a tie)
@@ -193,13 +208,37 @@
     };
     // Shown = BM revealed its app AND nothing keeps the body invisible: the
     // "Demandware With Ease" extension sets body{opacity:0} until its toolbar
-    // has loaded, which is later still.
+    // has loaded, which is later still. DWE's stylesheet itself often arrives
+    // AFTER BM shows the page (seen on Catalogs), so "body visible" can be true
+    // for a moment before DWE hides it again. Once DWE has been seen on this
+    // site, also wait for its ready marker on <body>.
+    const DWE_KEY = "sfccThemer.dwe";
+    let dweSeen = false;
+    try { dweSeen = localStorage.getItem(DWE_KEY) === "1"; } catch (e) {}
+    const dweReady = () => !!document.body &&
+      (document.body.hasAttribute("data-dwithease-toolbar") || document.body.hasAttribute("data-dwithease-webdav"));
+    const rememberDwe = (on) => {
+      if (on === dweSeen) return;
+      dweSeen = on;
+      try { if (on) localStorage.setItem(DWE_KEY, "1"); else localStorage.removeItem(DWE_KEY); } catch (e) {}
+    };
     const shown = () => {
       if (document.readyState === "loading" || !document.body) return false;
+      if (dweReady()) rememberDwe(true);
+      else if (dweSeen) return false;
       const b = getComputedStyle(document.body);
       if (parseFloat(b.opacity) < 0.05 || b.visibility === "hidden") return false;
       const app = document.querySelector("ccbm");
-      return !app || getComputedStyle(app).display !== "none";
+      if (app && getComputedStyle(app).display === "none") return false;
+      return !appEmpty();
+    };
+    // Screens such as Customer Groups (ViewApplication-BM) are a script app in
+    // #bm-root that renders after the page has loaded: about a second after
+    // BM shows the page frame, and later than the 3 s timer. Until it has
+    // text the page is an empty card.
+    const appEmpty = () => {
+      const r = document.getElementById("bm-root");
+      return !!r && !r.innerText.trim();
     };
     const waitShown = () => {
       if (released) return;
@@ -210,7 +249,17 @@
     // background: keep the loading bar up there too until the page appears.
     if (bootWritten && bootWritten.indexOf(NAV_ID) >= 0) { showNavBar(); bootBar = true; }
     requestAnimationFrame(waitShown);
-    setTimeout(() => release("timeout"), 3000);
+    setTimeout(() => {
+      // Learn whether DWE runs here: remember it once its marker shows up, and
+      // forget it if we waited for a marker that never came (DWE removed).
+      if (dweReady()) rememberDwe(true);
+      else if (dweSeen && !released) rememberDwe(false);
+      // an app screen still rendering gets longer, up to 8 s in all
+      if (!released && appEmpty()) setTimeout(() => release("timeout-app"), 5000);
+      else release("timeout");
+    }, 3000);
+    // ...and when leaving a page, by which time DWE's toolbar is normally there
+    addEventListener("pagehide", () => { if (dweReady()) rememberDwe(true); });
 
     if (dbg) {
       note("boot", !!bootWritten, bootWritten ? /paused!important/.test(bootWritten) : false);
@@ -234,7 +283,9 @@
             .map((a) => a.effect.pseudoElement.replace("::view-transition-", "") + ":" + a.playState).join(" ");
         } catch (e) {}
         const hidden = [].filter.call(document.querySelectorAll(".is-loading"), (el) => getComputedStyle(el).display === "none").length;
+        const r = document.getElementById("bm-root");
         const k = [document.readyState, c ? getComputedStyle(c).display : "no-ccbm", "hidden:" + hidden,
+          r ? "app:" + (r.innerText.trim() ? "filled" : "empty") : "",
           b ? "body:" + getComputedStyle(b).opacity : "no-body", vt].join(" ");
         if (k !== prev) { note(k); prev = k; }
         if (performance.now() < 8000) requestAnimationFrame(sample);
@@ -372,7 +423,7 @@
   const isButtonish = (el, cls) => el.tagName === "BUTTON" || cls.indexOf("button") !== -1;
   function runAutoFix() {
     const cfg = domainCfg();
-    if (!isActive() || !cfg || !cfg.autoContrast) return;
+    if (!restyles() || !cfg || !cfg.autoContrast) return;
     const t = cfg.theme || ENGINE.DEFAULT_THEME;
     if (!ENGINE.resolveDark(t.mode)) return;
     const surface = t.darkSurface || "#1b1a24";
@@ -813,7 +864,7 @@
   }
   function scheduleAutoFixIfOn() {
     const c = domainCfg();
-    if (isActive() && c && c.autoContrast) scheduleAutoFix();
+    if (restyles() && c && c.autoContrast) scheduleAutoFix();
   }
 
   /* ---------- popup messages (top frame only) ---------- */
@@ -824,6 +875,7 @@
   // Returns true when the answer is sent later (fixAll).
   function answer(msg, sendResponse) {
     if (!isActive()) { sendResponse({ ok: false, error: "inactive" }); return false; }
+    if (!restyles()) { sendResponse({ ok: false, error: "original" }); return false; }
     if (msg.type === "scan") { sendResponse(scanPage()); return false; }
     if (msg.type === "highlight") { sendResponse({ ok: true, n: highlight() }); return false; }
     if (msg.type === "pick") { startPicker(); sendResponse({ ok: true }); return false; }
@@ -914,7 +966,7 @@
       if (now - reorderWindow > 1000) { reorderWindow = now; reorders = 0; }
       if (++reorders <= 20) el.parentNode.appendChild(el);
     }
-    const c = domainCfg(); if (c && c.autoContrast) scheduleAutoFix();
+    const c = domainCfg(); if (c && c.autoContrast && !c.original) scheduleAutoFix();
   });
   function startObserver() {
     if (document.documentElement) obs.observe(document.documentElement, { childList: true, subtree: false });

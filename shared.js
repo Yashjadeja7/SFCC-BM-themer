@@ -184,7 +184,7 @@
   const DEFAULT_SETTINGS = {
     version: 2,
     enabled: true,                         // master switch
-    domains: {},                           // host -> { theme, autoContrast, label, presetId }
+    domains: {},                           // host -> { theme, autoContrast, label, presetId, original }
     customThemes: [],                      // [{ id, name, ...theme fields }]
     seedTheme: Object.assign({}, DEFAULT_THEME), // starting look for a newly added domain
     rulePack: false,                       // opt-in: download the project's rule pack
@@ -261,7 +261,8 @@
           theme: normalizeTheme(d[host].theme),
           autoContrast: !!d[host].autoContrast,
           label: d[host].label || "",
-          presetId: d[host].presetId || null
+          presetId: d[host].presetId || null,
+          original: !!d[host].original     // keep BM's own look: smooth page changes only
         };
       }
       return { settings: out, migratedFromV1: false };
@@ -482,10 +483,12 @@
   // (slds-ldsbm.css), and our early boot <style> sits before BM's stylesheets,
   // so BM's rule won whenever the new page painted before our settings loaded.
   // No animation = no hold = a blank page while BM is still loading.
-  function buildNavCSS(t) {
+  // plain: BM keeps its own (light) look, so the bar only has to show on it.
+  function buildNavCSS(t, plain) {
     const T = themeTokens(t);
     const s = t.sections && t.sections.header;
-    const bar = s && s.on ? readable(s.color)
+    const bar = plain ? ensureContrast(t.accent, ["#ffffff"], 3)
+      : s && s.on ? readable(s.color)
       : t.headerGradient ? readableOnGradient(t.gradFrom, t.gradTo)
       : (T.dark ? T.link : ensureContrast(t.accent, ["#ffffff"], 3));
     const VT = "::view-transition-group(root),::view-transition-old(root),::view-transition-new(root)";

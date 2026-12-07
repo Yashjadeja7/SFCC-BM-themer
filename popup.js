@@ -78,7 +78,9 @@
     const cu = settings.customThemes.find((t) => t.id === c.presetId);
     return cu ? cu.name : null;
   }
-  function themeLabel(c) { return c ? (presetName(c) || "Custom") : ""; }
+  function themeLabel(c) { return c ? (c.original ? "BM's own look" : presetName(c) || "Custom") : ""; }
+  // Roughly how stock BM looks, for the preview of a domain that isn't restyled.
+  const STOCK_LOOK = ENGINE.normalizeTheme({ accent: "#0176d3", mode: "light", headerGradient: false, surfaceTint: "#f3f3f3", radius: 4 });
   function isDark(t) { return t.mode === "dark" || (t.mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches); }
   const MODE_WORD = { light: "Light", dark: "Dark", auto: "Auto" };
 
@@ -194,9 +196,16 @@
 
   function renderHero() {
     const c = cfg();
-    const t = c ? c.theme : settings.seedTheme;
+    const t = c ? (c.original ? STOCK_LOOK : c.theme) : settings.seedTheme;
     if (t) paintMock(t);
     if (!c) return;
+    if (c.original) {
+      $("themeName").textContent = "BM's own look";
+      $("themeName").title = "";
+      $("themeMode").textContent = settings.smoothNav !== false ? "Smooth pages" : "";
+      $("themeName").parentElement.classList.remove("is-custom");
+      return;
+    }
     const name = presetName(c);
     $("themeName").textContent = name || "Custom look";
     $("themeName").title = name ? "" : "Edited by hand. Save it to reuse it.";
@@ -213,13 +222,16 @@
     return hit ? hit.id : null;
   }
 
-  function addDomain(host) {
+  function addDomain(host, original) {
     if (!host || settings.domains[host]) return;
     const theme = ENGINE.normalizeTheme(settings.seedTheme);
     settings.domains[host] = {
       theme: theme,
-      autoContrast: false, label: "", presetId: matchingThemeId(theme)
+      autoContrast: false, label: "", presetId: matchingThemeId(theme),
+      original: !!original
     };
+    // "only smooth page changes" needs them on
+    if (original) settings.smoothNav = true;
     save(); renderAll();
   }
   // Removal applies immediately (so the BM reverts live) with an Undo toast
@@ -460,6 +472,12 @@
       $("radiusVal").textContent = t.radius + "px";
       $("autoContrast").checked = !!c.autoContrast;
       $("smoothNav").checked = settings.smoothNav !== false;
+      $("restyle").checked = !c.original;
+      $("restyleSub").textContent = c.original ? "Off: BM keeps its own look" : "Colours and dark mode";
+      $("originalNote").textContent = !c.original ? ""
+        : settings.smoothNav !== false ? "This Business Manager keeps its own look. It only gets the fade between pages and the loading bar."
+        : "This Business Manager keeps its own look, and Smooth page changes are off in the Fix tab, so nothing is added.";
+      show("originalNote", !!c.original);
 
       const dark = isDark(t);
       $("gradRow").classList.toggle("hidden", !t.headerGradient);
@@ -472,6 +490,7 @@
       const g = h("i", { class: "bar" }); g.style.background = ENGINE.gradientCSS(t);
       $("customPeek").replaceChildren(a, g);
     }
+    document.body.classList.toggle("is-original", !!(c && c.original));
     refreshChrome();
   }
 
@@ -498,12 +517,12 @@
     hosts.forEach((host) => {
       const d = settings.domains[host];
       const here = host === currentHost;
-      const t = d.theme || {};
+      const t = d.original ? STOCK_LOOK : d.theme || {};
       const x = h("button", { type: "button", class: "icon-btn danger", "data-host": host, title: "Stop theming " + host, "aria-label": "Remove " + host }, [icon("i-x")]);
       x.addEventListener("click", (e) => removeDomain(host, viaKeyboard(e), "list"));
       const swH = h("i"); swH.style.background = tileHeader(t);
       const swB = h("b"); swB.style.background = surfaceFor(t);
-      const meta = [themeLabel(d), MODE_WORD[t.mode] || ""];
+      const meta = [themeLabel(d), d.original ? "" : MODE_WORD[t.mode] || ""];
       if (d.autoContrast) meta.push("auto-fix");
       if (here) meta.push("this tab");
       list.appendChild(h("div", { class: "domain-row" + (here ? " current" : "") }, [
@@ -771,6 +790,16 @@
       addDomain(currentHost);
       if (viaKeyboard(e)) $("tab-" + activeTab).focus();
     });
+    $("addSmoothBtn").addEventListener("click", (e) => {
+      addDomain(currentHost, true);
+      if (viaKeyboard(e)) $("tab-" + activeTab).focus();
+    });
+    $("restyle").addEventListener("change", (e) => {
+      const c = cfg(); if (!c) return;
+      c.original = !e.target.checked;
+      if (c.original) settings.smoothNav = true;
+      save(); syncControls(); renderDomainList();
+    });
     $("removeCurrentBtn").addEventListener("click", (e) => removeDomain(currentHost, viaKeyboard(e), "status"));
 
     $("tabs").addEventListener("keydown", onTabKeys);
@@ -790,7 +819,7 @@
     $("pageWash").addEventListener("change", (e) => setTheme("pageWash", e.target.checked));
     $("radius").addEventListener("input", (e) => { $("radiusVal").textContent = e.target.value + "px"; setTheme("radius", parseInt(e.target.value, 10)); });
     $("autoContrast").addEventListener("change", (e) => { const c = cfg(); if (c) { c.autoContrast = e.target.checked; save(); renderDomainList(); } });
-    $("smoothNav").addEventListener("change", (e) => { settings.smoothNav = e.target.checked; save(); });
+    $("smoothNav").addEventListener("change", (e) => { settings.smoothNav = e.target.checked; save(); syncControls(); });
 
     $("presetGrid").addEventListener("keydown", onPresetKeys);
     $("saveThemeGo").addEventListener("click", (e) => commitSaveTheme(viaKeyboard(e)));
