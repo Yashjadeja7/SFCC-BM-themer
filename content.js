@@ -178,13 +178,66 @@
     if (b) b.remove();
   }
   if (isTop) {
+    // Some BM menu links (Customer Groups, …) answer with an empty page that
+    // only redirects: <meta http-equiv="refresh" content="0; url=…">. Chrome
+    // takes about half a second to follow it, and a page change snapshots the
+    // page it leaves, so the screen went old page → blank page (black in dark
+    // mode) → new page. The first time, follow the redirect at once and
+    // remember the kind of link (page name, menu item and parameter names,
+    // never the values or tokens); afterwards resolve the redirect in the
+    // background while the old page stays up, and go straight to the target.
+    const REDIR_KEY = "sfccThemer.redirects";
+    const refreshTarget = (content) => {
+      const r = /^\s*0+(?:\.0*)?\s*[;,]\s*url\s*=\s*['"]?([^'"]+)/i.exec(content || "");
+      return r ? r[1].trim() : null;   // only an immediate (0 s) redirect
+    };
+    const redirectTo = () => {
+      const m = document.querySelector('meta[http-equiv="refresh" i]');
+      return m ? refreshTarget(m.getAttribute("content")) : null;
+    };
+    const redirKey = (u) => u.pathname.split("/").pop() + "|" + (u.searchParams.get("SelectedMenuItem") || "") +
+      "|" + Array.from(u.searchParams.keys()).sort().join(",");
+    const knownRedirects = () => { try { return JSON.parse(localStorage.getItem(REDIR_KEY) || "[]"); } catch (e) { return []; } };
+    const rememberRedirect = (u, on) => {
+      try {
+        const k = redirKey(u), list = knownRedirects().filter((x) => x !== k);
+        if (on) list.push(k);
+        localStorage.setItem(REDIR_KEY, JSON.stringify(list.slice(-50)));
+      } catch (e) {}
+    };
+    let skipping = null;   // the target we're on our way to
+    const skipRedirect = (u) => {
+      const go = (href) => { if (skipping === u.href) { skipping = href; location.assign(href); } };
+      skipping = u.href;
+      note("skip-redirect");
+      fetch(u.href, { credentials: "same-origin" })
+        .then((r) => (r.ok ? r.text() : ""))
+        .then((t) => {
+          const m = t && t.length < 20000 && new DOMParser().parseFromString(t, "text/html").querySelector('meta[http-equiv="refresh" i]');
+          const to = m && refreshTarget(m.getAttribute("content"));
+          const target = to ? new URL(to, u.href) : null;
+          if (target && target.origin === location.origin) go(target.href);
+          else { rememberRedirect(u, false); go(u.href); }   // no longer a redirect page
+        }, () => go(u.href));
+    };
     try {
       if (window.navigation) {
         window.navigation.addEventListener("navigate", (e) => {
           if (retireIfOrphaned() || !settings || !settings.smoothNav || !isActive()) return;
           if (e.hashChange || e.downloadRequest != null) return;
           if (e.destination && e.destination.sameDocument) return;
+          const dest = e.destination && e.destination.url;
+          if (skipping && dest === skipping) return;   // our own next step: keep the bar going
+          skipping = null;
           showNavBar();
+          try {
+            const u = new URL(dest);
+            if (e.cancelable && e.navigationType !== "traverse" && !e.formData && u.origin === location.origin &&
+                knownRedirects().indexOf(redirKey(u)) >= 0) {
+              e.preventDefault();
+              skipRedirect(u);
+            }
+          } catch (err) {}
         });
       }
     } catch (e) {}
@@ -222,24 +275,47 @@
       dweSeen = on;
       try { if (on) localStorage.setItem(DWE_KEY, "1"); else localStorage.removeItem(DWE_KEY); } catch (e) {}
     };
+    // On a redirect-only page (see redirectTo): keep the old page, go on at once.
+    const navOn = () => settings ? !!(isActive() && settings.smoothNav)
+      : !!(bootWritten && bootWritten.indexOf(NAV_ID) >= 0);
+    const followRedirect = () => {
+      const url = redirectTo();
+      if (!url || !navOn()) return;
+      note("redirect");
+      try {
+        const u = new URL(url, location.href);
+        if (u.origin !== location.origin) return;
+        rememberRedirect(new URL(location.href), true);
+        location.replace(u.href);
+      } catch (e) {}
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", followRedirect, { once: true });
+    else followRedirect();
     const shown = () => {
       if (document.readyState === "loading" || !document.body) return false;
+      if (redirectTo()) return false;
       if (dweReady()) rememberDwe(true);
       else if (dweSeen) return false;
       const b = getComputedStyle(document.body);
       if (parseFloat(b.opacity) < 0.05 || b.visibility === "hidden") return false;
       const app = document.querySelector("ccbm");
       if (app && getComputedStyle(app).display === "none") return false;
-      return !appEmpty();
+      return !appPending();
     };
     // Screens such as Customer Groups (ViewApplication-BM) are a script app in
-    // #bm-root that renders after the page has loaded: about a second after
-    // BM shows the page frame, and later than the 3 s timer. Until it has
-    // text the page is an empty card.
-    const appEmpty = () => {
+    // #bm-root that renders after the page has loaded, often after the 3 s
+    // timer: first nothing, then the screen's frame with its table masked
+    // ("dw-loading-message" and a "dw-progress" line), then the rows. Until
+    // the rows are in, the page looks blank.
+    const appState = () => {
       const r = document.getElementById("bm-root");
-      return !!r && !r.innerText.trim();
+      if (!r) return "";
+      if (!r.innerText.trim()) return "empty";
+      const busy = r.querySelectorAll(".dw-loading-message, .dw-progress");
+      for (let i = 0; i < busy.length; i++) if (busy[i].offsetWidth || busy[i].offsetHeight) return "loading";
+      return "ready";
     };
+    const appPending = () => { const st = appState(); return st === "empty" || st === "loading"; };
     const waitShown = () => {
       if (released) return;
       if (shown()) requestAnimationFrame(() => release("shown"));   // one frame to paint it
@@ -255,7 +331,7 @@
       if (dweReady()) rememberDwe(true);
       else if (dweSeen && !released) rememberDwe(false);
       // an app screen still rendering gets longer, up to 8 s in all
-      if (!released && appEmpty()) setTimeout(() => release("timeout-app"), 5000);
+      if (!released && appPending()) setTimeout(() => release("timeout-app"), 5000);
       else release("timeout");
     }, 3000);
     // ...and when leaving a page, by which time DWE's toolbar is normally there
@@ -283,9 +359,8 @@
             .map((a) => a.effect.pseudoElement.replace("::view-transition-", "") + ":" + a.playState).join(" ");
         } catch (e) {}
         const hidden = [].filter.call(document.querySelectorAll(".is-loading"), (el) => getComputedStyle(el).display === "none").length;
-        const r = document.getElementById("bm-root");
         const k = [document.readyState, c ? getComputedStyle(c).display : "no-ccbm", "hidden:" + hidden,
-          r ? "app:" + (r.innerText.trim() ? "filled" : "empty") : "",
+          appState() ? "app:" + appState() : "",
           b ? "body:" + getComputedStyle(b).opacity : "no-body", vt].join(" ");
         if (k !== prev) { note(k); prev = k; }
         if (performance.now() < 8000) requestAnimationFrame(sample);
