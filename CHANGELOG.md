@@ -3,9 +3,13 @@
 All notable changes to SFCC BM Themer. This project follows
 [Semantic Versioning](https://semver.org/).
 
-## [2.3.1] — 2026-12-07
+## [2.4.0] — 2026-12-07
 
 ### Added
+- **Smooth page changes only.** Keep Business Manager's own look and get just
+  the fade between screens and the loading bar: choose *Only smooth page
+  changes, keep BM's look* when adding a BM, or turn off *Restyle Business
+  Manager* at the top of the Theme tab. Set per BM.
 - **AMOLED Black** theme: true black (#000) dark mode for OLED screens, with a soft blue accent.
 - **No refresh needed after installing or updating.** Business Manager tabs
   that were already open get the theme straight away (new `scripting`
@@ -16,6 +20,16 @@ All notable changes to SFCC BM Themer. This project follows
   only).
 
 ### Fixed
+- **Blank page between screens with Demandware With Ease (mostly in
+  Catalogs).** DWE hides the page until its toolbar is ready, but its style
+  can arrive just *after* Business Manager shows the page, so the fade ran
+  into a page DWE had hidden again. Once the extension has seen DWE on a BM
+  site, it now also waits for DWE's toolbar before fading (still released
+  after 3 s at the latest; it forgets DWE again if it goes away).
+- **Blank page on app screens such as Customer Groups.** These screens
+  (`ViewApplication-BM`) draw their content with a script about a second
+  after the page itself has loaded, so the fade showed an empty card. The
+  fade now waits until that content has appeared (up to 8 s).
 - A theme change made while a BM page was still starting up could be undone
   by the page's own (older) settings read, leaving the page unthemed until
   the next reload.
@@ -207,7 +221,7 @@ All notable changes to SFCC BM Themer. This project follows
 - Initial release: accent recolouring, 13 presets, gradient header, corner
   rounding, dark mode, and a live-applying popup, built on SLDS 2 styling hooks.
 
-[2.3.1]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.3.0...v2.3.1
+[2.4.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.0.0...v2.1.0

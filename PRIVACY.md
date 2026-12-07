@@ -19,6 +19,8 @@ Everything stays on your computer:
   can be painted in your theme straight away instead of flashing white. It
   contains only colours and style rules. It is cleared the next time that BM
   loads with theming off.
+- **Whether the Demandware With Ease extension runs on that BM** (key
+  `sfccThemer.dwe`, value `1`), so page changes can wait for its toolbar.
 - The popup remembers which tab and which folded sections you last had open.
 - **A troubleshooting log, only if you turn it on.** Setting
   `sfccThemer.debug` to `1` in a BM site's `localStorage` makes the extension
