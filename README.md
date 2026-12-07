@@ -2,6 +2,7 @@
 
 Dark mode, colour themes and flash-free page changes for the Salesforce Commerce Cloud **Business Manager**.
 
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/bmhchmgoahnmgadlghdjcegnipgcemla?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/sfcc-bm-themer/bmhchmgoahnmgadlghdjcegnipgcemla)
 [![Latest release](https://img.shields.io/github/v/release/Yashjadeja7/SFCC-BM-themer?label=release)](https://github.com/Yashjadeja7/SFCC-BM-themer/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4)
@@ -20,7 +21,7 @@ Dev, Staging and each client apart at a glance, and smooth page changes with no 
   the previous one, with a thin loading bar while BM loads.
 - **Dark mode** for both the Lightning (SLDS 2) screens and the older legacy screens.
   Light, Dark or Auto (follows your system).
-- **A theme per instance.** 13 built-in themes, custom accents, gradient headers, corner
+- **A theme per instance.** 19 built-in themes, custom accents, gradient headers, corner
   rounding and per-region colours. Each BM domain you add keeps its own look; domains you
   don't add are never touched.
 - **Fix screens yourself.** *Scan page* finds hard-to-read text, *Pick element* recolours
@@ -33,9 +34,9 @@ Dev, Staging and each client apart at a glance, and smooth page changes with no 
 
 ## Install
 
-**Chrome Web Store:** coming soon.
+**[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/sfcc-bm-themer/bmhchmgoahnmgadlghdjcegnipgcemla)** (recommended: updates install automatically).
 
-**From a release (any Chromium browser: Chrome, Edge, Brave, Arc):**
+**From a release (manual install, any Chromium browser: Chrome, Edge, Brave, Arc):**
 
 1. Download `sfcc-bm-themer-<version>.zip` from the
    [latest release](https://github.com/Yashjadeja7/SFCC-BM-themer/releases/latest) and unzip

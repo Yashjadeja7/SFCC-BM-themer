@@ -38,7 +38,7 @@ DARK MODE THAT COVERS BM
 
 A THEME PER INSTANCE
 • Give each sandbox, development, staging or production BM its own colour, so you always know where you are.
-• 13 built-in themes, or build your own: accent colour, header gradient with angle, page tint or dark base, page wash and corner radius.
+• 19 built-in themes, or build your own: accent colour, header gradient with angle, page tint or dark base, page wash and corner radius.
 • Colour individual regions: header, icon rail, menu, page, cards and buttons.
 • Save themes and share them with your team as a short code.
 
