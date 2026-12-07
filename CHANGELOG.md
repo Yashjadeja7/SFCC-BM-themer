@@ -3,6 +3,21 @@
 All notable changes to SFCC BM Themer. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [2.3.0] — 2026-12-07
+
+### Added
+- Six new built-in themes (19 in all): **Graphite**, **Nord**, **Solarized**,
+  **Spruce**, **Plum** and **Terracotta**.
+
+### Fixed
+- **Blank page between screens, mostly in Catalogs.** Business Manager 26.x
+  ships its own page-transition CSS (`animation: none` on the old and new
+  page), and it could override the extension's fade when the next page
+  painted before the extension's settings had loaded. The new page then
+  appeared at once while BM was still hiding it, so the screen went blank
+  until BM finished loading. The fade and its "wait until BM shows the page"
+  hold now always win.
+
 ## [2.2.0] — 2026-12-04
 
 ### Added
@@ -172,6 +187,7 @@ All notable changes to SFCC BM Themer. This project follows
 - Initial release: accent recolouring, 13 presets, gradient header, corner
   rounding, dark mode, and a live-applying popup, built on SLDS 2 styling hooks.
 
+[2.3.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Yashjadeja7/SFCC-BM-themer/releases/tag/v2.0.0

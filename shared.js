@@ -168,7 +168,13 @@
     { id: "dracula",   name: "Dracula",      accent: "#bd93f9", mode: "dark",  headerGradient: true, gradFrom: "#44475a", gradTo: "#6272a4", surfaceTint: "#f6f4fe", darkSurface: "#282a36", radius: 8,  pageWash: false },
     { id: "slate",     name: "Slate Dark",   accent: "#38bdf8", mode: "dark",  headerGradient: false, gradFrom: "#1e293b", gradTo: "#334155", surfaceTint: "#eef6fc", darkSurface: "#1a1f29", radius: 8, pageWash: false },
     { id: "coffee",    name: "Coffee",       accent: "#b45309", mode: "dark",  headerGradient: true, gradFrom: "#3b2417", gradTo: "#5c3a1e", surfaceTint: "#fbf5ee", darkSurface: "#20180f", radius: 8,  pageWash: false },
-    { id: "salesforce",name: "SF Classic",   accent: "#0176d3", mode: "light", headerGradient: false, gradFrom: "#0176d3", gradTo: "#032d60", surfaceTint: "#f3f3f2", darkSurface: "#16191d", radius: 4, pageWash: false }
+    { id: "salesforce",name: "SF Classic",   accent: "#0176d3", mode: "light", headerGradient: false, gradFrom: "#0176d3", gradTo: "#032d60", surfaceTint: "#f3f3f2", darkSurface: "#16191d", radius: 4, pageWash: false },
+    { id: "graphite",  name: "Graphite",     accent: "#506580", mode: "light", headerGradient: true, gradFrom: "#26272b", gradTo: "#3b3e45", surfaceTint: "#f3f4f6", darkSurface: "#1c1d20", radius: 6,  pageWash: false },
+    { id: "nord",      name: "Nord",         accent: "#81a1c1", mode: "dark",  headerGradient: true, gradFrom: "#3b4252", gradTo: "#4c566a", surfaceTint: "#eceff4", darkSurface: "#2e3440", radius: 8,  pageWash: false },
+    { id: "solarized", name: "Solarized",    accent: "#b58900", mode: "light", headerGradient: true, gradFrom: "#073642", gradTo: "#0b4f5e", surfaceTint: "#fdf6e3", darkSurface: "#002b36", radius: 6,  pageWash: false },
+    { id: "spruce",    name: "Spruce",       accent: "#2f7570", mode: "light", headerGradient: true, gradFrom: "#24524f", gradTo: "#356d68", surfaceTint: "#eef5f3", darkSurface: "#18201f", radius: 8,  pageWash: false },
+    { id: "plum",      name: "Plum",         accent: "#94508a", mode: "dark",  headerGradient: true, gradFrom: "#3e1f3b", gradTo: "#5e2d57", surfaceTint: "#faf3f8", darkSurface: "#1e171d", radius: 10, pageWash: false },
+    { id: "terracotta",name: "Terracotta",   accent: "#b0503a", mode: "light", headerGradient: true, gradFrom: "#8e4030", gradTo: "#a3563f", surfaceTint: "#fbf2ec", darkSurface: "#221a17", radius: 10, pageWash: false }
   ];
 
   // v2 model: theming is opt-in PER DOMAIN. Only hosts the user adds get themed,
@@ -470,6 +476,11 @@
   //  - #sfcc-themer-progress is a thin bar the content script shows at the top
   //    while BM prepares the next page.
   // Reduced-motion users get an instant swap, still held until the page shows.
+  // Every transition rule is !important: BM 26.x ships its own
+  // `::view-transition-old(root),::view-transition-new(root){animation:none}`
+  // (slds-ldsbm.css), and our early boot <style> sits before BM's stylesheets,
+  // so BM's rule won whenever the new page painted before our settings loaded.
+  // No animation = no hold = a blank page while BM is still loading.
   function buildNavCSS(t) {
     const T = themeTokens(t);
     const s = t.sections && t.sections.header;
@@ -480,11 +491,11 @@
     const GO = VT.split(",").map((p) => "html[data-sfcc-nav=go]" + p).join(",");
     return `
 @view-transition{navigation:auto;}
-::view-transition-group(root){animation-duration:.24s;}
-::view-transition-old(root){animation:.24s ease-in-out both sfcc-nav-out;}
-::view-transition-new(root){animation:.24s ease-in-out both sfcc-nav-in;}
-${VT}{animation-play-state:paused;}
-${GO}{animation-play-state:running;}
+::view-transition-group(root){animation-duration:.24s!important;}
+::view-transition-old(root){animation:.24s ease-in-out both sfcc-nav-out!important;}
+::view-transition-new(root){animation:.24s ease-in-out both sfcc-nav-in!important;}
+${VT}{animation-play-state:paused!important;}
+${GO}{animation-play-state:running!important;}
 @keyframes sfcc-nav-out{to{opacity:0;}}
 @keyframes sfcc-nav-in{from{opacity:0;}}
 #sfcc-themer-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483646;pointer-events:none;
@@ -493,8 +504,8 @@ ${GO}{animation-play-state:running;}
 #sfcc-themer-progress.done{animation:none;transform:scaleX(1);opacity:0;transition:opacity .3s;}
 @keyframes sfcc-nav-bar{0%{transform:scaleX(0);}8%{transform:scaleX(.3);}100%{transform:scaleX(.94);}}
 @media (prefers-reduced-motion:reduce){
-  ::view-transition-group(*){animation:none!important;}
-  ::view-transition-old(*),::view-transition-new(*){animation-duration:.01s!important;}
+  ::view-transition-group(root){animation:none!important;}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:.01s!important;}
   #sfcc-themer-progress{animation:none;transform:scaleX(.6);}
 }
 `;
