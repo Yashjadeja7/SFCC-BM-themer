@@ -1,6 +1,6 @@
 # Privacy policy: SFCC BM Themer
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-17_
 
 SFCC BM Themer is a browser extension that changes the colours of the
 Salesforce Commerce Cloud Business Manager (BM). It does not collect, sell or
@@ -35,7 +35,36 @@ Everything stays on your computer:
   site's `localStorage`. It holds no query string, page text or personal data,
   is off by default and never leaves your computer.
 
-The extension never reads, stores or sends the content of BM pages, your
+### Labs (experiments, off by default)
+
+Only if you turn an experiment on in the popup's *Labs* tab:
+
+- **Where am I**: the instance type you choose for a BM and its short name
+  (for example "ACME EU") are kept with that BM's settings.
+- **Clocks**: the instance and site time zones you save for a BM are kept
+  with its settings. When a BM page shows a time-zone dropdown, the extension
+  reads the selected zone to offer saving it; it saves only when you press
+  Save. The site you pin in the clock panel is kept for that tab only
+  (`sessionStorage`, key `sfccThemer.clockSite`).
+- **Privacy blur**: whether blurring is on, and until when a peek lasts
+  (`chrome.storage.local`, key `sfccThemerLabs`). While it's on, the BM site's
+  `localStorage` holds `sfccThemer.boot.pv` = `1` so the next page starts
+  blurred. To find what to blur, the extension looks at the page's text on
+  your computer; it only marks elements and stores none of that text.
+- **Safety net**: the time of the last request this browser made to a BM
+  (`localStorage`, key `sfccThemer.lastReq`), to estimate BM's 15-minute
+  logout. With the troubleshooting log on, `sfccThemer.debugSkewMin` makes
+  the timer pretend that time has passed (for testing).
+- **Quick preview**: nothing is stored. The preview shows the HTML of the text
+  box you choose in a sandboxed frame with scripts off. It requests nothing
+  until you press **Load images**; then images in that HTML load from the
+  addresses written in it, like they would on your storefront.
+- **Calm mode**: the parts of BM you chose to hide, as CSS selectors plus up
+  to 48 characters of the element's own text so you can recognise it
+  (`chrome.storage.local`, key `sfccThemerHide`). A text that looks like
+  personal data is never kept as a label.
+
+The extension never sends the content of BM pages, your
 login, customer or order data, or your browsing history. The page check
 ("Scan page") measures text and background colours on the open BM screen and
 shows the result only to you.
@@ -67,6 +96,9 @@ host name, site id, query string or page text. Nothing is sent automatically.
 - Access to `*.demandware.net` and `*.commercecloud.salesforce.com`: to apply
   the theme to Business Manager pages. The extension only changes the BM
   domains you add in the popup.
+- Keyboard shortcut (Alt+Shift+B, changeable at `chrome://extensions/shortcuts`):
+  turns Privacy blur on or off. It's not a permission and does nothing unless
+  that experiment is on.
 
 ## Changes and contact
 

@@ -37,7 +37,7 @@ Test-only controls, not part of BM: `/__sim/state`, `/__sim/reset`,
 cd dev
 npm install          # Playwright, once
 npm run launch       # Chromium with the extension and the simulator
-npm test             # all tests, headless (about 10 s)
+npm test             # all tests, headless (about 40 s)
 ```
 
 `node launch.js production` opens the production host. Click the extension
