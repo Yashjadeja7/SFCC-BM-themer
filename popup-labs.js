@@ -112,8 +112,52 @@
     privacy: privacyOptions,
     safety: () => [h("div", { class: "lab-hint", text: "Production only: Delete, Replicate, Activate, Run, Invalidate and similar buttons ask once more. Everywhere: a warning before leaving a form you changed, and a timer before BM's 15-minute logout." })],
     preview: () => [h("div", { class: "lab-hint", text: "A Preview button appears on text boxes that hold HTML or JSON. Nothing runs: scripts are off and images load only when you ask." })],
-    calm: () => [h("div", { class: "lab-hint", text: "In the Fix tab, Pick an element and choose Hide. Hidden parts come back with Show hidden at the bottom of the page." })]
+    calm: calmOptions
   };
+
+  /* Calm mode: hidden parts live in chrome.storage "sfccThemerHide" per BM. */
+  function calmOptions() {
+    const info = h("div", { class: "lab-hint", text: "Pick a part of BM to hide: a banner, a tile, a menu entry. It stays hidden on this BM until you show it again." });
+    const count = h("div", { class: "lab-hint" });
+    const pick = h("button", { type: "button", class: "btn", id: "labCalmPick", text: "Hide something on this page" });
+    const clear = h("button", { type: "button", class: "btn hidden", id: "labCalmClear", text: "Show all again" });
+    let prev = null;
+    try {
+      chrome.storage.local.get("sfccThemerHide", (r) => {
+        const all = (r && r.sfccThemerHide) || {};
+        const n = (all[P.host] || []).length;
+        count.textContent = n ? n + " hidden on this BM. The chip on the page lists them." : "Nothing hidden on this BM yet.";
+        clear.classList.toggle("hidden", !n);
+        prev = all[P.host] || [];
+      });
+    } catch (e) {}
+    pick.addEventListener("click", () => {
+      try {
+        chrome.tabs.sendMessage(P.tabId, { sfccLabs: 1, id: "calm", type: "pick" }, { frameId: 0 }, (resp) => {
+          if (chrome.runtime.lastError || !resp || !resp.ok) P.toast("Couldn't reach the page. Reload it and try again.");
+          else window.close();
+        });
+      } catch (e) { P.toast("Couldn't reach the page. Reload it and try again."); }
+    });
+    clear.addEventListener("click", () => {
+      chrome.storage.local.get("sfccThemerHide", (r) => {
+        const all = Object.assign({}, (r && r.sfccThemerHide) || {});
+        const before = all[P.host] || prev || [];
+        delete all[P.host];
+        chrome.storage.local.set({ sfccThemerHide: all }, () => {
+          render();
+          P.toast("Showing " + before.length + " hidden part" + (before.length === 1 ? "" : "s") + " again", () => {
+            chrome.storage.local.get("sfccThemerHide", (r2) => {
+              const a2 = Object.assign({}, (r2 && r2.sfccThemerHide) || {});
+              a2[P.host] = before;
+              chrome.storage.local.set({ sfccThemerHide: a2 }, render);
+            });
+          });
+        });
+      });
+    });
+    return [info, count, h("div", { class: "pair" }, [pick, clear])];
+  }
 
   /* ---------- the list ---------- */
   function render() {
