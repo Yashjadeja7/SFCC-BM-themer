@@ -56,3 +56,10 @@ test("the popup offers to theme a simulator tab", async (t) => {
   t.assert.ok(st.sfccThemer.domains[t.SANDBOX], "host added");
   t.assert.ok(await t.page.evaluate(() => !!document.getElementById("sfcc-bm-themer-style")), "themed without reload");
 });
+
+test("a native dropdown in the header bar stays readable (light, gradient header)", async (t) => {
+  await t.settings([t.SANDBOX], { domain: { theme: { mode: "light", headerGradient: true } } });
+  await t.open(t.bm(t.SANDBOX));
+  const c = await t.page.evaluate(() => { const cs = getComputedStyle(document.querySelector(".sim-site-select")); return [cs.color, cs.backgroundColor]; });
+  t.assert.notStrictEqual(c[0], c[1]);
+});

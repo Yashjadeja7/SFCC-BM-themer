@@ -19,3 +19,17 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     }
   }
 });
+
+// Labs › Privacy blur: the keyboard shortcut (chrome://extensions/shortcuts).
+// Does nothing unless the experiment is on in the popup's Labs tab.
+chrome.commands.onCommand.addListener((command) => {
+  if (command !== "toggle-privacy") return;
+  chrome.storage.local.get(["sfccThemer", "sfccThemerLabs"], (r) => {
+    const s = r && r.sfccThemer;
+    if (!s || !s.labs || s.labs.privacy !== true) return;
+    const state = Object.assign({}, r.sfccThemerLabs || {});
+    state.privacy = !state.privacy;
+    state.peekUntil = 0;
+    chrome.storage.local.set({ sfccThemerLabs: state });
+  });
+});

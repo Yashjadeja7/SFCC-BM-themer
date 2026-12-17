@@ -383,7 +383,7 @@
   // fill, so the text must be light (dark text there was ~1.1:1).
   function barInputs(bar, dark, bg) {
     const B = "!important";
-    return `${bar} input,${bar} .slds-combobox__input,${bar} .slds-input,${bar} textarea{` +
+    return `${bar} input,${bar} .slds-combobox__input,${bar} .slds-input,${bar} textarea,${bar} select{` +
       (dark ? `background-color:${shade(bg, -3)}${B};color:#e8e8ea${B};` : `color:#181818${B};`) +
       `fill:initial${B};}`;
   }
