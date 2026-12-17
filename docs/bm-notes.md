@@ -163,3 +163,7 @@ A preview outside the storefront can't resolve them. Docs
   not `Asia/Kolkata`). Show the current city name. Seen (in tests)
 - A campaign start inside a spring-forward gap (02:30 on the last Sunday of
   March in Berlin) has no real instant. How BM stores it is Unverified.
+- A sandboxed `srcdoc` frame with a `<meta>` Content-Security-Policy still
+  fetched an `<img>`: Chrome's preload scanner can request it before the
+  meta applies. Quick preview therefore strips resource URLs itself and
+  keeps the CSP only as a second line. Seen (in tests)
