@@ -44,10 +44,19 @@
         "content.js",
         "labs/core.js",
         "labs/env.js",
-        "labs/clocks.js"
+        "labs/clocks.js",
+        "labs/privacy.js"
       ],
       "run_at": "document_start",
       "all_frames": true
     }
-  ]
+  ],
+  "commands": {
+    "toggle-privacy": {
+      "suggested_key": {
+        "default": "Alt+Shift+B"
+      },
+      "description": "Labs: turn Privacy blur on or off"
+    }
+  }
 }

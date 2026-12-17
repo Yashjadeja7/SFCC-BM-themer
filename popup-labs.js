@@ -102,7 +102,7 @@
     return [h("div", { class: "lab-opt lab-inline" }, [
       h("label", { class: "lab-opt-label", for: "labPrivacyNow", text: "Blur now, on every BM" }),
       h("label", { class: "switch small" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])
-    ]), h("div", { class: "lab-hint", text: "Shortcut Alt+Shift+B (change it in chrome://extensions/shortcuts). Hold Alt to peek." })];
+    ]), h("div", { class: "lab-hint", text: "Shortcut Alt+Shift+B (change it in chrome://extensions/shortcuts). The chip on the page peeks for 5 seconds." })];
   }
   function renderPrivacy() { if (privacySwitch) privacySwitch.checked = !!labsState.privacy; }
 

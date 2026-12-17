@@ -2,8 +2,9 @@
    (labs/*.js) on Business Managers the user has added, never on storefront
    pages. Experiments are off by default and switched in the popup's Labs tab.
 
-   Each experiment registers { id, frames: "top" | "all", start(ctx) } and
-   start returns { update(ctx), stop() } (both optional). ctx gives:
+   Each experiment registers { id, frames: "top" | "all", start(ctx), off() }
+   and start returns { update(ctx), stop() } (both optional); off() runs when
+   the experiment isn't wanted here (also before it ever started). ctx gives:
      host, isTop, settings, dcfg (this BM's settings), env, dark,
      state / setState(patch)   runtime state in chrome.storage "sfccThemerLabs"
      signal                    aborted when the experiment stops
@@ -132,6 +133,9 @@
         running[m.id] = { api: api || {}, ac };
       } else if (!on && r) {
         stop(m.id);
+        if (m.off) try { m.off(); } catch (e) {}
+      } else if (!on && m.off) {
+        try { m.off(); } catch (e) {}     // e.g. drop an early boot style
       } else if (on && r && r.api.update) {
         try { r.api.update(makeCtx(m, r.ac.signal)); } catch (e) { console.warn("[BM Themer Labs] " + m.id, e); }
       }

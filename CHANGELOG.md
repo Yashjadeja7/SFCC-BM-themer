@@ -12,6 +12,8 @@ All notable changes to SFCC BM Themer. This project follows
   got BM's dark mode, the page-change fade and the loading bar, and so did
   the storefront inside Page Designer's canvas. Storefront pages are now left
   alone.
+- A native dropdown in the header bar (light theme with a gradient header)
+  had white text on a white box.
 
 ## [2.4.1] — 2026-12-07
 
