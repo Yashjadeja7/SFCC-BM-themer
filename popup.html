@@ -84,6 +84,7 @@
       <button type="button" role="tab" id="tab-look" aria-controls="panel-look" data-tab="look">Theme</button>
       <button type="button" role="tab" id="tab-fix" aria-controls="panel-fix" data-tab="fix">Fix <span class="count hidden" id="fixCount"></span></button>
       <button type="button" role="tab" id="tab-manage" aria-controls="panel-manage" data-tab="manage">Domains <span class="count" id="domainCount"></span></button>
+      <button type="button" role="tab" id="tab-labs" aria-controls="panel-labs" data-tab="labs">Labs <span class="count hidden" id="labsCount"></span></button>
     </nav>
 
     <!-- ===== Theme ===== -->
@@ -216,6 +217,12 @@
       </div>
     </section>
 
+    <!-- ===== Labs (experiments, all off by default) ===== -->
+    <section class="panel hidden" id="panel-labs" role="tabpanel" aria-labelledby="tab-labs">
+      <p class="labs-intro">Experiments for every Business Manager you've added. They stay off until you turn them on, and may change or go away. <a href="https://github.com/Yashjadeja7/SFCC-BM-themer/issues" target="_blank" rel="noopener">Tell us what works</a>.</p>
+      <div id="labsList" class="list labs"></div>
+    </section>
+
     <!-- ===== Domains + sharing ===== -->
     <section class="panel hidden" id="panel-manage" role="tabpanel" aria-labelledby="tab-manage">
       <div class="group-head"><span class="label" id="domainsLabel">Business Managers</span></div>
@@ -249,6 +256,8 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="shared.js"></script>
+  <script src="labs/lib.js"></script>
   <script src="popup.js"></script>
+  <script src="popup-labs.js"></script>
 </body>
 </html>

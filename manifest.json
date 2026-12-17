@@ -40,7 +40,10 @@
       ],
       "js": [
         "shared.js",
-        "content.js"
+        "labs/lib.js",
+        "content.js",
+        "labs/core.js",
+        "labs/env.js"
       ],
       "run_at": "document_start",
       "all_frames": true
