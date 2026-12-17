@@ -43,7 +43,8 @@
         "labs/lib.js",
         "content.js",
         "labs/core.js",
-        "labs/env.js"
+        "labs/env.js",
+        "labs/clocks.js"
       ],
       "run_at": "document_start",
       "all_frames": true

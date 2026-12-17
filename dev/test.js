@@ -28,8 +28,44 @@ for (const f of files) {
 delete global.test;
 const chosen = all.filter((x) => !filter || x.file.includes(filter) || x.name.includes(filter));
 
+// The extension's on-page UI is in a CLOSED shadow root, out of reach of
+// page scripts and normal selectors. DevTools' DOM domain can pierce it.
+async function labsUI(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const find = async () => {
+    const { root } = await cdp.send("DOM.getDocument", { depth: -1, pierce: true });
+    const walk = (n) => {
+      if (n.nodeName === "SFCC-LABS-UI" && n.shadowRoots && n.shadowRoots[0]) return n.shadowRoots[0].nodeId;
+      for (const k of (n.children || []).concat(n.shadowRoots || [])) { const r = walk(k); if (r) return r; }
+      return 0;
+    };
+    return walk(root);
+  };
+  const node = async (sel) => {
+    const sr = await find();
+    if (!sr) return 0;
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: sr, selector: sel });
+    return nodeId;
+  };
+  const api = {
+    exists: async (sel) => !!(await node(sel)),
+    html: async (sel) => { const id = await node(sel || ".wrap"); return id ? (await cdp.send("DOM.getOuterHTML", { nodeId: id })).outerHTML : ""; },
+    text: async (sel) => (await api.html(sel)).replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim(),
+    click: async (sel) => {
+      const id = await node(sel); if (!id) throw new Error("no " + sel + " in the Labs UI");
+      const { model } = await cdp.send("DOM.getBoxModel", { nodeId: id });
+      const q = model.border; const x = (q[0] + q[4]) / 2, y = (q[1] + q[5]) / 2;
+      await page.mouse.click(x, y);
+    },
+    focus: async (sel) => { const id = await node(sel); if (!id) throw new Error("no " + sel); await cdp.send("DOM.focus", { nodeId: id }); },
+    wait: async (sel, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await api.exists(sel)) return true; await new Promise((r) => setTimeout(r, 50)); } throw new Error("timed out waiting for " + sel + " in the Labs UI"); }
+  };
+  return api;
+}
+
 (async () => {
-  const s = await B.open({ headless: !process.env.HEADED });
+  // A half-hour zone for "you", so conversions can't pass by accident.
+  const s = await B.open({ headless: !process.env.HEADED, timezoneId: "Asia/Kolkata" });
   const ctx = s.ctx;
   // Simulator control goes through a plain HTTPS request from the browser so
   // the host mapping applies.
@@ -63,6 +99,7 @@ const chosen = all.filter((x) => !filter || x.file.includes(filter) || x.name.in
         return p;
       },
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      labsUI: (p) => labsUI(p || page),
       HOSTS: B.HOSTS, SANDBOX: B.SANDBOX, PROD: B.PROD
     };
     const label = tc.file.replace(".test.js", "") + " › " + tc.name;

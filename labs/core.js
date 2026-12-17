@@ -10,6 +10,7 @@
      ui                        shared on-page UI in a closed shadow root:
                                ui.dock (bottom corner chips), ui.top (top edge),
                                ui.layer (panels / dialogs), ui.css(text)
+     saveDomain(patch)         merge into this BM's settings and save
      pageCSS(id, text)         a <style> in the page itself (removed on stop)
      ready(fn)                 run once the DOM is parsed */
 (function () {
@@ -114,6 +115,7 @@
     return {
       host, isTop, settings, dcfg, env: L.envOf(host, dcfg), dark: isDark(), state,
       setState: (patch) => setState(patch), signal,
+      saveDomain: (patch) => saveDomain(patch),
       get ui() { const u = getUI(); u.wrap.classList.toggle("dark", isDark()); return u; },
       pageCSS: (id, text) => { const s = pageCSS(id, text); signal.addEventListener("abort", () => s.remove(), { once: true }); return s; },
       ready: (fn) => { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { if (!signal.aborted) fn(); }, { once: true, signal }); else fn(); }
@@ -148,6 +150,17 @@
   }
   function stopAll() { Object.keys(running).forEach(stop); if (ui) ui.host.remove(); }
 
+  // Read-modify-write this BM's settings (e.g. a time zone the user chose to save).
+  function saveDomain(patch) {
+    try {
+      chrome.storage.local.get("sfccThemer", (r) => {
+        const s = E.normalizeSettings(r && r.sfccThemer).settings;
+        if (!s.domains[host]) return;
+        Object.assign(s.domains[host], patch);
+        chrome.storage.local.set({ sfccThemer: s });
+      });
+    } catch (e) {}
+  }
   function setState(patch) {
     state = Object.assign({}, state, patch);
     try { chrome.storage.local.set({ sfccThemerLabs: state }); } catch (e) {}

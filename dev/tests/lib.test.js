@@ -42,6 +42,7 @@ test("offsets, transitions and labels", async (t) => {
   t.assert.strictEqual(L.transitions("Asia/Tokyo", Date.UTC(2027, 0, 1), 365).length, 0);
   t.assert.strictEqual(L.zoneName("America/New_York"), "New York");
   t.assert.strictEqual(L.zoneName("Etc/UTC"), "UTC");
+  t.assert.strictEqual(L.zoneName("Asia/Calcutta"), "Kolkata");
   t.assert.strictEqual(L.offsetText(330), "UTC+5:30");
   t.assert.strictEqual(L.diffText(-300), "−5 h");
   t.assert.ok(L.zoneValid("Europe/Berlin") && !L.zoneValid("Mars/Olympus"));

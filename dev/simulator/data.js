@@ -39,9 +39,10 @@ function freshState() {
     ],
     campaigns: [
       // Stored as wall-clock times in the site's time zone, the way BM shows them.
+      // spring-de starts inside Berlin's daylight-saving gap (02:00-03:00).
       { id: "holiday-2026", site: "RefArch", name: "Holiday 2026", start: "2026-12-24T09:00", end: "2026-12-27T23:59" },
       { id: "new-year", site: "RefArch", name: "New Year", start: "2026-12-31T22:00", end: "2027-01-02T06:00" },
-      { id: "spring-de", site: "RefArchGlobal", name: "Frühling", start: "2027-03-28T01:30", end: "2027-04-04T23:59" },
+      { id: "spring-de", site: "RefArchGlobal", name: "Frühling", start: "2027-03-28T02:30", end: "2027-04-04T23:59" },
       { id: "summer-jp", site: "AcmeJP", name: "Summer Sale", start: "2027-07-01T00:00", end: "2027-07-15T23:59" }
     ],
     jobs: [
