@@ -46,7 +46,8 @@
         "labs/env.js",
         "labs/clocks.js",
         "labs/privacy.js",
-        "labs/safety.js"
+        "labs/safety.js",
+        "labs/preview.js"
       ],
       "run_at": "document_start",
       "all_frames": true
