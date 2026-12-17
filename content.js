@@ -8,6 +8,9 @@
   "use strict";
   const ENGINE = window.SFCCTHEMER;
   if (!ENGINE) return;
+  // Storefront pages on the same host (and the Page Designer canvas) keep
+  // their own look: no theme, no boot paint, no page-change fade.
+  if (ENGINE.isStorefrontPath(location.pathname)) return;
   // background.js injects this into tabs that were open at install/update time.
   // Skip it only if a copy from the CURRENT extension lifetime already runs
   // here. After an update the old copy is orphaned (chrome.runtime.id is gone):

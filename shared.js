@@ -960,7 +960,16 @@ ${GO}{animation-play-state:running!important;}
     return css;
   }
 
+  // Storefront pages share the BM host on sandboxes and development / staging
+  // instances: /s/<SiteID>/... and /on/demandware.store/Sites-<SiteID>-Site/...
+  // (BM itself is Sites-Site). Page Designer shows one in its canvas frame.
+  function isStorefrontPath(p) {
+    p = String(p || "");
+    return /^\/s\/[^/]+(\/|$)/.test(p) || /^\/on\/demandware\.store\/Sites-[^/]+-Site(\/|$)/i.test(p);
+  }
+
   root.SFCCTHEMER = {
+    isStorefrontPath,
     DEFAULT_SETTINGS,
     DEFAULT_THEME,
     PRESETS,

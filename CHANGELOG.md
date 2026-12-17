@@ -3,6 +3,16 @@
 All notable changes to SFCC BM Themer. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **Storefront pages on a themed host were themed too.** On sandboxes and
+  development / staging instances the storefront shares the Business Manager
+  host (`/s/<SiteID>/…`, `/on/demandware.store/Sites-<SiteID>-Site/…`), so it
+  got BM's dark mode, the page-change fade and the loading bar, and so did
+  the storefront inside Page Designer's canvas. Storefront pages are now left
+  alone.
+
 ## [2.4.1] — 2026-12-07
 
 ### Fixed
