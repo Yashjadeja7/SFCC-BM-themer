@@ -47,7 +47,8 @@
         "labs/clocks.js",
         "labs/privacy.js",
         "labs/safety.js",
-        "labs/preview.js"
+        "labs/preview.js",
+        "labs/calm.js"
       ],
       "run_at": "document_start",
       "all_frames": true
