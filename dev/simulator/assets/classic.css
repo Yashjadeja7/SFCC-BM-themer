@@ -1,0 +1,20 @@
+/* BM simulator: stand-in for the classic UI (tables, plain HTML). */
+body { margin: 0; font: 12px Arial, Helvetica, sans-serif; color: #000; background: #fff; }
+a { color: #003399; }
+table.top_bar { background: #2b4b74; color: #fff; }
+table.top_bar td { padding: 6px 10px; }
+table.top_bar a { color: #fff; }
+td.menu { background: #eef1f5; padding: 8px; border-right: 1px solid #ccd; }
+.menu-head { font-weight: bold; margin: 10px 0 4px; }
+.menu-item, .menu_item { display: block; padding: 2px 0; }
+#bm_content_column { padding: 10px 16px; }
+h1.overview_title { font-size: 16px; color: #2b4b74; }
+table.infobox { border: 1px solid #aab; border-collapse: collapse; margin-bottom: 10px; }
+td.table_header { background: #dde3ea; font-weight: bold; padding: 4px 8px; }
+td.table_detail, td.fielditem2, table.infobox td { padding: 4px 8px; border-top: 1px solid #dde; }
+.button, .slds-button { font: inherit; padding: 2px 8px; }
+.sim-banner, .slds-card { border: 1px solid #ccd; padding: 6px 10px; margin-bottom: 8px; }
+.sim-hint { color: #555; }
+.copyright { padding: 10px 16px; color: #666; font-size: 11px; }
+.dw-loading-message { padding: 24px; color: #666; }
+.cc-utility-bar { display: none; }

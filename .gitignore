@@ -11,3 +11,8 @@ Thumbs.db
 # Node (only used for local tests, not part of the extension)
 node_modules/
 npm-debug.log*
+
+# BM simulator (dev/): generated certificate and test failure screenshots
+dev/.certs/
+dev/simulator/.certs/
+dev/.failures/

@@ -887,8 +887,13 @@
       wire(); restoreFolds(); renderAll();
       if (settings.rulePack && packStale()) checkPack();
     };
+    // popup.html?tab=<id> shows the popup for that tab (used when the popup is
+    // opened as a page, e.g. by the dev/ tests); normally the active tab.
+    const forced = parseInt(new URLSearchParams(location.search).get("tab"), 10);
+    const findTab = (cb) => forced > 0 ? chrome.tabs.get(forced, (t) => { void chrome.runtime.lastError; cb(t ? [t] : []); })
+      : chrome.tabs.query({ active: true, currentWindow: true }, cb);
     try {
-      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      findTab((tabs) => {
         const tab = tabs && tabs[0];
         const url = tab && tab.url;
         if (url) {
