@@ -16,7 +16,7 @@
 
   let settings = null;
   let currentHost = null;   // BM host of the active tab (or null)
-  let activeTab = ["look", "fix", "manage"].indexOf(ui.tab) >= 0 ? ui.tab : "look";
+  let activeTab = ["look", "fix", "manage", "labs"].indexOf(ui.tab) >= 0 ? ui.tab : "look";
 
   /* ---------- storage ---------- */
   function get() {
@@ -162,6 +162,7 @@
     show("tabs", tabbed);
     show("panel-look", tabbed && activeTab === "look");
     show("panel-fix", tabbed && activeTab === "fix");
+    show("panel-labs", tabbed && activeTab === "labs");
     show("panel-manage", !tabbed || activeTab === "manage");
     $("panel-manage").classList.toggle("solo", !tabbed);
     // Shown on its own (no tab bar), the panel is labelled by its own heading.
@@ -228,7 +229,7 @@
     settings.domains[host] = {
       theme: theme,
       autoContrast: false, label: "", presetId: matchingThemeId(theme),
-      original: !!original
+      original: !!original, env: "auto", tz: { instance: "", sites: [] }
     };
     // "only smooth page changes" needs them on
     if (original) settings.smoothNav = true;
@@ -877,6 +878,7 @@
     renderState();
     buildPresets(); buildSections(); syncControls(); renderDomainList();
     renderFixes(); renderPack(); renderHero();
+    if (window.SFCCPOPUP_LABS) window.SFCCPOPUP_LABS.render();
   }
   async function boot() {
     settings = await get();
@@ -906,5 +908,10 @@
       });
     } catch (e) { start(); }
   }
+  // For popup-labs.js (the Labs tab lives in its own file).
+  window.SFCCPOPUP = {
+    get settings() { return settings; }, get host() { return currentHost; }, get tabId() { return tabId; },
+    cfg, save, h, icon, toast, viaKeyboard, renderDomainList, renderAll
+  };
   boot();
 })();

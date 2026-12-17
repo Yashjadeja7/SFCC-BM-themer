@@ -1,0 +1,187 @@
+/* SFCC BM Themer — Labs runtime. Starts and stops the opt-in experiments
+   (labs/*.js) on Business Managers the user has added, never on storefront
+   pages. Experiments are off by default and switched in the popup's Labs tab.
+
+   Each experiment registers { id, frames: "top" | "all", start(ctx) } and
+   start returns { update(ctx), stop() } (both optional). ctx gives:
+     host, isTop, settings, dcfg (this BM's settings), env, dark,
+     state / setState(patch)   runtime state in chrome.storage "sfccThemerLabs"
+     signal                    aborted when the experiment stops
+     ui                        shared on-page UI in a closed shadow root:
+                               ui.dock (bottom corner chips), ui.top (top edge),
+                               ui.layer (panels / dialogs), ui.css(text)
+     pageCSS(id, text)         a <style> in the page itself (removed on stop)
+     ready(fn)                 run once the DOM is parsed */
+(function () {
+  "use strict";
+  const E = window.SFCCTHEMER, L = window.SFCCLABS;
+  if (!E || !L || !L.lib || L.register) return;
+  if (E.isStorefrontPath(location.pathname)) return;
+  const RT = chrome.runtime;
+  const alive = () => { try { return !!RT.id; } catch (e) { return false; } };
+
+  const host = location.hostname;
+  const isTop = window.top === window;
+  const mods = [];
+  const running = {};     // id -> { api, ac }
+  let settings = null, state = {};
+
+  L.register = function (m) {
+    if (!m || !m.id || mods.some((x) => x.id === m.id)) return;
+    mods.push(m);
+    if (settings) sync();
+  };
+
+  /* ---------- shared on-page UI ---------- */
+  let ui = null;
+  const UI_CSS = `
+    :host { all: initial; }
+    .wrap { position: fixed; inset: 0; pointer-events: none; z-index: 2147483600;
+      font: 12.5px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); }
+    .wrap { --bg: #ffffff; --bg2: #f3f4f6; --fg: #1d2127; --mut: #5c6570; --line: #d9dde2; --acc: #0b6bcb; --bad: #b3261e; --warn: #8a5300;
+      --shadow: 0 2px 6px rgba(16,24,40,.12), 0 8px 24px rgba(16,24,40,.12); }
+    .wrap.dark { --bg: #24262b; --bg2: #2e3136; --fg: #e7e9ec; --mut: #a4abb4; --line: #3d4148; --acc: #6aaef0; --bad: #f6a19a; --warn: #f0c070;
+      --shadow: 0 2px 6px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.35); }
+    .dock { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 6px; }
+    .dock.left { right: auto; left: 12px; flex-direction: row; }
+    .top { position: absolute; left: 0; right: 0; top: 0; }
+    .layer { position: absolute; inset: 0; }
+    .chip { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+      background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+      font: inherit; cursor: pointer; white-space: nowrap; }
+    .chip:hover { background: var(--bg2); }
+    .chip:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+    .chip .k { color: var(--mut); }
+    .chip.warn { border-color: var(--warn); }
+    .chip.bad { border-color: var(--bad); color: var(--bad); }
+    .panel { pointer-events: auto; position: absolute; right: 12px; bottom: 48px; width: 340px; max-height: calc(100vh - 72px); overflow: auto;
+      background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 12px; }
+    .panel h2 { font-size: 13px; margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between; }
+    .x { border: 0; background: transparent; color: var(--mut); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+    .x:hover { background: var(--bg2); color: var(--fg); }
+    .btn { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+    .btn:hover { background: var(--bg2); }
+    .btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+    .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+    .mut { color: var(--mut); }
+    select, input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+  `;
+  function getUI() {
+    if (ui && ui.host.isConnected) return ui;
+    const hostEl = ui ? ui.host : document.createElement("sfcc-labs-ui");
+    if (!ui) {
+      hostEl.setAttribute("aria-live", "off");
+      const sr = hostEl.attachShadow({ mode: "closed" });
+      const style = document.createElement("style");
+      style.textContent = UI_CSS;
+      const wrap = document.createElement("div");
+      wrap.className = "wrap";
+      const top = document.createElement("div"); top.className = "top";
+      const layer = document.createElement("div"); layer.className = "layer";
+      const dock = document.createElement("div"); dock.className = "dock";
+      wrap.append(top, layer, dock);
+      sr.append(style, wrap);
+      ui = {
+        host: hostEl, root: sr, wrap, top, layer, dock,
+        css(text) { const s = document.createElement("style"); s.textContent = text; sr.appendChild(s); return s; }
+      };
+    }
+    (document.documentElement || document).appendChild(hostEl);
+    return ui;
+  }
+  function isDark() {
+    const d = settings && settings.domains[host];
+    if (!d || d.original) return matchMedia("(prefers-color-scheme: dark)").matches;
+    const m = d.theme && d.theme.mode;
+    return m === "dark" || (m === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+
+  function pageCSS(id, text) {
+    let s = document.getElementById(id);
+    if (!s) { s = document.createElement("style"); s.id = id; (document.head || document.documentElement).appendChild(s); }
+    if (s.textContent !== text) s.textContent = text;
+    return s;
+  }
+
+  /* ---------- lifecycle ---------- */
+  function wanted(m) {
+    if (m.frames === "top" && !isTop) return false;
+    if (!settings || !settings.enabled || !settings.domains[host]) return false;
+    return !!(settings.labs && settings.labs[m.id]);
+  }
+  function makeCtx(m, signal) {
+    const dcfg = settings.domains[host];
+    return {
+      host, isTop, settings, dcfg, env: L.envOf(host, dcfg), dark: isDark(), state,
+      setState: (patch) => setState(patch), signal,
+      get ui() { const u = getUI(); u.wrap.classList.toggle("dark", isDark()); return u; },
+      pageCSS: (id, text) => { const s = pageCSS(id, text); signal.addEventListener("abort", () => s.remove(), { once: true }); return s; },
+      ready: (fn) => { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { if (!signal.aborted) fn(); }, { once: true, signal }); else fn(); }
+    };
+  }
+  function sync() {
+    if (!alive()) { stopAll(); return; }
+    for (const m of mods) {
+      const on = wanted(m), r = running[m.id];
+      if (on && !r) {
+        const ac = new AbortController();
+        let api = null;
+        try { api = m.start(makeCtx(m, ac.signal)) || {}; } catch (e) { console.warn("[BM Themer Labs] " + m.id, e); }
+        running[m.id] = { api: api || {}, ac };
+      } else if (!on && r) {
+        stop(m.id);
+      } else if (on && r && r.api.update) {
+        try { r.api.update(makeCtx(m, r.ac.signal)); } catch (e) { console.warn("[BM Themer Labs] " + m.id, e); }
+      }
+    }
+    if (ui) {
+      ui.wrap.classList.toggle("dark", isDark());
+      const empty = !ui.dock.childElementCount && !ui.top.childElementCount && !ui.layer.childElementCount;
+      if (empty && !Object.keys(running).length) ui.host.remove();
+    }
+  }
+  function stop(id) {
+    const r = running[id]; if (!r) return;
+    delete running[id];
+    try { r.ac.abort(); } catch (e) {}
+    try { if (r.api.stop) r.api.stop(); } catch (e) {}
+  }
+  function stopAll() { Object.keys(running).forEach(stop); if (ui) ui.host.remove(); }
+
+  function setState(patch) {
+    state = Object.assign({}, state, patch);
+    try { chrome.storage.local.set({ sfccThemerLabs: state }); } catch (e) {}
+  }
+
+  function load() {
+    try {
+      chrome.storage.local.get(["sfccThemer", "sfccThemerLabs"], (r) => {
+        settings = E.normalizeSettings(r && r.sfccThemer).settings;
+        state = (r && r.sfccThemerLabs && typeof r.sfccThemerLabs === "object") ? r.sfccThemerLabs : {};
+        sync();
+      });
+    } catch (e) {}
+  }
+  try {
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area !== "local") return;
+      if (!alive()) { stopAll(); return; }
+      if (ch.sfccThemer) settings = E.normalizeSettings(ch.sfccThemer.newValue).settings;
+      if (ch.sfccThemerLabs) state = ch.sfccThemerLabs.newValue || {};
+      if (ch.sfccThemer || ch.sfccThemerLabs) sync();
+    });
+  } catch (e) {}
+  // Answer the popup: which experiments run here, and what the page found.
+  try {
+    chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+      if (!msg || msg.sfccLabs !== 1 || sender.id !== RT.id) return;
+      const m = mods.find((x) => x.id === msg.id);
+      const r = running[msg.id];
+      if (!m || !r || !r.api.ask) { if (isTop) reply({ ok: false }); return; }
+      const out = r.api.ask(msg);
+      if (out && typeof out.then === "function") { out.then(reply, () => reply({ ok: false })); return true; }
+      reply(out || { ok: false });
+    });
+  } catch (e) {}
+  load();
+})();

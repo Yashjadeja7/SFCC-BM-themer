@@ -184,11 +184,12 @@
   const DEFAULT_SETTINGS = {
     version: 2,
     enabled: true,                         // master switch
-    domains: {},                           // host -> { theme, autoContrast, label, presetId, original }
+    domains: {},                           // host -> { theme, autoContrast, label, presetId, original, env, tz }
     customThemes: [],                      // [{ id, name, ...theme fields }]
     seedTheme: Object.assign({}, DEFAULT_THEME), // starting look for a newly added domain
     rulePack: false,                       // opt-in: download the project's rule pack
-    smoothNav: true                        // fade between BM pages + loading bar
+    smoothNav: true,                       // fade between BM pages + loading bar
+    labs: {}                               // experiment id -> true (Labs tab; all off by default)
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -252,7 +253,8 @@
         customThemes: Array.isArray(s.customThemes) ? s.customThemes.map(normalizeCustom) : [],
         seedTheme: normalizeTheme(s.seedTheme),
         rulePack: !!s.rulePack,
-        smoothNav: s.smoothNav !== false
+        smoothNav: s.smoothNav !== false,
+        labs: normalizeLabs(s.labs)
       };
       const d = s.domains || {};
       for (const host in d) {
@@ -260,9 +262,11 @@
         out.domains[host] = {
           theme: normalizeTheme(d[host].theme),
           autoContrast: !!d[host].autoContrast,
-          label: d[host].label || "",
+          label: cleanText(d[host].label, 40),
           presetId: d[host].presetId || null,
-          original: !!d[host].original     // keep BM's own look: smooth page changes only
+          original: !!d[host].original,    // keep BM's own look: smooth page changes only
+          env: ENV_KINDS.indexOf(d[host].env) >= 0 ? d[host].env : "auto",   // Labs: Where am I
+          tz: normalizeZones(d[host].tz)   // Labs: Clocks
         };
       }
       return { settings: out, migratedFromV1: false };
@@ -275,6 +279,36 @@
     out._seedAutoContrast = !!s.autoContrast;
     out._seedPreset = s.activePreset || null;
     return { settings: out, migratedFromV1: true };
+  }
+
+  /* ---------- Labs settings ---------- */
+  const LAB_IDS = ["env", "clocks", "safety", "privacy", "preview", "calm"];
+  const ENV_KINDS = ["auto", "production", "staging", "development", "sandbox"];
+  function normalizeLabs(l) {
+    const out = {};
+    if (l && typeof l === "object") LAB_IDS.forEach((id) => { if (l[id] === true) out[id] = true; });
+    return out;
+  }
+  function cleanText(v, max) {
+    return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max) : "";
+  }
+  function validZone(tz) {
+    if (typeof tz !== "string" || !/^[A-Za-z0-9_+\/-]{1,64}$/.test(tz)) return false;
+    try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch (e) { return false; }
+  }
+  // { instance: "Etc/UTC" | "", sites: [{ name, tz }] } (at most 20 sites)
+  function normalizeZones(z) {
+    const out = { instance: "", sites: [] };
+    if (!z || typeof z !== "object") return out;
+    if (validZone(z.instance)) out.instance = z.instance;
+    const seen = {};
+    (Array.isArray(z.sites) ? z.sites : []).forEach((x) => {
+      const name = cleanText(x && x.name, 40);
+      if (!name || seen[name.toLowerCase()] || !validZone(x.tz) || out.sites.length >= 20) return;
+      seen[name.toLowerCase()] = 1;
+      out.sites.push({ name: name, tz: x.tz });
+    });
+    return out;
   }
 
   function normalizeCustom(c) {
@@ -979,6 +1013,7 @@ ${GO}{animation-play-state:running!important;}
     RULE_TOKENS, safeSelector, normalizeRule, normalizeRules, normalizeFixes, normalizePack, buildRulesCSS, buildNavCSS,
     buildModernCSS, buildClassicCSS, buildSectionCSS,
     clone, newId, normalizeTheme, normalizeSettings, normalizeCustom,
-    themeFields, gradientCSS, exportConfig, importConfig
+    themeFields, gradientCSS, exportConfig, importConfig,
+    LAB_IDS, ENV_KINDS, normalizeLabs, normalizeZones, validZone
   };
 })(typeof window !== "undefined" ? window : this);
