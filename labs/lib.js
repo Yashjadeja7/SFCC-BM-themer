@@ -107,10 +107,14 @@
     }
     return out;
   }
+  // Old names that browsers still report (Chromium says Asia/Calcutta).
+  const RENAMED = { Calcutta: "Kolkata", Saigon: "Ho Chi Minh", Katmandu: "Kathmandu", Rangoon: "Yangon", Kiev: "Kyiv",
+    Uzhgorod: "Uzhhorod", Zaporozhye: "Zaporizhzhia", Godthab: "Nuuk", Ulan_Bator: "Ulaanbaatar", Dacca: "Dhaka", Thimbu: "Thimphu" };
   function zoneName(tz) {
     if (!tz) return "";
-    if (/^(Etc\/)?(UTC|GMT|Universal|Zulu)$/i.test(tz)) return "UTC";
-    return tz.split("/").pop().replace(/_/g, " ");
+    if (/^(Etc\/)?(UTC|GMT|Universal|Zulu|UCT)$/i.test(tz)) return "UTC";
+    const city = tz.split("/").pop();
+    return (RENAMED[city] || city).replace(/_/g, " ");
   }
   function offsetText(min) {
     const s = min < 0 ? "−" : "+", a = Math.abs(min);
@@ -123,11 +127,14 @@
     return s + Math.floor(a / 60) + (a % 60 ? ":" + String(a % 60).padStart(2, "0") : "") + " h";
   }
   const fmtCache = {};
+  // kind: "time", "day" or "full". Dates outside this year show the year.
   function fmt(ms, tz, kind) {
-    const key = tz + "|" + kind;
+    const yr = kind !== "time" && wallOf(ms, tz || "UTC").y !== new Date().getFullYear();
+    const key = tz + "|" + kind + (yr ? "|y" : "");
     const opts = kind === "time" ? { hour: "numeric", minute: "2-digit" }
       : kind === "day" ? { weekday: "short", month: "short", day: "numeric" }
       : { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+    if (yr) opts.year = "numeric";
     const f = fmtCache[key] || (fmtCache[key] = new Intl.DateTimeFormat(undefined, Object.assign({ timeZone: tz || undefined }, opts)));
     return f.format(new Date(ms));
   }

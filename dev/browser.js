@@ -30,7 +30,7 @@ function chromeArgs(port) {
   ];
 }
 
-// opts: { headless, port, viewport, settings, slowMo }
+// opts: { headless, port, viewport, settings, slowMo, timezoneId }
 async function open(opts = {}) {
   const pw = loadPlaywright();
   if (!pw) throw new Error("Playwright is not installed. Run: cd dev && npm install");
@@ -43,6 +43,7 @@ async function open(opts = {}) {
     ignoreHTTPSErrors: true,
     viewport: opts.viewport === null ? null : opts.viewport || { width: 1280, height: 800 },
     slowMo: opts.slowMo || 0,
+    timezoneId: opts.timezoneId,
     args: chromeArgs(port)
   });
   let sw = ctx.serviceWorkers()[0];

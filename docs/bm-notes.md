@@ -156,3 +156,10 @@ A preview outside the storefront can't resolve them. Docs
   (the simulator uses made-up ones).
 - Whether every BM XHR counts as activity for the idle logout.
 - What the header shows for a sandbox vs production instance type.
+
+## Learned while building Labs
+
+- Chromium reports some zones by their old IANA names (`Asia/Calcutta`,
+  not `Asia/Kolkata`). Show the current city name. Seen (in tests)
+- A campaign start inside a spring-forward gap (02:30 on the last Sunday of
+  March in Berlin) has no real instant. How BM stores it is Unverified.
