@@ -33,6 +33,16 @@ Dev, Staging and each client apart at a glance, and smooth page changes with no 
 
 ![Smooth page changes: before and after](store/screenshot-2-smooth.png)
 
+## Labs (experiments)
+
+The popup's **Labs** tab has opt-in experiments for the BMs you've added, all
+off by default: **Where am I** (production in red in the tab title and on the
+page), **Clocks** (site, instance and your time; convert BM dates),
+**Safety net** (confirm twice on production, unsaved-changes warning, logout
+timer), **Privacy blur** (for screen sharing), **Quick preview** (HTML and
+JSON in text boxes) and **Calm mode** (hide parts of BM you never use). They
+may change or go away; tell us what works in the issues.
+
 ## Install
 
 **[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/sfcc-bm-themer/bmhchmgoahnmgadlghdjcegnipgcemla)** (recommended: updates install automatically).
@@ -99,6 +109,13 @@ already themed. The only network request is the optional rule-update download (o
 default), which sends nothing. Full details in [PRIVACY.md](PRIVACY.md).
 
 ## Contributing
+
+Try changes without a real instance: `dev/` has a BM simulator and browser
+tests (`cd dev && npm install && npm test`, or `npm run launch` to click
+around). See [dev/README.md](dev/README.md) and
+[docs/bm-notes.md](docs/bm-notes.md). Where the Labs work stands:
+[docs/labs-status.md](docs/labs-status.md).
+
 
 Bug reports, broken-screen reports and pull requests are welcome. See
 [CONTRIBUTING.md](CONTRIBUTING.md). A screen that's hard to read can often be fixed for

@@ -5,6 +5,35 @@ All notable changes to SFCC BM Themer. This project follows
 
 ## [Unreleased]
 
+### Added
+- **Labs**: a fourth tab in the popup with experiments for the Business
+  Managers you've added. All are off until you turn them on, and never touch
+  storefront pages.
+  - **Where am I**: `PROD · ` in the tab title, a coloured dot on the tab icon,
+    a line in the instance's colour along the top, and on production a label
+    that fades when the pointer comes near. The type comes from the host or
+    from the BM's setting; give each BM a short name.
+  - **Clocks**: the current site's time in the corner, a panel with every
+    zone (sites, instance, you, UTC), a converter that flags daylight-saving
+    gaps and overlaps, clock changes coming up, and a hint on BM dates that
+    converts them to your time. Offers to save the zone a settings page shows.
+  - **Safety net**: on production, Delete, Activate, Run, Replicate,
+    Invalidate and similar buttons ask once more; a warning before leaving a
+    form you changed; a timer before BM's 15-minute logout.
+  - **Privacy blur**: blurs emails, phone and card numbers, IP addresses,
+    secret fields and personal table columns for screen sharing, including
+    content that appears later. Alt+Shift+B, or the chip, to turn it off or
+    peek for 5 seconds.
+  - **Quick preview**: preview the HTML in a text box at desktop, tablet or
+    mobile width, with notes (alt text, http:// links, unclosed tags, content
+    link functions); check and format JSON; colour swatches.
+  - **Calm mode**: pick a banner, tile or menu entry and hide it on that BM.
+- **BM simulator and tests** (`dev/`, not part of the extension): a small fake
+  Business Manager with sandbox, development, staging and production hosts,
+  and browser tests for the extension against it.
+- **BM field notes** (`docs/bm-notes.md`): what we know about how Business
+  Manager behaves, and how sure we are.
+
 ### Fixed
 - **Storefront pages on a themed host were themed too.** On sandboxes and
   development / staging instances the storefront shares the Business Manager
