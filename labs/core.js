@@ -64,7 +64,7 @@
     .btn { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
     .btn:hover { background: var(--bg2); }
     .btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
-    .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+    .btn.danger { background: #c62828; border-color: #c62828; color: #fff; }   /* 5.6:1 with white, both modes */
     .mut { color: var(--mut); }
     select, input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
   `;
