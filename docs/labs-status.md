@@ -1,13 +1,11 @@
 # Labs: status
 
-_Saved 2026-12-17, branch `claude/quirky-mendel-r0zcyp`._
+_Saved 2026-12-18, branch `experiments` (same commits as
+`claude/quirky-mendel-r0zcyp`)._
 
 This branch holds the experiments ("Labs") work. It isn't released yet: the
 version in `manifest.json` is still 2.4.1 and the changes are listed under
 `[Unreleased]` in `CHANGELOG.md`.
-
-The work was meant to go on a branch named `experiments`. Moving it there
-needs the owner's OK, so it's still on the branch above.
 
 ## Done
 
