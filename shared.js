@@ -1,4 +1,4 @@
-/* SFCC BM Themer — shared engine (color utils, presets, CSS generator).
+/* SFCC BM Companion — shared engine (color utils, presets, CSS generator).
    Loaded by both the content script and the popup. Attaches to a global. */
 (function (root) {
   "use strict";
@@ -184,11 +184,12 @@
   const DEFAULT_SETTINGS = {
     version: 2,
     enabled: true,                         // master switch
-    domains: {},                           // host -> { theme, autoContrast, label, presetId, original }
+    domains: {},                           // host -> { theme, autoContrast, label, presetId, original, tz, css }
     customThemes: [],                      // [{ id, name, ...theme fields }]
     seedTheme: Object.assign({}, DEFAULT_THEME), // starting look for a newly added domain
     rulePack: false,                       // opt-in: download the project's rule pack
-    smoothNav: true                        // fade between BM pages + loading bar
+    smoothNav: true,                       // fade between BM pages + loading bar
+    labs: { fields: true }                 // tool id -> on (Tools tab); see LAB_DEFAULT_ON
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -252,7 +253,8 @@
         customThemes: Array.isArray(s.customThemes) ? s.customThemes.map(normalizeCustom) : [],
         seedTheme: normalizeTheme(s.seedTheme),
         rulePack: !!s.rulePack,
-        smoothNav: s.smoothNav !== false
+        smoothNav: s.smoothNav !== false,
+        labs: normalizeLabs(s.labs)
       };
       const d = s.domains || {};
       for (const host in d) {
@@ -260,9 +262,11 @@
         out.domains[host] = {
           theme: normalizeTheme(d[host].theme),
           autoContrast: !!d[host].autoContrast,
-          label: d[host].label || "",
+          label: cleanText(d[host].label, 40),
           presetId: d[host].presetId || null,
-          original: !!d[host].original     // keep BM's own look: smooth page changes only
+          original: !!d[host].original,    // keep BM's own look: smooth page changes only
+          tz: normalizeZones(d[host].tz),  // Labs: Clocks
+          css: normalizeCssPaths(d[host].css)   // Labs: Quick preview, site id -> stylesheet path
         };
       }
       return { settings: out, migratedFromV1: false };
@@ -275,6 +279,55 @@
     out._seedAutoContrast = !!s.autoContrast;
     out._seedPreset = s.activePreset || null;
     return { settings: out, migratedFromV1: true };
+  }
+
+  /* ---------- Labs settings ---------- */
+  const LAB_IDS = ["clocks", "tabs", "fields", "preview", "privacy"];
+  const LAB_DEFAULT_ON = ["fields"];       // on until switched off
+  function normalizeLabs(l) {
+    const out = {};
+    l = l && typeof l === "object" ? l : {};
+    LAB_IDS.forEach((id) => {
+      if (LAB_DEFAULT_ON.indexOf(id) >= 0) out[id] = l[id] !== false;
+      else if (l[id] === true) out[id] = true;
+    });
+    return out;
+  }
+  function cleanText(v, max) {
+    return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max) : "";
+  }
+  function validZone(tz) {
+    if (typeof tz !== "string" || !/^[A-Za-z0-9_+\/-]{1,64}$/.test(tz)) return false;
+    try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch (e) { return false; }
+  }
+  // { instance: "US/Central" | "", sites: [{ id, name, tz }], at } (at most 100
+  // sites). id is the site's ID as BM's URLs spell it; "" when typed by hand.
+  function normalizeZones(z) {
+    const out = { instance: "", sites: [], at: 0 };
+    if (!z || typeof z !== "object") return out;
+    if (validZone(z.instance)) out.instance = z.instance;
+    if (typeof z.at === "number" && z.at > 0) out.at = z.at;
+    const seen = {};
+    (Array.isArray(z.sites) ? z.sites : []).forEach((x) => {
+      const name = cleanText(x && x.name, 60), id = cleanText(x && x.id, 60);
+      const key = (id || name).toLowerCase();
+      if (!name || seen[key] || !validZone(x.tz) || out.sites.length >= 100) return;
+      seen[key] = 1;
+      out.sites.push({ id: id, name: name, tz: x.tz });
+    });
+    return out;
+  }
+  // A path below a site's static folder, e.g. "css/global.css". Never a URL.
+  function validCssPath(p) {
+    return typeof p === "string" && /^[\w.-]+(\/[\w.-]+)*\.css$/.test(p) && p.length <= 120 && p.indexOf("..") < 0;
+  }
+  function normalizeCssPaths(c) {
+    const out = {};
+    if (!c || typeof c !== "object") return out;
+    Object.keys(c).slice(0, 100).forEach((site) => {
+      if (/^[\w.-]{1,60}$/.test(site) && site !== "__proto__" && validCssPath(c[site])) out[site] = c[site];
+    });
+    return out;
   }
 
   function normalizeCustom(c) {
@@ -316,7 +369,7 @@
     try { data = typeof json === "string" ? JSON.parse(json) : json; }
     catch (e) { return { ok: false, error: "That doesn't look like valid themer config.", added: 0 }; }
     if (!data || !data.sfccThemer || !Array.isArray(data.customThemes))
-      return { ok: false, error: "Not an SFCC BM Themer config.", added: 0 };
+      return { ok: false, error: "Not an SFCC BM Companion config.", added: 0 };
     const have = new Set((settings.customThemes || []).map(t => (t.name || "").toLowerCase()));
     let added = 0;
     data.customThemes.slice(0, 50).forEach(c => {
@@ -349,7 +402,7 @@
   // fill, so the text must be light (dark text there was ~1.1:1).
   function barInputs(bar, dark, bg) {
     const B = "!important";
-    return `${bar} input,${bar} .slds-combobox__input,${bar} .slds-input,${bar} textarea{` +
+    return `${bar} input,${bar} .slds-combobox__input,${bar} .slds-input,${bar} textarea,${bar} select{` +
       (dark ? `background-color:${shade(bg, -3)}${B};color:#e8e8ea${B};` : `color:#181818${B};`) +
       `fill:initial${B};}`;
   }
@@ -441,12 +494,24 @@
     return out;
   }
   // A downloaded rule pack: { sfccThemerRules: 1, version, rules: [...] }.
+  // Where BM keeps the things our tools need (labs/lib.js, BM_PARTS), corrected
+  // by the user or by the rule pack: { name: selector }. Selectors only.
+  function normalizeParts(p) {
+    const out = {};
+    if (!p || typeof p !== "object") return out;
+    Object.keys(p).slice(0, 60).forEach((k) => {
+      const s = /^[a-z]+(\.[a-z]+)?$/i.test(k) && !(k in {}) ? safeSelector(p[k]) : null;
+      if (s) out[k] = s;
+    });
+    return out;
+  }
   function normalizePack(p) {
     if (!p || typeof p !== "object" || p.sfccThemerRules !== 1) return null;
     return {
       sfccThemerRules: 1,
       version: typeof p.version === "string" ? p.version.replace(/[^\w.:-]/g, "").slice(0, 32) : "",
       rules: normalizeRules(p.rules, 500),
+      parts: normalizeParts(p.parts),
       fetchedAt: Number.isFinite(p.fetchedAt) ? p.fetchedAt : 0,
       missing: !!p.missing   // checked, but nothing is published yet
     };
@@ -820,6 +885,29 @@ ${GO}{animation-play-state:running!important;}
       ccbm .dwClassic button.pagecursorbtn,ccbm button.pagecursorbtn{background-color:${bg2}${B};border-color:${border}${B};}
       ccbm .dwClassic button.pagecursorbtn:hover:not(:disabled){background-color:${bg3}${B};}
       ccbm .dwClassic .pagecursoritem b{border-color:${border}${B};}
+      /* Ext JS 3 panels, grids and trees (Content Slots, …): white panels with
+         light gradient images. Menus and lists open directly in <body>. */
+      ccbm :is(.x-panel-body,.x-grid3,.x-tab-panel-body,.x-window-body){background-color:${bg2}${B};color:${fg}${B};border-color:${border}${B};}
+      ccbm :is(.x-panel-header,.x-toolbar,.x-panel-footer,.x-grid3-header,.x-tree-headers,.x-tab-panel-header),
+      ccbm .x-grid3-header :is(.x-grid3-hd-row,.x-grid3-hd-row td){background:${bg3} none${B};color:${fg}${B};border-color:${border}${B};}
+      ccbm :is(.x-panel-header-text,.x-grid3-hd-inner,.x-tree-hd-text){color:${fg}${B};}
+      ccbm .x-grid3-row{background:transparent none${B};border-color:${border}${B};}
+      ccbm .x-panel.x-tree{background-color:${bg2}${B};}ccbm :is(.x-tree-node-el,.x-tree-hd){border-color:${border}${B};}
+      ccbm :is(.x-grid3-row-over,.x-tree-node-over){background:${bg3} none${B};}
+      ccbm :is(.x-grid3-row-selected,.x-tree-selected){background:${cont1} none${B};}
+      ccbm :is(.x-grid3-cell-inner,.x-tree-node a span,.x-tree-node-el){color:${fg}${B};}
+      ccbm :is(.x-grid-empty,.x-toolbar .xtb-text){color:${fgMut}${B};}
+      /* (.x-btn repeated to outrank BM's own three-class !important rules) */
+      ccbm .x-btn.x-btn.x-btn :is(.x-btn-left,.x-btn-center,.x-btn-right){background:${bg2} none${B};color:${fg}${B};}
+      ccbm .x-btn.x-btn.x-btn .x-btn-center button{color:${fg}${B};}
+      ccbm .x-form-text.x-form-field{background:${bg0} none${B};color:${fg}${B};border-color:${inputBorder}${B};}
+      body > :is(.x-menu,.x-combo-list,.x-window,.x-tip){background:${bg2} none${B};color:${fg}${B};border-color:${border}${B};}
+      body > :is(.x-menu,.x-combo-list) :is(.x-menu-list,.x-menu-item,.x-combo-list-inner,.x-combo-list-item){background:transparent none${B};color:${fg}${B};border-color:transparent${B};}
+      body > .x-menu .x-menu-item-active,body > .x-combo-list .x-combo-selected{background:${bg3} none${B};}
+      /* Page Designer (Angular): component names in the editor's Page Structure */
+      .page-structure-tree .component-wrapper{background-color:transparent${B};}
+      /* app-screen grids whose header cells have a fill of their own (site preferences) */
+      ccbm .dw-grid table th{background-color:transparent${B};}
       /* Page Designer (Angular) list screen */
       ccbm .list-screen__content{background-color:${bg}${B};}
       ccbm .results-v2__grid-container{border-color:${border}${B};}
@@ -960,16 +1048,26 @@ ${GO}{animation-play-state:running!important;}
     return css;
   }
 
+  // Storefront pages share the BM host on sandboxes and development / staging
+  // instances: /s/<SiteID>/... and /on/demandware.store/Sites-<SiteID>-Site/...
+  // (BM itself is Sites-Site). Page Designer shows one in its canvas frame.
+  function isStorefrontPath(p) {
+    p = String(p || "");
+    return /^\/s\/[^/]+(\/|$)/.test(p) || /^\/on\/demandware\.store\/Sites-[^/]+-Site(\/|$)/i.test(p);
+  }
+
   root.SFCCTHEMER = {
+    isStorefrontPath,
     DEFAULT_SETTINGS,
     DEFAULT_THEME,
     PRESETS,
     SECTION_DEFS,
     makeScale, shade, readable, resolveDark,
     luminance, contrast, ensureContrast, mixHex, readableOnGradient, themeTokens,
-    RULE_TOKENS, safeSelector, normalizeRule, normalizeRules, normalizeFixes, normalizePack, buildRulesCSS, buildNavCSS,
+    RULE_TOKENS, safeSelector, normalizeRule, normalizeRules, normalizeFixes, normalizePack, normalizeParts, buildRulesCSS, buildNavCSS,
     buildModernCSS, buildClassicCSS, buildSectionCSS,
     clone, newId, normalizeTheme, normalizeSettings, normalizeCustom,
-    themeFields, gradientCSS, exportConfig, importConfig
+    themeFields, gradientCSS, exportConfig, importConfig,
+    LAB_IDS, normalizeLabs, normalizeZones, validZone, validCssPath
   };
 })(typeof window !== "undefined" ? window : this);

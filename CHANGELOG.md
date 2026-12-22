@@ -1,7 +1,67 @@
 # Changelog
 
-All notable changes to SFCC BM Themer. This project follows
+All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This project follows
 [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [3.0.0] — 2026-12-22
+
+**SFCC BM Themer is now SFCC BM Companion.** It does more than themes. Your
+settings, themes and saved fixes carry over.
+
+### Added
+- **Find a field** (on by default): a search box at the top of BM's long forms
+  (products, categories, content assets, customers, order attributes, custom
+  site preferences, Page Designer components). Search by field name, ID or
+  value and tick the fields you need, or pick them by clicking on the page.
+  Save them under a name, like a ticket number: they stay on for the next
+  product until you press *Show all*. *Filled in* shows only fields with a
+  value. Alt+Shift+F jumps to the box. Other fields are only hidden from view.
+- **When BM changes** (popup, *Fix* tab): the list of places in BM's pages our
+  tools depend on, whether each is on the open screen, and a box to type a new
+  selector when a Salesforce release moves one. *Share my changes* drafts a
+  GitHub issue. The optional rule pack can carry the same corrections, so a
+  broken tool can be repaired for everyone without a new version.
+- **Tools**: a fourth tab in the popup, with four more tools that are off until
+  you turn them on.
+  - **Clocks**: the time next to the instance name in BM's header, and a panel
+    with every zone and a converter. Date and time fields have a line under
+    them with the same moment in your time, which follows your changes and
+    points out times that are exactly midnight UTC. Job and order lists show
+    your time under each date; campaign and promotion schedules say "Ended 21
+    days ago", "Ends in 3 days" or "Starts in 2 h". Nothing to set up: the
+    zones are read from BM's own settings.
+  - **Tab names**: tabs are named after their screen, and *Copy a link to this
+    screen* leaves out BM's security token.
+  - **Quick preview**: the HTML in a text box with the site's own stylesheet
+    and library images, at desktop, tablet or phone width, updated as you
+    type, with notes (missing images, alt text, unclosed tags). Checks and
+    formats JSON.
+  - **Privacy blur**: blurs customer data and keys for screen sharing, by BM's
+    own labels and column names. *Choose* on the page to blur or show any
+    value. Alt+Shift+B turns it on and off.
+- **BM field notes** (`docs/bm-notes.md`): what we know about how Business
+  Manager behaves, and how sure we are.
+
+### Fixed
+- **Every second page opened without its theme when two copies of the
+  extension were installed** (the Store version next to one loaded from a
+  folder), even with one of them switched off: they emptied each other's saved
+  first paint. Each copy now keeps its own.
+- A page still hidden by BM or another extension after 3 seconds no longer
+  fades in empty.
+- Content Slots, and other screens built with BM's old panels and trees, had
+  white boxes and unreadable text in dark mode. So did the component names in
+  Page Designer's Page Structure and the table header of site preferences.
+- **Storefront pages on a themed host were themed too.** On sandboxes and
+  development / staging instances the storefront shares the Business Manager
+  host (`/s/<SiteID>/…`, `/on/demandware.store/Sites-<SiteID>-Site/…`), so it
+  got BM's dark mode, the page-change fade and the loading bar, and so did
+  the storefront inside Page Designer's canvas. Storefront pages are now left
+  alone.
+- A native dropdown in the header bar (light theme with a gradient header)
+  had white text on a white box.
 
 ## [2.4.1] — 2026-12-07
 

@@ -1,4 +1,4 @@
-/* SFCC BM Themer — popup (v2). Per-domain profiles, custom themes (incl. custom
+/* SFCC BM Companion — popup (v2). Per-domain profiles, custom themes (incl. custom
    gradients), page check + saved fixes, domain management, and share. */
 (function () {
   "use strict";
@@ -16,7 +16,7 @@
 
   let settings = null;
   let currentHost = null;   // BM host of the active tab (or null)
-  let activeTab = ["look", "fix", "manage"].indexOf(ui.tab) >= 0 ? ui.tab : "look";
+  let activeTab = ["look", "fix", "manage", "labs"].indexOf(ui.tab) >= 0 ? ui.tab : "look";
 
   /* ---------- storage ---------- */
   function get() {
@@ -162,6 +162,7 @@
     show("tabs", tabbed);
     show("panel-look", tabbed && activeTab === "look");
     show("panel-fix", tabbed && activeTab === "fix");
+    show("panel-labs", tabbed && activeTab === "labs");
     show("panel-manage", !tabbed || activeTab === "manage");
     $("panel-manage").classList.toggle("solo", !tabbed);
     // Shown on its own (no tab bar), the panel is labelled by its own heading.
@@ -228,7 +229,7 @@
     settings.domains[host] = {
       theme: theme,
       autoContrast: false, label: "", presetId: matchingThemeId(theme),
-      original: !!original
+      original: !!original, env: "auto", tz: { instance: "", sites: [] }
     };
     // "only smooth page changes" needs them on
     if (original) settings.smoothNav = true;
@@ -639,7 +640,7 @@
   function reportText(r) {
     const c = cfg();
     const lines = [
-      "SFCC BM Themer " + appVersion() + " — page check",
+      "SFCC BM Companion " + appVersion() + " — page check",
       "BM release: " + (r.release || "unknown"),
       "Screen: " + r.screen,
       "Theme: " + themeLabel(c) + " (" + r.mode + ")",
@@ -701,6 +702,7 @@
   // ENGINE.normalizePack (selector + property + named theme colour only).
   const PACK_URL = "https://raw.githubusercontent.com/Yashjadeja7/SFCC-BM-themer/main/rules/rules.json";
   // One-time "support the project" page (Buy Me a Coffee). Empty = link hidden.
+  const NEW_ISSUE_URL = "https://github.com/Yashjadeja7/SFCC-BM-themer/issues/new";
   const SUPPORT_URL = "";
   const PACK_MAX_AGE = 24 * 60 * 60 * 1000;
   let packInfo = null;
@@ -764,7 +766,7 @@
 
   /* ---------- folds ---------- */
   function restoreFolds() {
-    ["customizeWrap", "sectionsWrap"].forEach((id) => {
+    ["customizeWrap", "sectionsWrap", "partsWrap"].forEach((id) => {
       if (ui[id]) $(id).open = true;
       $(id).addEventListener("toggle", () => { ui[id] = $(id).open; saveUI(); });
     });
@@ -877,6 +879,7 @@
     renderState();
     buildPresets(); buildSections(); syncControls(); renderDomainList();
     renderFixes(); renderPack(); renderHero();
+    if (window.SFCCPOPUP_LABS) window.SFCCPOPUP_LABS.render();
   }
   async function boot() {
     settings = await get();
@@ -887,8 +890,13 @@
       wire(); restoreFolds(); renderAll();
       if (settings.rulePack && packStale()) checkPack();
     };
+    // popup.html?tab=<id> shows the popup for that tab (used when the popup is
+    // opened as a page, for testing); normally the active tab.
+    const forced = parseInt(new URLSearchParams(location.search).get("tab"), 10);
+    const findTab = (cb) => forced > 0 ? chrome.tabs.get(forced, (t) => { void chrome.runtime.lastError; cb(t ? [t] : []); })
+      : chrome.tabs.query({ active: true, currentWindow: true }, cb);
     try {
-      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      findTab((tabs) => {
         const tab = tabs && tabs[0];
         const url = tab && tab.url;
         if (url) {
@@ -901,5 +909,10 @@
       });
     } catch (e) { start(); }
   }
+  // For popup-labs.js (the Tools tab lives in its own file).
+  window.SFCCPOPUP = {
+    get settings() { return settings; }, get host() { return currentHost; }, get tabId() { return tabId; },
+    cfg, save, h, icon, toast, viaKeyboard, appVersion, NEW_ISSUE_URL, renderDomainList, renderAll
+  };
   boot();
 })();

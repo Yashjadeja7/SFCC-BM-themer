@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="popup.css">
-  <title>SFCC BM Themer</title>
+  <title>SFCC BM Companion</title>
 </head>
 <body>
   <!-- Icons used across the popup -->
@@ -30,7 +30,7 @@
   <header class="top">
     <img class="mark" src="icons/icon48.png" alt="" width="22" height="22">
     <div class="brand-text">
-      <div class="title">BM Themer</div>
+      <div class="title">BM Companion</div>
       <div class="sub" id="hostLabel">&nbsp;</div>
     </div>
     <label class="switch" title="Turn theming on or off for every Business Manager">
@@ -84,6 +84,7 @@
       <button type="button" role="tab" id="tab-look" aria-controls="panel-look" data-tab="look">Theme</button>
       <button type="button" role="tab" id="tab-fix" aria-controls="panel-fix" data-tab="fix">Fix <span class="count hidden" id="fixCount"></span></button>
       <button type="button" role="tab" id="tab-manage" aria-controls="panel-manage" data-tab="manage">Domains <span class="count" id="domainCount"></span></button>
+      <button type="button" role="tab" id="tab-labs" aria-controls="panel-labs" data-tab="labs">Tools <span class="count hidden" id="labsCount"></span></button>
     </nav>
 
     <!-- ===== Theme ===== -->
@@ -214,6 +215,24 @@
           <label class="switch small"><input type="checkbox" id="packToggle" role="switch" aria-describedby="packStatus"><span class="slider" aria-hidden="true"></span></label>
         </div>
       </div>
+
+      <details id="partsWrap" class="fold">
+        <summary><span class="label">When BM changes</span></summary>
+        <div class="fold-body">
+          <p class="parts-intro">Our tools look for these things in BM's pages. If a Salesforce release moves one, a tool stops working. Open that screen, then type the new selector here. No need to wait for us.</p>
+          <div id="partsList" class="parts"></div>
+          <div class="parts-actions">
+            <button type="button" id="partsReport" class="btn" title="Opens a GitHub issue with your changes filled in. No host, site or page text.">Share my changes</button>
+            <button type="button" id="partsReset" class="btn">Reset all</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ===== Tools (called Labs in the code) ===== -->
+    <section class="panel hidden" id="panel-labs" role="tabpanel" aria-labelledby="tab-labs">
+      <p class="labs-intro">Tools for the Business Managers you've added. Find a field is on; the others are off until you turn them on. <a href="https://github.com/Yashjadeja7/SFCC-BM-themer/issues" target="_blank" rel="noopener">Tell us what works</a>.</p>
+      <div id="labsList" class="list labs"></div>
     </section>
 
     <!-- ===== Domains + sharing ===== -->
@@ -249,6 +268,8 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="shared.js"></script>
+  <script src="labs/lib.js"></script>
   <script src="popup.js"></script>
+  <script src="popup-labs.js"></script>
 </body>
 </html>

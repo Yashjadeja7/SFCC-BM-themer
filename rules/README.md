@@ -1,7 +1,8 @@
 # Rule pack
 
-`rules.json` is the list of style fixes the extension can download, so a new or
-changed Business Manager screen can be fixed for everyone without a new release.
+`rules.json` is the list of fixes the extension can download, so a new or
+changed Business Manager screen can be fixed for everyone without a new release:
+colours (`rules`) and the places our tools look for (`parts`).
 
 - Users turn it on in the popup under **Fix → Rule updates**.
   It is off by default.
@@ -18,9 +19,24 @@ changed Business Manager screen can be fixed for everyone without a new release.
   "version": "2026-12-03",
   "rules": [
     { "s": "ccbm td.table_detail > span", "p": "fg", "v": "text", "m": "dark" }
-  ]
+  ],
+  "parts": {
+    "prefs.row": "tr.dw-row"
+  }
 }
 ```
+
+### `parts`: when BM moves something a tool needs
+
+The tools find things in BM's pages with the CSS selectors listed as `BM_PARTS`
+in [`labs/lib.js`](../labs/lib.js). `parts` replaces one by its name. Unknown
+names are ignored and selectors are checked like `s` below. A selector someone
+typed in their own popup (**Fix → When BM changes**) wins over this file.
+
+Leave `parts` out when nothing is broken, and put the same selector in
+`BM_PARTS` for the next release. Versions before 3.0.0 ignore `parts`.
+
+### `rules`: colours
 
 | Field | Meaning |
 |---|---|

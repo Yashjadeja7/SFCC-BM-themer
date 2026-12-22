@@ -1,4 +1,4 @@
-/* SFCC BM Themer — popup styles.
+/* SFCC BM Companion — popup styles.
    Neutral chrome that follows the system light/dark setting, one blue accent
    for actions and selection. Theme colours appear only where they are the
    content: the live preview, the theme tiles and the colour pickers.
@@ -464,3 +464,50 @@ input[type=range] { width: 128px; margin: 0; accent-color: var(--accent-strong);
 .restyle-list { margin: 0 0 14px; }
 .original-note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--mut); }
 body.is-original #themeControls, body.is-original [data-restyle] { display: none !important; }
+
+/* ---------- Labs ---------- */
+.labs-intro { margin: 2px 0 0; font-size: 12px; color: var(--mut); }
+.labs-intro a { color: var(--accent); }
+.list.labs { margin-top: 10px; }
+.lab + .lab { border-top: 1px solid var(--line); }
+.lab .list-row { min-height: 50px; }
+.lab-opts { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.lab.on { background: var(--bg2); }
+.lab-opt { display: flex; flex-direction: column; gap: 4px; }
+.lab-opt.lab-inline { flex-direction: row; align-items: center; justify-content: space-between; }
+.lab-opt-label { font-size: 12px; font-weight: 500; }
+.lab-hint { font-size: 11.5px; color: var(--mut); }
+.lab-select, .lab-opts .text-input { font: inherit; font-size: 12px; padding: 5px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--fg); min-width: 0; }
+.lab-select:focus-visible, .lab-opts .text-input:focus-visible { outline-offset: 0; border-color: var(--accent); }
+.lab-sites { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); }
+.lab-sites:empty { display: none; }
+.lab-site { display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 8px; font-size: 12px; }
+.lab-site + .lab-site { border-top: 1px solid var(--line); }
+.lab-site-name { font-weight: 500; flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-site-tz { flex: 1; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-add { display: flex; gap: 6px; }
+.lab-add .text-input { flex: 1 1 40%; }
+.lab-add .lab-select { flex: 1 1 45%; }
+.lab-add .icon-btn { flex: none; }
+.lab-more > summary { font-size: 12px; color: var(--mut); cursor: pointer; }
+.lab-more[open] > summary { margin-bottom: 6px; }
+.lab-checks { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.lab-check { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; cursor: pointer; }
+.lab-check input { margin: 1px 0 0; accent-color: var(--accent); }
+.lab-check small { display: block; font-size: 11.5px; color: var(--mut); }
+.lab-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.lab-chip { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; padding: 2px 6px 2px 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--fg); cursor: pointer; }
+.lab-chip:hover { background: var(--bg2); }
+.lab-chip svg { width: 10px; height: 10px; }
+
+/* ---------- Fix > When BM changes ---------- */
+.parts-intro { margin: 0 0 8px; font-size: 12px; color: var(--mut); }
+.parts { display: flex; flex-direction: column; gap: 10px; }
+.part-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 3px; }
+.part.mine .part-name { font-weight: 600; }
+.part-n { color: var(--mut); text-align: right; flex: none; max-width: 50%; }
+.part-n.ok { color: var(--ok); }
+.part-n.err { color: var(--danger); }
+.part-edit { display: flex; gap: 4px; }
+.part-edit .text-input { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; padding: 5px 7px; }
+.parts-actions { display: flex; gap: 8px; margin-top: 10px; }
