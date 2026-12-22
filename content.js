@@ -1,4 +1,4 @@
-/* SFCC BM Themer — content script (v2). Runs at document_start in all frames on
+/* SFCC BM Companion — content script (v2). Runs at document_start in all frames on
    SFCC BM hosts, but only THEMES hosts the user has explicitly added (allowlist).
    Each added host has its own theme profile. Optional per-host "Auto-fix contrast"
    runs a light DOM pass to repair leftover unreadable / mismatched spots.
@@ -20,7 +20,12 @@
   if (typeof window.__sfccThemerAlive === "function" && window.__sfccThemerAlive()) return;
   window.__sfccThemerAlive = alive;
 
-  const STYLE_ID = "sfcc-bm-themer-style";
+  // Another copy of this extension (the Store version next to one loaded from a
+  // folder) shares the page but not our settings. Each copy has a style element
+  // and a saved first paint of its own: sharing them, a copy that's off here
+  // emptied both, and every second page opened without its theme.
+  const COPY = alive() ? String(RT.id) : "x";
+  const STYLE_ID = "sfcc-bm-themer-style-" + COPY;
   const AF = "data-sfcc-af";          // value: what auto-fix set, e.g. "bg:card fg:text"
   const AF_ORIG = "data-sfcc-af-o";
   const SCAN_ATTR = "data-sfcc-scan";
@@ -71,6 +76,12 @@
     return (c && c.theme) || ENGINE.DEFAULT_THEME;
   }
 
+  // Our rules win ties by coming last. Another copy's style may follow ours:
+  // two copies that both want the last place would swap for ever.
+  function overtaken(el) {
+    for (let n = el.nextElementSibling; n; n = n.nextElementSibling) if (!n.hasAttribute("data-sfcc-themer")) return true;
+    return false;
+  }
   function ensureStyleEl() {
     let el = document.getElementById(STYLE_ID);
     if (!el) {
@@ -79,8 +90,7 @@
       el.setAttribute("data-sfcc-themer", "1");
       (document.head || document.documentElement).appendChild(el);
     }
-    const parent = el.parentNode;
-    if (parent && parent.lastChild !== el) parent.appendChild(el);
+    if (el.parentNode && overtaken(el)) el.parentNode.appendChild(el);
     return el;
   }
 
@@ -89,7 +99,7 @@
   // stock white before the theme arrives: the white flash between pages. The
   // last CSS this host rendered is cached in the page's own localStorage (read
   // synchronously) and applied at document_start; storage then confirms it.
-  const BOOT_KEY = "sfccThemer.boot." + (isTop ? "top" : "frame");
+  const BOOT_KEY = "sfccThemer.boot." + (isTop ? "top." : "frame.") + COPY;
   const BOOT_V = 1;
   let bootModern = null;
   let bootWritten = null;
@@ -110,6 +120,9 @@
       else localStorage.setItem(BOOT_KEY, JSON.stringify({ v: BOOT_V, modern: modern, css: css }));
     } catch (e) {}
   }
+
+  // Up to 2.4.1 the saved first paint had no copy in its name.
+  try { localStorage.removeItem("sfccThemer.boot." + (isTop ? "top" : "frame")); } catch (e) {}
 
   // An orphaned copy (extension updated or reloaded while this page stayed
   // open) must not repaint its stale theme over the new copy's.
@@ -299,11 +312,13 @@
       if (redirectTo()) return false;
       if (dweReady()) rememberDwe(true);
       else if (dweSeen) return false;
-      const b = getComputedStyle(document.body);
-      if (parseFloat(b.opacity) < 0.05 || b.visibility === "hidden") return false;
+      return !hiddenNow() && !appPending();
+    };
+    const hiddenNow = () => {
+      const b = document.body && getComputedStyle(document.body);
+      if (!b || parseFloat(b.opacity) < 0.05 || b.visibility === "hidden") return true;
       const app = document.querySelector("ccbm");
-      if (app && getComputedStyle(app).display === "none") return false;
-      return !appPending();
+      return !!app && getComputedStyle(app).display === "none";
     };
     // Screens such as Customer Groups (ViewApplication-BM) are a script app in
     // #bm-root that renders after the page has loaded, often after the 3 s
@@ -333,8 +348,9 @@
       // forget it if we waited for a marker that never came (DWE removed).
       if (dweReady()) rememberDwe(true);
       else if (dweSeen && !released) rememberDwe(false);
-      // an app screen still rendering gets longer, up to 8 s in all
-      if (!released && appPending()) setTimeout(() => release("timeout-app"), 5000);
+      // a page still hidden, or an app screen still rendering, gets longer, up
+      // to 8 s in all: fading now would only show an empty page
+      if (!released && (hiddenNow() || appPending())) setTimeout(() => release("timeout-app"), 5000);
       else release("timeout");
     }, 3000);
     // ...and when leaving a page, by which time DWE's toolbar is normally there
@@ -1039,7 +1055,7 @@
     if (retireIfOrphaned() || !isActive()) return;
     const el = document.getElementById(STYLE_ID);
     if (!el) render();
-    else if (el.parentNode.lastChild !== el) {
+    else if (overtaken(el)) {
       const now = Date.now();
       if (now - reorderWindow > 1000) { reorderWindow = now; reorders = 0; }
       if (++reorders <= 20) el.parentNode.appendChild(el);

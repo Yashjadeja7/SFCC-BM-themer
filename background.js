@@ -1,4 +1,4 @@
-/* SFCC BM Themer — background service worker.
+/* SFCC BM Companion — background service worker.
    Chrome only runs content scripts in pages loaded after the extension was
    installed or updated, so Business Manager tabs that were already open would
    need a refresh before the theme shows. Inject the content scripts into those
@@ -7,6 +7,7 @@
 
 chrome.runtime.onInstalled.addListener(async (details) => {
   if (details.reason !== "install" && details.reason !== "update") return;
+  chrome.storage.local.remove("sfccThemerHide");   // from an experiment that was dropped
   for (const cs of chrome.runtime.getManifest().content_scripts || []) {
     let tabs = [];
     try { tabs = await chrome.tabs.query({ url: cs.matches }); } catch (e) { continue; }
@@ -20,8 +21,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   }
 });
 
-// Labs › Privacy blur: the keyboard shortcut (chrome://extensions/shortcuts).
-// Does nothing unless the experiment is on in the popup's Labs tab.
+// Tools › Privacy blur: the keyboard shortcut (chrome://extensions/shortcuts).
+// Does nothing unless the experiment is on in the popup's Tools tab.
 chrome.commands.onCommand.addListener((command) => {
   if (command !== "toggle-privacy") return;
   chrome.storage.local.get(["sfccThemer", "sfccThemerLabs"], (r) => {

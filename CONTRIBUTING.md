@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping make Business Manager easier on the eyes. Issues and pull requests are
+Thanks for helping make Business Manager easier to work in. Issues and pull requests are
 both welcome.
 
 ## Reporting a screen that looks wrong
@@ -19,6 +19,19 @@ most useful kind of report.
 Many fixes only need a line in [`rules/rules.json`](rules/README.md). Changes to that file
 reach users who turned on *Rule updates* within a day, without a new release.
 
+## When a BM release breaks a tool
+
+BM's pages change with Salesforce releases, so every selector our tools depend on is in one
+list: `BM_PARTS` in [`labs/lib.js`](labs/lib.js).
+
+1. Open the screen where the tool stopped working, then the popup: **Fix → When BM changes**.
+   *None here* or *Not found* on a place that should be there is the broken one.
+2. Find the new element with Chrome's DevTools and type its selector. The tool restarts on
+   the open page.
+3. Click **Share my changes**, or open a pull request that changes `BM_PARTS` and adds the
+   selector to `parts` in [`rules/rules.json`](rules/README.md), so people get it without
+   waiting for a release.
+
 ## Development
 
 There is no build step and there are no dependencies.
@@ -35,7 +48,11 @@ Where things live:
   fixes go here.
 - `content.js`: injects the style in every frame, the boot cache, smooth page changes,
   page scan and element picker.
-- `popup.html`, `popup.css`, `popup.js`: the control panel.
+- `labs/`: the tools in the popup's *Tools* tab, one file each. `core.js` starts and stops
+  them; `lib.js` has the logic without side effects and the list of BM selectors.
+- `popup.html`, `popup.css`, `popup.js`, `popup-labs.js`: the control panel.
+- `test/`: `node --test` checks the logic. Node 20 or later, nothing to install.
+- [`docs/bm-notes.md`](docs/bm-notes.md): what we know about how BM behaves.
 
 ## Pull requests
 

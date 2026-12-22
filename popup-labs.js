@@ -1,5 +1,5 @@
-/* SFCC BM Themer — popup, Labs tab: switch experiments on and off, and set
-   this BM's options (environment, name, time zones, privacy blur). */
+/* SFCC BM Companion — popup, Tools tab: switch tools on and off, and set
+   their options (time zones, what to blur). Also Fix > "When BM changes". */
 (function () {
   "use strict";
   const P = window.SFCCPOPUP, L = window.SFCCLABS, ENGINE = window.SFCCTHEMER;
@@ -12,6 +12,7 @@
     chrome.storage.local.get("sfccThemerLabs", (r) => { labsState = (r && r.sfccThemerLabs) || {}; render(); });
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area === "local" && ch.sfccThemerLabs) { labsState = ch.sfccThemerLabs.newValue || {}; renderPrivacy(); }
+      if (area === "local" && ch.sfccThemer) takeZones(ch.sfccThemer.newValue);
     });
   } catch (e) {}
   function setState(patch) {
@@ -33,138 +34,122 @@
     if (value && zones.indexOf(value) < 0) sel.insertBefore(h("option", { value: value, text: value, selected: "" }), sel.firstChild);
     return sel;
   }
-  function optRow(labelText, control, hint) {
-    const id = "lab-" + Math.random().toString(36).slice(2, 8);
-    control.id = id;
-    return h("div", { class: "lab-opt" }, [
-      h("label", { class: "lab-opt-label", for: id, text: labelText }), control,
-      hint ? h("div", { class: "lab-hint", text: hint }) : null
-    ]);
-  }
-
   /* ---------- per experiment options ---------- */
-  function envOptions(c) {
-    const detected = L.detectEnv(P.host);
-    const sel = h("select", { class: "lab-select" });
-    const autoText = "Auto" + (detected ? " · " + L.ENVS[detected].name : " · can't tell from the host");
-    [["auto", autoText]].concat(Object.keys(L.ENVS).map((k) => [k, L.ENVS[k].name])).forEach(([v, t]) => {
-      const o = h("option", { value: v, text: t }); if ((c.env || "auto") === v) o.selected = true; sel.appendChild(o);
-    });
-    sel.addEventListener("change", () => { c.env = sel.value; P.save(); P.renderDomainList(); });
-    const name = h("input", { type: "text", class: "text-input", maxlength: "40", placeholder: "e.g. ACME EU", spellcheck: "false", autocomplete: "off" });
-    name.value = c.label || "";
-    name.addEventListener("input", () => { c.label = name.value.replace(/[\u0000-\u001f]/g, "").slice(0, 40); P.save(); P.renderDomainList(); });
-    return [optRow("This Business Manager is", sel), optRow("Short name", name, "Shown in the tab title and the Domains list.")];
-  }
+  const askPage = (msg, cb) => {
+    try { chrome.tabs.sendMessage(P.tabId, Object.assign({ sfccLabs: 1 }, msg), { frameId: 0 }, (r) => { void chrome.runtime.lastError; cb(!!(r && r.ok)); }); } catch (e) { cb(false); }
+  };
 
+  // Clocks reads the zones from BM while the popup is open: keep them, or the
+  // popup's next save would put the old ones back.
+  function takeZones(raw) {
+    const c = P.cfg(), d = raw && ENGINE.normalizeSettings(raw).settings.domains[P.host];
+    if (!c || !d || JSON.stringify(d.tz) === JSON.stringify(c.tz)) return;
+    c.tz = d.tz;
+    render();
+  }
+  let zonesOpen = false;
   function clockOptions(c) {
-    c.tz = c.tz || { instance: "", sites: [] };
-    const inst = zoneSelect(c.tz.instance, "Instance time zone", "Not set (jobs use it)");
-    inst.addEventListener("change", () => { c.tz.instance = inst.value; P.save(); });
     const list = h("div", { class: "lab-sites" });
-    const draw = () => {
-      list.replaceChildren();
-      c.tz.sites.forEach((s, i) => {
-        const x = h("button", { type: "button", class: "icon-btn danger", title: "Remove " + s.name, "aria-label": "Remove site " + s.name }, [P.icon("i-x")]);
-        x.addEventListener("click", () => { c.tz.sites.splice(i, 1); P.save(); draw(); });
-        list.appendChild(h("div", { class: "lab-site" }, [
-          h("span", { class: "lab-site-name", text: s.name }),
-          h("span", { class: "lab-site-tz", text: L.zoneName(s.tz) + " · " + L.offsetText(L.offsetMin(s.tz, Date.now())) }), x
-        ]));
-      });
+    const row = (name, tz, onRemove) => {
+      const x = h("button", { type: "button", class: "icon-btn danger", title: "Remove " + name, "aria-label": "Remove " + name }, [P.icon("i-x")]);
+      x.addEventListener("click", () => { onRemove(); P.save(); render(); });
+      return h("div", { class: "lab-site" }, [
+        h("span", { class: "lab-site-name", text: name }),
+        h("span", { class: "lab-site-tz", text: L.zoneName(tz) + " · " + L.offsetText(L.offsetMin(tz, Date.now())) }), x]);
     };
-    draw();
-    const nm = h("input", { type: "text", class: "text-input", maxlength: "40", placeholder: "Site, e.g. RefArch", "aria-label": "Site name", spellcheck: "false" });
-    const tz = zoneSelect("", "Site time zone", "Time zone…");
-    const add = h("button", { type: "button", class: "icon-btn boxed", title: "Add site", "aria-label": "Add site" }, [P.icon("i-plus")]);
+    if (c.tz.instance) list.appendChild(row("Instance", c.tz.instance, () => { c.tz.instance = ""; }));
+    c.tz.sites.forEach((s, i) => list.appendChild(row(s.name, s.tz, () => { c.tz.sites.splice(i, 1); })));
+
+    const read = h("button", { type: "button", class: "btn", id: "labReadZones", text: c.tz.at ? "Read them again" : "Read them from BM" });
+    read.addEventListener("click", () => {
+      read.disabled = true; read.textContent = "Reading…";
+      askPage({ id: "clocks", type: "read" }, (ok) => {
+        if (!ok) P.toast("Couldn't reach the page. Reload it and try again.");
+        setTimeout(() => { if (read.isConnected) render(); }, ok ? 6000 : 0);
+      });
+    });
+
+    // By hand, for BM users who can't open the time zone settings.
+    const nm = h("input", { type: "text", class: "text-input", maxlength: "60", placeholder: "Site ID", "aria-label": "Site ID, or empty for the instance", spellcheck: "false" });
+    const tz = zoneSelect("", "Time zone", "Time zone…");
+    const add = h("button", { type: "button", class: "icon-btn boxed", title: "Add", "aria-label": "Add time zone" }, [P.icon("i-plus")]);
     const msg = h("div", { class: "form-msg", role: "status" });
     add.addEventListener("click", () => {
       const n = nm.value.trim();
-      if (!n || !tz.value) { msg.textContent = "Type a site name and pick its time zone."; msg.className = "form-msg err"; return; }
-      if (c.tz.sites.some((s) => s.name.toLowerCase() === n.toLowerCase())) { msg.textContent = n + " is already there."; msg.className = "form-msg err"; return; }
-      c.tz.sites.push({ name: n.slice(0, 40), tz: tz.value });
-      P.save(); nm.value = ""; tz.value = ""; msg.textContent = ""; draw();
+      if (!tz.value) { msg.textContent = "Pick a time zone."; msg.className = "form-msg err"; return; }
+      if (!n) c.tz.instance = tz.value;
+      else {
+        c.tz.sites = c.tz.sites.filter((s) => (s.id || s.name).toLowerCase() !== n.toLowerCase());
+        c.tz.sites.push({ id: n, name: n, tz: tz.value });
+      }
+      P.save(); render();
     });
+    const fold = h("details", { class: "lab-more" }, [h("summary", { text: "Set one by hand" }),
+      h("div", { class: "lab-add" }, [nm, tz, add]), msg,
+      h("div", { class: "lab-hint", text: "Leave the site empty for the instance's zone." })]);
+    fold.open = zonesOpen;
+    fold.addEventListener("toggle", () => { zonesOpen = fold.open; });
     return [
-      optRow("Instance time zone", inst),
-      h("div", { class: "lab-opt" }, [h("span", { class: "lab-opt-label", text: "Site time zones" }), list,
-        h("div", { class: "lab-add" }, [nm, tz, add]), msg,
-        h("div", { class: "lab-hint", text: "Or open Global Preferences or a site's settings in BM: the clock offers to save the zone it sees there." })])
-    ];
+      h("div", { class: "lab-hint", text: "Click the instance name in BM's header for every zone and a converter. Date fields and lists have your time under them." }),
+      h("div", { class: "lab-opt" }, [h("span", { class: "lab-opt-label", text: "Time zones on this BM" }), list, h("div", {}, [read])]), fold];
+  }
+
+  function tabOptions() {
+    const copy = h("button", { type: "button", class: "btn", id: "labCopyLink", text: "Copy a link to this screen" });
+    copy.addEventListener("click", () => {
+      chrome.tabs.get(P.tabId, (t) => {
+        void chrome.runtime.lastError;
+        const link = t && t.url ? L.cleanLink(t.url) : "";
+        if (!link) { P.toast("Couldn't read this tab's address."); return; }
+        navigator.clipboard.writeText(link).then(() => P.toast("Link copied, without the security token"), () => P.toast("Couldn't copy the link."));
+      });
+    });
+    return [h("div", {}, [copy]), h("div", { class: "lab-hint", text: "BM puts a security token in every address. This leaves it out, so the link is safe to share." })];
   }
 
   let privacySwitch = null;
   function privacyOptions() {
+    const rules = L.normalizePrivacy(labsState.privacyRules);
+    const setRules = (r) => { setState({ privacyRules: r }); render(); };
     const sw = h("input", { type: "checkbox", role: "switch", id: "labPrivacyNow" });
     sw.checked = !!labsState.privacy;
     sw.addEventListener("change", () => setState({ privacy: sw.checked }));
     privacySwitch = sw;
+    const groups = L.PRIVACY_GROUPS.map((g) => {
+      const id = "lab-pv-" + g.id, box = h("input", { type: "checkbox", id: id });
+      box.checked = rules.off.indexOf(g.id) < 0;
+      box.addEventListener("change", () => setRules(Object.assign(rules, { off: box.checked ? rules.off.filter((x) => x !== g.id) : rules.off.concat(g.id) })));
+      return h("label", { class: "lab-check", for: id }, [box, h("span", {}, [h("span", { text: g.name }), h("small", { text: g.eg })])]);
+    });
+    const chips = (key, title) => !rules[key].length ? null : h("div", { class: "lab-opt" }, [
+      h("span", { class: "lab-opt-label", text: title }),
+      h("div", { class: "lab-chips" }, rules[key].map((l) => {
+        const b = h("button", { type: "button", class: "lab-chip", title: "Remove", "aria-label": "Remove " + l }, [h("span", { text: l }), P.icon("i-x")]);
+        b.addEventListener("click", () => setRules(Object.assign(rules, { [key]: rules[key].filter((x) => x !== l) })));
+        return b;
+      }))]);
     return [h("div", { class: "lab-opt lab-inline" }, [
       h("label", { class: "lab-opt-label", for: "labPrivacyNow", text: "Blur now, on every BM" }),
       h("label", { class: "switch small" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])
-    ]), h("div", { class: "lab-hint", text: "Shortcut Alt+Shift+B (change it in chrome://extensions/shortcuts). The chip on the page peeks for 5 seconds." })];
+    ]), h("div", { class: "lab-checks" }, groups), chips("add", "Also blurred"), chips("skip", "Never blurred"),
+    h("div", { class: "lab-hint", text: "To add or remove something, press Choose on the page and click it. Alt+Shift+B turns the blur on or off." })];
   }
   function renderPrivacy() { if (privacySwitch) privacySwitch.checked = !!labsState.privacy; }
 
   const OPTIONS = {
-    env: envOptions,
     clocks: clockOptions,
+    tabs: tabOptions,
+    fields: () => [h("div", { class: "lab-hint", text: "A search box at the top of long forms: products, categories, content, customers, site preferences, Page Designer components. Tick the fields you need, then Save them under a name, like a ticket number. Other fields are only hidden from view. Alt+Shift+F jumps to the box." })],
     privacy: privacyOptions,
-    safety: () => [h("div", { class: "lab-hint", text: "Production only: Delete, Replicate, Activate, Run, Invalidate and similar buttons ask once more. Everywhere: a warning before leaving a form you changed, and a timer before BM's 15-minute logout." })],
-    preview: () => [h("div", { class: "lab-hint", text: "A Preview button appears on text boxes that hold HTML or JSON. Nothing runs: scripts are off and images load only when you ask." })],
-    calm: calmOptions
+    preview: () => [h("div", { class: "lab-hint", text: "Look for the Preview button on text boxes that hold HTML, such as a content asset's body. It uses the site's own stylesheet and images. Text boxes with JSON are checked too." })]
   };
-
-  /* Calm mode: hidden parts live in chrome.storage "sfccThemerHide" per BM. */
-  function calmOptions() {
-    const info = h("div", { class: "lab-hint", text: "Pick a part of BM to hide: a banner, a tile, a menu entry. It stays hidden on this BM until you show it again." });
-    const count = h("div", { class: "lab-hint" });
-    const pick = h("button", { type: "button", class: "btn", id: "labCalmPick", text: "Hide something on this page" });
-    const clear = h("button", { type: "button", class: "btn hidden", id: "labCalmClear", text: "Show all again" });
-    let prev = null;
-    try {
-      chrome.storage.local.get("sfccThemerHide", (r) => {
-        const all = (r && r.sfccThemerHide) || {};
-        const n = (all[P.host] || []).length;
-        count.textContent = n ? n + " hidden on this BM. The chip on the page lists them." : "Nothing hidden on this BM yet.";
-        clear.classList.toggle("hidden", !n);
-        prev = all[P.host] || [];
-      });
-    } catch (e) {}
-    pick.addEventListener("click", () => {
-      try {
-        chrome.tabs.sendMessage(P.tabId, { sfccLabs: 1, id: "calm", type: "pick" }, { frameId: 0 }, (resp) => {
-          if (chrome.runtime.lastError || !resp || !resp.ok) P.toast("Couldn't reach the page. Reload it and try again.");
-          else window.close();
-        });
-      } catch (e) { P.toast("Couldn't reach the page. Reload it and try again."); }
-    });
-    clear.addEventListener("click", () => {
-      chrome.storage.local.get("sfccThemerHide", (r) => {
-        const all = Object.assign({}, (r && r.sfccThemerHide) || {});
-        const before = all[P.host] || prev || [];
-        delete all[P.host];
-        chrome.storage.local.set({ sfccThemerHide: all }, () => {
-          render();
-          P.toast("Showing " + before.length + " hidden part" + (before.length === 1 ? "" : "s") + " again", () => {
-            chrome.storage.local.get("sfccThemerHide", (r2) => {
-              const a2 = Object.assign({}, (r2 && r2.sfccThemerHide) || {});
-              a2[P.host] = before;
-              chrome.storage.local.set({ sfccThemerHide: a2 }, render);
-            });
-          });
-        });
-      });
-    });
-    return [info, count, h("div", { class: "pair" }, [pick, clear])];
-  }
 
   /* ---------- the list ---------- */
   function render() {
     const s = P.settings, list = $("labsList");
     if (!s || !list) return;
     const c = P.cfg();
-    const n = Object.keys(s.labs || {}).length;
+    const n = Object.keys(s.labs || {}).filter((k) => s.labs[k]).length;
     $("labsCount").textContent = String(n);
     $("labsCount").classList.toggle("hidden", !n);
     const focusedId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.lab : null;
@@ -177,7 +162,7 @@
       sw.checked = on;
       sw.addEventListener("change", () => {
         s.labs = Object.assign({}, s.labs);
-        if (sw.checked) s.labs[x.id] = true; else delete s.labs[x.id];
+        s.labs[x.id] = sw.checked;
         P.save(); render();
       });
       const row = h("div", { class: "lab" + (on ? " on" : "") }, [
@@ -189,11 +174,93 @@
           h("label", { class: "switch small" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])
         ])
       ]);
-      if (on && c && OPTIONS[x.id]) row.appendChild(h("div", { class: "lab-opts" }, OPTIONS[x.id](c)));
+      if (on && c && OPTIONS[x.id]) row.appendChild(h("div", { class: "lab-opts" }, OPTIONS[x.id](c).filter(Boolean)));
       list.appendChild(row);
     });
     if (focusedId) { const b = list.querySelector('[data-lab="' + focusedId + '"]'); if (b) b.focus(); }
   }
+
+  /* ---------- Fix > When BM changes ----------
+     The places in BM's pages our tools depend on (lib.js, BM_PARTS): how many
+     are on the open screen, and a selector of your own for each. */
+  const PARTS = "sfccThemerParts";
+  let parts = {}, packParts = {};
+  function readParts() {
+    try {
+      chrome.storage.local.get([PARTS, "sfccThemerPack"], (r) => {
+        parts = ENGINE.normalizeParts(r && r[PARTS]);
+        const p = ENGINE.normalizePack(r && r.sfccThemerPack);
+        packParts = p ? p.parts : {};
+        drawParts();
+      });
+    } catch (e) {}
+  }
+  function saveParts(next) {
+    parts = ENGINE.normalizeParts(next);
+    try { chrome.storage.local.set({ [PARTS]: parts }, () => setTimeout(drawParts, 150)); } catch (e) {}
+  }
+  function drawParts() {
+    const list = $("partsList");
+    if (!list || !$("partsWrap").open) return;
+    const usePack = P.settings && P.settings.rulePack;
+    list.replaceChildren(...L.BM_PARTS.map((p) => {
+      const base = (usePack && packParts[p.id]) || p.s, mine = parts[p.id];
+      const found = h("span", { class: "part-n", role: "status" });
+      const input = h("input", { type: "text", class: "text-input", spellcheck: "false", autocomplete: "off", "aria-label": "Selector for " + p.name });
+      input.value = mine || base;
+      const msg = h("div", { class: "form-msg", role: "status" });
+      const keep = () => {
+        const v = input.value.trim();
+        if (v === (mine || base)) return;
+        const next = Object.assign({}, parts);
+        if (!v || v === base) delete next[p.id];
+        else {
+          let ok = !!ENGINE.safeSelector(v);
+          if (ok) try { document.createDocumentFragment().querySelector(v); } catch (e) { ok = false; }
+          if (!ok) { msg.textContent = "Not a CSS selector we can use."; msg.className = "form-msg err"; return; }
+          next[p.id] = v;
+        }
+        saveParts(next);
+      };
+      input.addEventListener("change", keep);
+      const reset = mine ? h("button", { type: "button", class: "icon-btn", title: "Back to the original", "aria-label": "Reset " + p.name }, [P.icon("i-undo")]) : null;
+      if (reset) reset.addEventListener("click", () => { const next = Object.assign({}, parts); delete next[p.id]; saveParts(next); });
+      const el = h("div", { class: "part" + (mine ? " mine" : "") }, [
+        h("div", { class: "part-head" }, [h("span", { class: "part-name", text: p.name }), found]),
+        h("div", { class: "part-edit" }, [input, reset].filter(Boolean)), msg]);
+      el.show = (n) => {
+        // Only what every screen has can be called missing.
+        const gone = !n && p.on === "any screen";
+        found.textContent = n > 0 ? n + " here" : gone ? "Not found" : "None here";
+        found.title = n > 0 ? "" : "Look for it on " + p.on;
+        found.className = "part-n" + (n > 0 ? " ok" : gone ? " err" : "");
+      };
+      el.dataset.part = p.id;
+      return el;
+    }));
+    $("partsReset").classList.toggle("hidden", !Object.keys(parts).length);
+    $("partsReport").classList.toggle("hidden", !Object.keys(parts).length);
+    try {
+      chrome.tabs.sendMessage(P.tabId, { sfccLabs: 1, id: "parts" }, { frameId: 0 }, (r) => {
+        void chrome.runtime.lastError;
+        if (r && r.ok) for (const el of list.children) el.show(r.found[el.dataset.part]);
+      });
+    } catch (e) {}
+  }
+  function wireParts() {
+    $("partsWrap").addEventListener("toggle", () => { if ($("partsWrap").open) readParts(); });
+    $("partsReset").addEventListener("click", () => {
+      const was = parts;
+      saveParts({});
+      P.toast("Back to the originals", () => saveParts(was));
+    });
+    $("partsReport").addEventListener("click", () => {
+      const body = "BM moved something, and this fixes it for me (SFCC BM Companion " + P.appVersion() + "):\n\n```json\n" +
+        JSON.stringify({ parts }, null, 2) + "\n```\n\nWhat stopped working, and on which screen:\n";
+      chrome.tabs.create({ url: P.NEW_ISSUE_URL + "?title=" + encodeURIComponent("BM changed: new selectors") + "&body=" + encodeURIComponent(body) });
+    });
+  }
+  wireParts();
 
   window.SFCCPOPUP_LABS = { render };
 })();

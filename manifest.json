@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "SFCC BM Themer",
-  "version": "2.4.1",
-  "description": "Dark mode, per-domain themes and smooth, flash-free page changes for the Salesforce Commerce Cloud Business Manager.",
+  "name": "SFCC BM Companion: Business Manager Dark Mode & Field Search",
+  "short_name": "BM Companion",
+  "version": "3.0.0",
+  "description": "Find any field, dark mode and no white flash for the Salesforce Commerce Cloud Business Manager. Open source.",
   "homepage_url": "https://github.com/Yashjadeja7/SFCC-BM-themer",
   "minimum_chrome_version": "105",
   "icons": {
@@ -12,7 +13,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "SFCC BM Themer",
+    "default_title": "SFCC BM Companion",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
@@ -43,12 +44,11 @@
         "labs/lib.js",
         "content.js",
         "labs/core.js",
-        "labs/env.js",
         "labs/clocks.js",
+        "labs/tabs.js",
+        "labs/fields.js",
         "labs/privacy.js",
-        "labs/safety.js",
-        "labs/preview.js",
-        "labs/calm.js"
+        "labs/preview.js"
       ],
       "run_at": "document_start",
       "all_frames": true
@@ -59,7 +59,7 @@
       "suggested_key": {
         "default": "Alt+Shift+B"
       },
-      "description": "Labs: turn Privacy blur on or off"
+      "description": "Turn Privacy blur on or off"
     }
   }
 }

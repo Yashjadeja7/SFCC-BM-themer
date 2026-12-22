@@ -1,47 +1,83 @@
-# SFCC BM Themer
+# SFCC BM Companion
 
-Dark mode, colour themes and flash-free page changes for the Salesforce Commerce Cloud **Business Manager**.
+Field search, dark mode and no white flash for the Salesforce Commerce Cloud **Business Manager**.
 
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/bmhchmgoahnmgadlghdjcegnipgcemla?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/sfcc-bm-themer/bmhchmgoahnmgadlghdjcegnipgcemla)
 [![Latest release](https://img.shields.io/github/v/release/Yashjadeja7/SFCC-BM-themer?label=release)](https://github.com/Yashjadeja7/SFCC-BM-themer/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4)
 
-![SFCC BM Themer in dark mode](store/screenshot-1-dark.png)
+![Find any field on a long Business Manager form](store/screenshot-1-find.png)
 
-Business Manager is bright, grey, and flashes a white page on every click. SFCC BM Themer
-restyles it in your browser: a real dark mode, a theme per instance so you can tell
-Dev, Staging and each client apart at a glance, and smooth page changes with no white flash.
+Business Manager's product form can have hundreds of fields, every click flashes a white
+page, and every instance looks the same. SFCC BM Companion fixes those three things in your
+browser. It's free, open source, and nothing leaves your computer.
 
 > Independent, unofficial tool. Not affiliated with or endorsed by Salesforce.
+> Called *SFCC BM Themer* up to version 2.4.1.
 
-## Features
+## Find a field
 
+A search box at the top of BM's long forms: products, categories, content assets, customers,
+order attributes, custom site preferences and Page Designer components.
+
+- **Search** by a field's name, ID or value, and tick the ones you need. Several searches
+  work together.
+- **Save** them under a name, like a ticket number. Every product you open then shows only
+  those fields, until you press *Show all*.
+- **Filled in** shows only the fields that have a value.
+- Alt+Shift+F jumps to the box; arrow keys and Enter do the rest.
+
+Other fields are only hidden from view. They stay in the form, with their values.
+
+![Save the fields your ticket needs](store/screenshot-2-save.png)
+
+## Themes and dark mode
+
+- **Dark mode** for both the Lightning (SLDS 2) screens and the older ones. Light, Dark or
+  Auto (follows your system).
 - **No white flash between screens.** Each BM screen opens already themed and fades in from
   the previous one, with a thin loading bar while BM loads. Want only this? Choose
   *Only smooth page changes* and BM keeps its own look.
-- **Dark mode** for both the Lightning (SLDS 2) screens and the older legacy screens.
-  Light, Dark or Auto (follows your system).
 - **A theme per instance.** 20 built-in themes, custom accents, gradient headers, corner
-  rounding and per-region colours. Each BM domain you add keeps its own look; domains you
-  don't add are never touched.
-- **Fix screens yourself.** *Scan page* finds hard-to-read text, *Pick element* recolours
-  anything from your theme, and *Report* drafts a GitHub issue for screens that need a fix.
-- **Share themes** with your team as a short code.
-- **Works with Demandware With Ease**, including its smart search.
-- **Private.** No accounts, no analytics, no tracking. See [PRIVACY.md](PRIVACY.md).
+  rounding and per-region colours. Share them with your team as a short code.
 
-![Smooth page changes: before and after](store/screenshot-2-smooth.png)
+![Dark mode, and a theme per instance](store/screenshot-3-dark.png)
 
-## Labs (experiments)
+## Fix it yourself
 
-The popup's **Labs** tab has opt-in experiments for the BMs you've added, all
-off by default: **Where am I** (production in red in the tab title and on the
-page), **Clocks** (site, instance and your time; convert BM dates),
-**Safety net** (confirm twice on production, unsaved-changes warning, logout
-timer), **Privacy blur** (for screen sharing), **Quick preview** (HTML and
-JSON in text boxes) and **Calm mode** (hide parts of BM you never use). They
-may change or go away; tell us what works in the issues.
+Salesforce changes BM with every release, and that breaks tools like this one. You don't
+have to wait for us:
+
+- **A screen is hard to read:** popup → **Fix** → *Scan page* finds the text, *Pick element*
+  recolours anything, and *Report* drafts a GitHub issue.
+- **A tool stopped finding something:** popup → **Fix** → *When BM changes* lists every place
+  in BM's pages our tools look for, and how many are on the open screen. Type the new CSS
+  selector and it works again. *Share my changes* sends it to us as an issue.
+- **For everyone, without a new version:** a one-line pull request to
+  [`rules/rules.json`](rules/README.md) reaches people who turned on *Rule updates*.
+
+![When BM changes: point a tool at the new place](store/screenshot-5-fix.png)
+
+## More tools
+
+In the popup's **Tools** tab, off until you turn them on:
+
+- **Clocks**: BM doesn't say which time zone its dates are in. The instance
+  name in BM's header shows the time there; click it for every zone and a
+  converter. Under a campaign's start and end fields you see the same moment
+  in your time. Job and order lists show your time under each date.
+- **Tab names**: BM tabs are named after their screen ("Campaigns · RefArch ·
+  DEV") instead of all being called the same, and you can copy a link without
+  BM's security token in it.
+- **Quick preview**: see a content asset's HTML with your site's own
+  stylesheet and images, at desktop, tablet and phone width, before saving.
+  JSON in text boxes is checked.
+- **Privacy blur**: hides customer data and keys while you share your screen.
+  It goes by BM's labels ("Phone:", "Email"), and you can click any value to
+  blur or show it.
+
+It works alongside **Demandware With Ease**, including its smart search.
 
 ## Install
 
@@ -54,7 +90,9 @@ may change or go away; tell us what works in the issues.
    it to a folder you will keep (Chrome loads the extension from there).
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose the unzipped folder.
-4. Pin **SFCC BM Themer** from the puzzle-piece menu.
+4. Pin **SFCC BM Companion** from the puzzle-piece menu.
+
+Use one copy at a time: if you also have the Chrome Web Store version, turn that one off.
 
 **From source:** clone this repository and *Load unpacked* the repository folder. There is
 no build step and no dependencies.
@@ -71,15 +109,16 @@ automatically.
 | Tab | What it does |
 | --- | --- |
 | **Theme** | *Restyle Business Manager* (turn off to keep BM's own look with only smooth page changes), mode (Light / Dark / Auto), theme tiles, *Customize* (accent, gradient and angle, page tint, corners) and *Section colours* (header, icon rail, menu, page, cards, buttons). The **+** tile saves your current look as a theme. |
-| **Fix** | *Scan page*, *Pick element* and saved fixes; *Auto-fix contrast* (off by default); *Rule updates* (off by default); *Smooth page changes* (on by default). |
+| **Fix** | *Scan page*, *Pick element* and saved fixes; *When BM changes*; *Auto-fix contrast* (off by default); *Rule updates* (off by default); *Smooth page changes* (on by default). |
 | **Domains** | Your added BMs, add one by host name, and copy or import shared themes. |
+| **Tools** | Turn *Find a field* (on by default) and the other tools on or off. |
 
-The switch at the top right of the popup turns all theming off at once.
+The switch at the top right of the popup turns everything off at once.
 
 ## Supported sites
 
 The extension can run on `*.commercecloud.salesforce.com` and `*.demandware.net`, but it
-only styles the domains you add in the popup. It needs Chrome 105 or later.
+only changes the domains you add in the popup. It needs Chrome 105 or later.
 
 ## How it works
 
@@ -94,8 +133,10 @@ transitions.
 | `shared.js` | Colour maths, presets and the CSS generator, shared by page and popup |
 | `content.js` | Injects and updates the theme in every frame; page scan and element picker |
 | `background.js` | Adds the theme to BM tabs that were already open when the extension was installed or updated |
-| `popup.html` / `.css` / `.js` | The control panel |
+| `labs/` | The tools: one file each, `core.js` starts and stops them, and `lib.js` holds the list of places in BM they use (`BM_PARTS`) |
+| `popup.html` / `.css` / `.js`, `popup-labs.js` | The control panel |
 | `rules/` | The optional shared rule pack and how to contribute to it |
+| `test/` | Tests for the logic (`node --test`) |
 | `store/` | Chrome Web Store listing text and images |
 
 Saved fixes and downloaded rules are data (a selector, a property and a theme colour name),
@@ -110,20 +151,17 @@ default), which sends nothing. Full details in [PRIVACY.md](PRIVACY.md).
 
 ## Contributing
 
-Try changes without a real instance: `dev/` has a BM simulator and browser
-tests (`cd dev && npm install && npm test`, or `npm run launch` to click
-around). See [dev/README.md](dev/README.md) and
-[docs/bm-notes.md](docs/bm-notes.md). Where the Labs work stands:
-[docs/labs-status.md](docs/labs-status.md).
-
+`node --test` runs the tests for the logic behind the tools and the settings (Node
+20 or later, nothing to install). What we know about how Business Manager
+behaves is in [docs/bm-notes.md](docs/bm-notes.md).
 
 Bug reports, broken-screen reports and pull requests are welcome. See
-[CONTRIBUTING.md](CONTRIBUTING.md). A screen that's hard to read can often be fixed for
+[CONTRIBUTING.md](CONTRIBUTING.md). A screen that's hard to read, or a tool that stopped finding its place, can often be fixed for
 everyone with a one-line entry in [`rules/rules.json`](rules/README.md), without a new release.
 
 ## Support the project
 
-SFCC BM Themer is free and open source. If it saves your eyes, you can help by starring the
+SFCC BM Companion is free and open source. If it saves you time, you can help by starring the
 repository, reporting screens that look wrong, or telling other SFCC developers about it.
 
 ## Changelog and releases
