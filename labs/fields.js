@@ -24,48 +24,60 @@
     `[${PICK}] :is(input,select,textarea,button,iframe,a){pointer-events:none!important}` +
     `[${PICK}]:hover{outline:2px dashed ${color}!important;outline-offset:-2px!important}[${PICK}="on"],[${PICK}="on"]:hover{outline:2px solid ${color}!important;outline-offset:-2px!important}`;
   const CSS = `
-    .ff { position: absolute; cursor: default; height: auto; width: 400px; padding: 4px 6px 4px 11px; gap: 4px; flex-direction: column; align-items: stretch; box-sizing: border-box; white-space: normal; border-radius: 12px; font-size: 13px; }
+    /* A small pill until it's used; then it grows to the left. */
+    .ff { position: absolute; cursor: default; height: auto; padding: 4px; gap: 2px; flex-direction: column; align-items: stretch; box-sizing: border-box; white-space: normal; border-radius: 21px; font-size: 13px; line-height: 18px; transition: width .16s ease-out, border-color .12s; }
     .ff:hover { background: var(--bg); }
-    .ff [hidden] { display: none; }
-    .ff.on { border-color: var(--acc); }
-    .ff:focus-within { outline: 2px solid var(--acc); outline-offset: 1px; }
-    .ff svg { width: 15px; height: 15px; flex: none; }
-    .ff button { border: 0; border-radius: 6px; padding: 4px 8px; background: transparent; color: var(--fg); font: inherit; cursor: pointer; white-space: nowrap; }
+    .ff [hidden], .ff.idle .ff-filled { display: none; }
+    .ff.idle { cursor: text; }
+    .ff.idle:hover, .ff.on { border-color: var(--acc); }
+    .ff:focus-within { outline: 2px solid var(--acc); outline-offset: 0; }
+    .ff svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .ff button { border: 0; border-radius: 15px; height: 30px; padding: 0 12px; background: transparent; color: var(--fg); font: inherit; cursor: pointer; white-space: nowrap; }
     .ff button:hover { background: var(--bg2); }
+    .ff .ff-filled { background: var(--bg2); }
     .ff button[aria-pressed=true], .ff .ff-main { background: var(--acc); color: var(--on); }
-    .ff .ff-main:hover { filter: brightness(1.08); }
-    .ff .ff-link { padding: 3px 6px; color: var(--acc); }
-    .ff-row { display: flex; align-items: center; gap: 7px; }
-    .ff-row > input { flex: 1; min-width: 40px; height: 24px; padding: 0; border: 0; outline: 0; background: transparent; }
-    .ff-n { color: var(--mut); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .ff-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-height: 92px; overflow: auto; margin-left: -5px; padding: 1px 1px 3px; }
-    .ff-bar b { font-weight: 600; padding: 0 2px 0 5px; }
+    .ff .ff-main:hover, .ff button[aria-pressed=true]:hover { filter: brightness(1.08); }
+    .ff .ff-link { padding: 0 9px; color: var(--acc); font-weight: 500; }
+    .ff-row { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+    .ff-row > svg { margin-left: 9px; color: var(--mut); }
+    .ff-row > input { flex: 1; min-width: 40px; height: 32px; padding: 0; border: 0; outline: 0; background: transparent; }
+    .ff-n { color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ff.idle .ff-n { padding-right: 11px; }
+    .ff-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-height: 108px; overflow: auto; padding: 2px 2px 3px 6px; scrollbar-width: thin; }
+    .ff-bar b { font-weight: 600; padding: 0 3px; }
     .ff-bar .ff-end { margin-left: auto; display: flex; }
-    .ff-tag { display: inline-flex; align-items: center; max-width: 100%; background: var(--bg2); border-radius: 6px; padding-left: 8px; }
+    .ff-tag { display: inline-flex; align-items: center; max-width: 100%; height: 28px; background: var(--tint); border-radius: 14px; padding-left: 12px; }
     .ff-tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ff .ff-tag button { padding: 2px 7px 3px 5px; color: var(--mut); }
+    .ff .ff-tag button { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin: 0 2px; padding: 0; color: var(--mut); }
     .ff .ff-tag button:hover { color: var(--fg); }
+    .ff-tag svg, .ff-del svg { width: 12px; height: 12px; stroke-width: 2.2; }
     .ff-bar.off .ff-tag { opacity: .55; }
-    .ff .ff-join { padding: 1px 5px; color: var(--acc); border-bottom: 1px dotted; border-radius: 4px 4px 0 0; }
-    .ff-bar .ff-row { flex: 1; padding-left: 5px; }
-    .ff-bar .ff-row > input { border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; background: var(--bg); }
+    .ff .ff-join { height: 24px; padding: 0 7px; color: var(--acc); }
+    .ff-bar .ff-row { flex: 1; gap: 4px; }
+    .ff-bar .ff-row > input { height: 30px; border: 1px solid var(--line); border-radius: 15px; padding: 0 12px; background: var(--bg); }
     .ff-bar .ff-row > input:focus { border-color: var(--acc); }
-    .ff-drop { position: absolute; top: calc(100% + 6px); left: 0; right: 0; box-sizing: border-box; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 5px; max-height: min(380px, 60vh); overflow: auto; }
-    .ff-drop h3 { margin: 5px 8px 3px; font-size: 12px; font-weight: 600; color: var(--mut); }
-    .ff-drop p { margin: 5px 8px 6px; color: var(--mut); font-size: 12px; }
-    .ff-opt { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 7px; cursor: pointer; }
+
+    .ff-drop { position: absolute; top: calc(100% + 8px); left: 0; right: 0; box-sizing: border-box; background: var(--bg); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: 7px; max-height: min(440px, 62vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+    .ff-drop h3 { margin: 9px 11px 4px; font-size: 12px; font-weight: 600; color: var(--mut); }
+    .ff-drop p { margin: 8px 11px 7px; color: var(--mut); font-size: 12px; line-height: 17px; }
+    .ff-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; } .ff-foot span:last-child { flex: none; }
+    .ff-opt { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; box-sizing: border-box; padding: 5px 11px; border-radius: 13px; cursor: pointer; }
     .ff-opt.at, .ff-opt:hover { background: var(--bg2); }
-    .ff-opt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ff-opt .ff-id { margin-left: auto; color: var(--mut); font: 11.5px ui-monospace, Consolas, monospace; max-width: 48%; flex: none; }
+    .ff-opt > svg { justify-self: center; color: var(--mut); }
+    .ff-opt > div { min-width: 0; } .ff-opt > div > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ff-opt small { font-size: 12px; line-height: 16px; color: var(--mut); }
+    .ff-opt .ff-v { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); font-size: 12px; text-align: right; }
     .ff-opt mark { background: transparent; color: var(--acc); font-weight: 600; }
-    .ff-tick { width: 15px; height: 15px; flex: none; box-sizing: border-box; border: 1.5px solid var(--mut); border-radius: 4px; display: grid; place-items: center; }
-    [aria-selected=true] > .ff-tick { background: var(--acc); border-color: var(--acc); }
-    [aria-selected=true] > .ff-tick::after { content: ""; width: 4px; height: 7px; margin-top: -2px; border: solid var(--on); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-    .ff-sep { height: 1px; background: var(--line); margin: 5px 8px; }
+    .ff-opt.now { font-weight: 600; } .ff-opt.now small { font-weight: 400; }
+    .ff .ff-del { width: 28px; height: 28px; margin-right: -5px; padding: 0; color: var(--mut); }
+    .ff-tick { width: 18px; height: 18px; box-sizing: border-box; border: 1.6px solid var(--mut); border-radius: 50%; display: grid; place-items: center; }
+    .ff-tick svg { width: 11px; height: 11px; stroke-width: 3; visibility: hidden; }
+    [aria-selected=true] > .ff-tick { background: var(--acc); border-color: var(--acc); color: var(--on); }
+    [aria-selected=true] > .ff-tick svg { visibility: visible; }
+    @media (prefers-reduced-motion: reduce) { .ff { transition: none; } }
   `;
-  const ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3.6 3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
-  const TARGET = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l4.2 10 1.6-4.2L13 7.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-  const SAVED = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h8v11l-4-3-4 3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  const svg = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';
+  const ICON = svg("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"), TARGET = svg("M5 4l6.2 15 2.4-6.3L20 10.3z"), SAVED = svg("M7 4h10v16l-5-4-5 4z"), ALL = svg("M5 7h14M5 12h14M5 17h14"), TICK = svg("M5 12.5l4.5 4.5L19 7.5"), CROSS = svg("M6 6l12 12M18 6L6 18");
   const FIELD = "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=image]), select, textarea, [contenteditable=true]";
   const BUTTON = "button, input[type=submit], input[type=button]";
   const text = (e) => (e ? e.textContent || "" : "").replace(/\s+/g, " ").trim();
@@ -161,7 +173,9 @@
     start(ctx) {
       const signal = ctx.signal;
       const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; if (tag === "button") e.type = "button"; return e; };
-      const button = (cls, txt, fn, title) => { const b = h("button", cls, txt); if (title) { b.title = title; if (!txt || txt === "\u00d7") b.setAttribute("aria-label", title); } b.addEventListener("click", fn); return b; };
+      const button = (cls, txt, fn, title) => { const b = h("button", cls, txt); if (title) { b.title = title; if (!txt) b.setAttribute("aria-label", title); } b.addEventListener("click", fn); return b; };
+      const cross = (cls, fn, title) => { const b = button(cls, "", fn, title); b.innerHTML = CROSS; return b; };
+      const WIDE = 420, SMALL = 196;
       let form = null, chip = null, input = null, count = null, filled = null, bar = null, drop = null, style = null, page = null;
       let mt = 0, screen = "", placed = "", box = null, picking = false, naming = false, room = 44, at = 0;
       let saved = L.normalizeFieldSets(ctx.state.fields);
@@ -266,7 +280,7 @@
       function tag(k) {
         const t = h("span", "ff-tag"), f = fieldOf(k), name = h("span", "", f ? f.title : "\u201c" + k.t + "\u201d");
         name.title = k.x ? "The field " + k.t : "Every field with \u201c" + k.t + "\u201d in its name, ID or value";
-        t.append(name, button("", "\u00d7", () => take(k), "Remove " + (f ? f.title : k.t)));
+        t.append(name, cross("", () => take(k), "Remove " + (f ? f.title : k.t)));
         return t;
       }
       function render() {
@@ -333,6 +347,9 @@
         drop = h("div", "ff-drop"); drop.id = "ff-drop"; drop.setAttribute("role", "listbox"); drop.setAttribute("aria-label", "Fields");
         opts = [];
         const q = input.value.replace(/\s+/g, " ").trim(), n = now();
+        // Blurred on the page means not shown here either.
+        const hush = !!(ctx.settings.labs.privacy && ctx.state.privacy);
+        const two = (a, b) => { const e = h("div"); e.append(a, b); return e; }, small = (t) => h("small", "", t);
         const option = (kids, run, selected) => {
           const o = h("div", "ff-opt"), i = opts.length;
           o.id = "ff-o" + i; o.setAttribute("role", "option"); o.append(...kids);
@@ -342,26 +359,28 @@
           opts.push({ el: o, run }); drop.append(o);
           return o;
         };
-        const icon = (svg) => { const s = h("span"); s.innerHTML = svg; s.style.display = "flex"; return s; };
+        const pic = (code) => { const s = h("span"); s.innerHTML = code; return s.firstChild; }, tickBox = () => { const s = h("span", "ff-tick"); s.innerHTML = TICK; return s; };
         if (q) {
           const seen = new Set(), byName = [], byValue = [];
           form.items.forEach((x) => {
             const id = x.name.toLowerCase();
             if (x.pointer || seen.has(id)) return;
             const v = x.value();
-            if (L.matchField(x.label, "", q)) { seen.add(id); byName.push([x]); }
-            else if (L.matchField("", v, q)) { seen.add(id); byValue.push([x, v]); }
+            if (L.matchField(x.label, "", q)) { seen.add(id); byName.push([x, v]); }
+            else if (L.matchField("", v, q)) { seen.add(id); byValue.push([x, v, true]); }
           });
           const all = byName.concat(byValue);
           if (!all.length) { drop.append(h("p", "", "No field here has \u201c" + q + "\u201d in its name, ID or value.")); }
           else {
-            option([h("span", "", "Every field with \u201c" + q + "\u201d"), h("span", "ff-id", all.length === 1 ? "1 field" : all.length + " fields")], () => { input.value = ""; at = 0; add({ t: q }); openDrop(); });
-            drop.append(h("h3", "", "Or only the ones you tick"));
-            all.slice(0, 60).forEach(([x, v]) => {
+            option([pic(ALL), two(h("span", "", "Every field with \u201c" + q + "\u201d"), small("On every screen like this one")), h("span", "ff-v", all.length === 1 ? "1 field" : all.length + " fields")], () => { input.value = ""; at = 0; add({ t: q }); openDrop(); });
+            drop.append(h("h3", "", "Or tick the ones you need"));
+            all.slice(0, 60).forEach(([x, v, byIt]) => {
               const k = { t: x.name, x: true };
-              const where = v === undefined ? (x.name === x.title ? "" : x.name) : v.replace(/\s+/g, " ").slice(Math.max(0, v.toLowerCase().indexOf(q.toLowerCase()) - 8)).slice(0, 40);
-              const id = mark(where, q); id.className = "ff-id"; if (v !== undefined) id.title = "Its value";
-              option([h("span", "ff-tick"), mark(x.title, q), id], () => { toggle(k); openDrop(); }, has(k)).title = x.title;
+              // Its value on the right, from where the search is found in it.
+              const val = hush ? "" : (byIt ? v.replace(/\s+/g, " ").slice(Math.max(0, v.toLowerCase().indexOf(q.toLowerCase()) - 8)) : v === "on" ? "On" : v.replace(/\s+/g, " ")).slice(0, 60);
+              const right = mark(val, byIt ? q : ""), id = h("small"); right.className = "ff-v"; if (val) right.title = "Its value";
+              id.append(mark(x.name, byIt ? "" : q));
+              option([tickBox(), x.name === x.title ? two(mark(x.title, byIt ? "" : q), "") : two(mark(x.title, byIt ? "" : q), id), right], () => { toggle(k); openDrop(); }, has(k)).title = x.title;
             });
             if (all.length > 60) drop.append(h("p", "", (all.length - 60) + " more. Type more letters to narrow it down."));
           }
@@ -369,21 +388,20 @@
           const list = sets(), used = current();
           if (list.length) drop.append(h("h3", "", "Saved"));
           list.forEach((s) => {
-            const o = option([icon(SAVED), h("span", "", s.name), h("span", "ff-id", s.terms.map((k) => (fieldOf(k) || { title: k.t }).title).join(", "))],
+            const o = option([pic(SAVED), two(h("span", "", s.name), small(s.terms.map((k) => (fieldOf(k) || { title: k.t }).title).join(", ")))],
               () => { closeDrop(); keep({ terms: s.terms, all: s.all, pause: false, name: s.name }); });
-            if (s === used) o.style.fontWeight = "600";
-            const x = button("", "\u00d7", (e) => {
+            o.classList.toggle("now", s === used);
+            const x = cross("ff-del", (e) => {
               e.stopPropagation();
               store({ now: saved.now, sets: saved.sets.filter((y) => !(y.on === s.on && y.name === s.name)) });
               refresh(); openDrop();
             }, "Delete " + s.name);
             o.append(x);
           });
-          if (list.length) drop.append(h("div", "ff-sep"));
-          option([icon(TARGET), h("span", "", "Pick fields on the page")], () => pick(true));
-          if (n.terms.length) option([h("span", "", "Clear, and show every field")], () => { closeDrop(); keep({ terms: [], all: false, pause: false }); });
-          if (!list.length) drop.append(h("p", "", "Type a name, an ID or a value. What you choose stays for the next screen like this one, and Save keeps it under a name."));
-          drop.append(h("p", "", "Alt+Shift+F brings you here."));
+          option([pic(TARGET), two(h("span", "", "Pick on the page"), small("Click the fields you need"))], () => pick(true));
+          if (n.terms.length) option([pic(CROSS), two(h("span", "", "Clear"), small("Show every field again"))], () => { closeDrop(); keep({ terms: [], all: false, pause: false }); });
+          const foot = h("p", "ff-foot"); foot.append(h("span", "", list.length ? "Or type a name, an ID or a value." : "Or type a name, an ID or a value. What you choose stays for the next screen like this one."), h("span", "", L.keyText("fields")));
+          drop.append(foot);
         }
         drop.addEventListener("pointerdown", (e) => e.preventDefault());     // the box keeps the focus
         chip.append(drop); drop.scrollTop = scroll;
@@ -414,9 +432,11 @@
         if (!chip || !form) return;
         const s = scroller(form.items[0].el), root = document.scrollingElement || document.documentElement;
         const whole = s === root, r = whole ? { left: 0, top: 0 } : s.getBoundingClientRect();
-        chip.style.width = Math.min(400, s.clientWidth - 24) + "px";
-        const w = chip.offsetWidth, tall = chip.offsetHeight, y = Math.max(0, r.top) + 8, end = r.left + s.clientLeft + s.clientWidth - 12;
-        const key = [r.left, y, end, w, tall, form.items.length].map(Math.round).join();
+        // The place is the one the wide box needs, so it doesn't jump when it grows.
+        const w = Math.min(WIDE, s.clientWidth - 24), idle = calm() && w === WIDE;
+        chip.classList.toggle("idle", idle); chip.style.width = (idle ? SMALL : w) + "px";
+        const tall = chip.offsetHeight, y = Math.max(0, r.top) + 8, end = r.left + s.clientLeft + s.clientWidth - 12;
+        const key = [r.left, y, end, w, tall, form.items.length, innerWidth].map(Math.round).join();
         if (key === placed && chip.style.top) return;
         placed = key;
         let x = end - w;
@@ -430,8 +450,10 @@
           if (x < r.left + 160) { x = end - w; s.setAttribute(ROOM, ""); }
         }
         if (room !== tall + 16) { room = tall + 16; paint(); }
-        chip.style.top = y + "px"; chip.style.left = Math.max(r.left + 4, x) + "px";
+        chip.style.top = y + "px"; chip.style.right = chip.offsetParent.clientWidth - Math.max(r.left + 4, x) - w + "px";
       }
+      // Nothing chosen, nothing typed, and nobody's in it.
+      const calm = () => !now().terms.length && !picking && !input.value && filled.getAttribute("aria-pressed") !== "true" && !chip.contains(ctx.ui.root.activeElement);
       function paint() { const css = pageCSS(room, ctx.dark ? "#6aaef0" : "#0b6bcb"); if (!page) page = ctx.pageCSS("sfcc-labs-ff", css); else page.textContent = css; }
       function remove() {
         if (chip) chip.remove();
@@ -448,7 +470,7 @@
         input = h("input"); input.type = "text"; input.autocomplete = "off"; input.spellcheck = false;
         input.setAttribute("role", "combobox"); input.setAttribute("aria-controls", "ff-drop"); input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-label", "Find a field on this screen");
         count = h("span", "ff-n"); count.setAttribute("role", "status");
-        filled = button("", "Filled in", () => { filled.setAttribute("aria-pressed", String(filled.getAttribute("aria-pressed") !== "true")); search(); }, "Show only the fields that have a value");
+        filled = button("ff-filled", "Filled in", () => { filled.setAttribute("aria-pressed", String(filled.getAttribute("aria-pressed") !== "true")); search(); }, "Show only the fields that have a value");
         filled.setAttribute("aria-pressed", "false");
         bar = h("div", "ff-bar");
         const open = () => { at = input.value.trim() ? 0 : -1; openDrop(); };
@@ -464,7 +486,9 @@
           } else if (e.key === "Enter") { e.preventDefault(); if (opts[at]) opts[at].run(); }
           else if (e.key === "Backspace" && !input.value && now().terms.length) take(now().terms[now().terms.length - 1]);
         });
-        chip.addEventListener("focusout", (e) => { if (!chip || !e.relatedTarget || !chip.contains(e.relatedTarget)) closeDrop(); });
+        chip.addEventListener("focusin", place);
+        chip.addEventListener("focusout", (e) => { if (!chip || !e.relatedTarget || !chip.contains(e.relatedTarget)) { closeDrop(); setTimeout(place, 0); } });
+        chip.addEventListener("pointerdown", (e) => { if (chip.classList.contains("idle") && e.target !== input) { e.preventDefault(); input.focus(); } });
         chip.addEventListener("keydown", (e) => {
           e.stopPropagation();          // BM and other extensions have one-key shortcuts
           if (e.key !== "Escape") return;

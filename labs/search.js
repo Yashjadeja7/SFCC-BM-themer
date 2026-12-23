@@ -155,7 +155,8 @@
       const lists = {};           // kind -> { items, at, more, loading }
       const live = {};            // kind -> { q, all, total, count }: the last question
       const found = {};           // kind -> { site, items }: what the answers brought, newest first
-      const RECENT = "sfccThemerRecent", FAVS = "sfccThemerFavs";
+      const RECENT = "sfccThemerRecent", FAVS = "sfccThemerFavs", TYPED = "sfccThemerTyped";
+      let habits = [];            // which letters were typed for what: S.learn
 
       /* ---------- the page's own data ---------- */
       const json = (part) => { try { return JSON.parse(document.querySelector(L.part(part)).textContent); } catch (e) { return null; } };
@@ -286,7 +287,7 @@
         const add = (it) => { const key = it.k + "|" + it.id + "|" + (it.g || ""); if (!seen.has(key)) { seen.add(key); out.push(it); } };
         Object.values(lists).forEach((l) => { if (l.site === site) l.items.forEach(add); });
         Object.values(found).forEach((l) => { if (l.site === site) l.items.forEach(add); });
-        favs.concat(recent).forEach((x) => { if (!OWN[x.k] && here(x)) add(x); });
+        favs.concat(recent, habits).forEach((x) => { if (!OWN[x.k] && here(x)) add(x); });
         return pool = out;
       }
       // As they are now, and only what's in this user's menu and on this site.
@@ -309,7 +310,7 @@
       function render() {
         if (!box) return;
         const q = input.value, was = flat[sel];
-        view = q.trim() || scope ? S.find(everything(), q, { scope, app: ctx.place.app, recent, favs, per: scope ? limit : 0 }).sections : start();
+        view = q.trim() || scope ? S.find(everything(), q, { scope, app: ctx.place.app, recent, favs, typed: habits.filter(here), per: scope ? limit : 0 }).sections : start();
         named = scope ? "" : S.tabScope(q, Math.max(0, ...view.map((s) => s.fit || 0)));
         const on = scope + "|" + q;
         if (q.trim() && shown.on === on) view = S.settle(view, shown.keys);
@@ -429,7 +430,7 @@
         if (!it) return;
         if (it.k === "tool") {                             // ours, on this page
           const t = L.tools[it.g];
-          recent = S.remember(recent, it, Date.now(), site); saveRecent();
+          keepOpened(it, typed);
           close();
           if (t) t.open(it.id);
           return;
@@ -440,14 +441,15 @@
         // New, put the text in the form.
         const c = it.k === "cmd" && S.COMMANDS.find((x) => x.id === it.id);
         const then = it.k === "pref" ? { do: "pref", id: it.id } : it.k === "field" ? { do: "type", type: it.g, id: it.id } : c ? { do: "new", id: c.id, text: S.commandText(typed, c.id, scope === "cmd"), path: new URL(url, location.href).pathname } : null;
-        if (it.k !== "cmd") { recent = S.remember(recent, it, Date.now(), site); saveRecent(); }
+        keepOpened(it, typed);
         if (it.k !== "cmd" && it.k !== "site" && (typed.trim() || scope)) mem.set(LAST, { at: Date.now(), q: typed, scope }); else mem.drop(LAST);
         if (then) await leave(then);
         close();
         if (newTab || opensTab(it)) window.open(url, "_blank", "noopener");
         else location.assign(url);
       }
-      const readRecent = (then) => { try { chrome.storage.local.get([RECENT, FAVS], (r) => {
+      const readRecent = (then) => { try { chrome.storage.local.get([RECENT, FAVS, TYPED], (r) => {
+        habits = S.normalizeTyped(r && r[TYPED] && r[TYPED][ctx.host]);
         recent = S.normalizeRecent(r && r[RECENT] && r[RECENT][ctx.host]); favs = S.normalizeFavs(r && r[FAVS] && r[FAVS][ctx.host]);
         pool = null; if (then) then();
       }); } catch (e) {} };
@@ -465,7 +467,20 @@
         }); } catch (e) {}
       }
       readRecent();                                        // there when the search opens
-      const saveRecent = () => { try { chrome.storage.local.get(RECENT, (r) => { const all = Object.assign({}, r && r[RECENT]); all[ctx.host] = recent; chrome.storage.local.set({ [RECENT]: all }); }); } catch (e) {} };
+      // What was opened, and the letters it took. Read again first: another tab
+      // may have added to them.
+      const change = (fn) => { try { chrome.storage.local.get([RECENT, TYPED], (r) => {
+        const all = Object.assign({}, r && r[RECENT]), known = Object.assign({}, r && r[TYPED]);
+        const now = fn(S.normalizeRecent(all[ctx.host]), S.normalizeTyped(known[ctx.host]));
+        recent = all[ctx.host] = now[0]; habits = known[ctx.host] = now[1]; pool = null;
+        chrome.storage.local.set({ [RECENT]: all, [TYPED]: known });
+        if (box) render();
+      }); } catch (e) {} };
+      const keepOpened = (it, text) => { const at = Date.now(), on = site; change((l, t) => [it.k === "cmd" ? l : S.remember(l, it, at, on), S.learn(t, text, it, at, on)]); };
+      function forget(it) {
+        change((l, t) => [l.filter((x) => !same(x, it)), S.unlearn(t, it)]);
+        note = { text: "Forgotten. It no longer goes first." };
+      }
       // The search you opened something from is back for two minutes, selected:
       // press Down for the next result, or just type a new one.
       const LAST = "sfccSearchLast|" + ctx.host;
@@ -646,6 +661,7 @@
         else if (e.key === "Enter") enter(e.ctrlKey || e.metaKey);
         else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "c" || e.key === "C") && input.selectionStart === input.selectionEnd && copyable(flat[sel])) copy(flat[sel].id);
         else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "d" || e.key === "D")) { if (flat[sel]) favour(flat[sel]); }
+        else if (e.key === "Delete" && e.shiftKey && input.selectionStart === input.value.length) { if (flat[sel]) forget(flat[sel]); }
         else if (e.key === "Tab") {
           const it = flat[sel];
           if (e.shiftKey) { if (scope) narrow("", true); }
@@ -687,23 +703,6 @@
         if (back && back.isConnected && back.focus) try { back.focus({ preventScroll: true }); } catch (e) {}
       }
 
-      /* ---------- the popup ---------- */
-      // Favourites and recent items, for the popup to show and to open.
-      const forPopup = () => new Promise((res) => readRecent(() => {
-        readPage();
-        res(S.shortList(offered(favs), offered(recent).filter((r) => !isFav(r)), 4));
-      }));
-      async function goTo(msg) {
-        const it = (await forPopup()).find((x) => same(x, msg.item));
-        if (!it) return { ok: false };
-        const url = it.k === "tool" ? "" : target(it);
-        if (it.k !== "tool" && !url) return { ok: false };
-        // A page has to be clicked before it may open a tab. The popup may always.
-        if (opensTab(it)) { recent = S.remember(recent, it, Date.now(), site); saveRecent(); return { ok: true, url }; }
-        setTimeout(() => open(false, it), 0);              // answer first, then go
-        return { ok: true };
-      }
-
       // First in line for the key: BM opens its app launcher with it.
       window.addEventListener("keydown", (e) => {
         if (!isKey(e) || (!box && inEditor())) return;
@@ -717,8 +716,6 @@
         stop() { close(); if (style) style.remove(); },
         ask(msg) {
           if (msg.type === "open") { show_(); return { ok: true }; }
-          if (msg.type === "recent") return forPopup().then((l) => ({ ok: true, items: l.map((x) => ({ k: x.k, id: x.id, g: x.g, site: x.site, t: x.t, s: x.s, one: S.kind(x.k).one, fav: isFav(x) })) }));
-          if (msg.type === "go") return goTo(msg);
           return { ok: false };
         }
       };

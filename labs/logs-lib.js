@@ -27,6 +27,46 @@
     }).filter((f) => f.path);
   }
 
+  // BM's top folders. false: only BM writes there.
+  const ROOTS = [["Impex/", "Impex", true], ["Temp/", "Temp", true], ["Catalogs/", "Catalogs", true], ["Libraries/", "Libraries", true], ["Static/", "Static", true],
+    ["Cartridges/", "Cartridges", true], ["Realmdata/", "Realm data", true], ["Logs/", "Logs", false], ["Securitylogs/", "Security logs", false]];
+  const rootOf = (path) => ROOTS.find(([p]) => (path + "/").startsWith(p));
+  const writable = (dir) => { const r = rootOf(dir); return !!r && r[2]; };
+  // What's in "Impex/src/": BM's answer has the folder itself in it too.
+  const inside = (list, dir) => list.filter((f) => f.path + "/" !== dir && f.path.startsWith(dir));
+  // "Impex/src/feeds/" -> [{ name: "Impex", path: "Impex/" }, { name: "src", … }, …]
+  function crumbs(dir) {
+    const p = dir.split("/").filter(Boolean), r = rootOf(dir);
+    return p.map((name, i) => ({ name: !i && r ? r[1] : name, path: p.slice(0, i + 1).join("/") + "/" }));
+  }
+  // As the script API's File class has it: "IMPEX/src/feed.xml".
+  const apiPath = (path) => path.replace(/^(Impex|Temp|Catalogs|Libraries|Static)(?=\/)/, (m) => m.toUpperCase());
+  const ABC = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+  // Folders first, and by name unless it's by time. by: "name", "at", "size".
+  function sorted(list, by, up) {
+    const d = up ? 1 : -1, name = (a, b) => ABC.compare(a.name, b.name);
+    return list.slice().sort((a, b) => (b.dir - a.dir) || (a.dir && by === "size" ? name(a, b) : by === "name" ? d * name(a, b) : d * (a[by] - b[by]) || name(a, b)));
+  }
+  const sameFile = (a, b) => !a && !b || !!a && !!b && a.size === b.size && a.at === b.at;
+  // What an upload would do: each file with the one it replaces. The same name
+  // twice: the last one counts. A folder with that name: it can't.
+  function plan(items, there) {
+    const by = new Map();
+    items.forEach((x) => { if (x.name && !/[\\/]/.test(x.name) && !/^\.{1,2}$/.test(x.name)) by.set(x.name, x); });
+    return [...by.values()].map((x) => ({ name: x.name, file: x.file, old: there.find((f) => f.name === x.name) || null })).filter((x) => !(x.old && x.old.dir));
+  }
+
+  // The ones whose old contents don't fit in what we keep for Undo.
+  function tooBig(items, max) {
+    let sum = 0;
+    return items.filter((x) => {
+      if (!x.old) return false;
+      if (sum + x.old.size > max) return true;
+      sum += x.old.size;
+      return false;
+    }).map((x) => x.name);
+  }
+
   /* ---------- which log files ---------- */
   // "customerror-<server>-appserver-20261223.log" -> only errors in it.
   // "service-Tax-<server>-….log", "custom-feed-<server>-….log" have every level.
@@ -230,5 +270,5 @@
     try { return decodeURIComponent(id); } catch (e) { return id; }
   }
 
-  L.logs = { parseDav, logFile, pickLogs, parseLog, group, slots, isError, publicLines, mask, report, run, jobs, filesOf, size, took, has, jobIn };
+  L.logs = { parseDav, ROOTS, writable, inside, crumbs, apiPath, sorted, sameFile, plan, tooBig, logFile, pickLogs, parseLog, group, slots, isError, publicLines, mask, report, run, jobs, filesOf, size, took, has, jobIn };
 })(typeof window !== "undefined" ? window : globalThis);

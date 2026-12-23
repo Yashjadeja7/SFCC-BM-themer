@@ -2,12 +2,14 @@
    everything, Logs, jobs and files, and Product images.
 
      L.api(path, body, signal)   the API BM's own screens use (/s/-/dw/…)
-     L.dav.list / L.dav.read     BM's folders (Logs, Impex, …) over WebDAV
+     L.dav.list / .read / .blob  BM's folders (Logs, Impex, …) over WebDAV
+     L.dav.write / .remove       the only two that change something there: for
+                                 the Upload and Undo buttons in labs/files.js
      L.bases()                   where BM's two applications are, for links
      L.mem                       chrome.storage.session, gone with the browser
 
-   Everything here only reads: lists and searches from the API, PROPFIND and
-   GET from the folders. BM decides what each user may see. */
+   The rest only reads: lists and searches from the API, PROPFIND and GET from
+   the folders. BM decides what each user may see, and where they may write. */
 (function () {
   "use strict";
   const L = window.SFCCLABS;
@@ -84,17 +86,34 @@
     await stillIn();
     const r = await fetch(davUrl(path), Object.assign({ signal, cache: "no-store", redirect: "error" }, o));
     if (!r.ok) throw Object.assign(new Error("folder"), { status: r.status });
-    return { whole: r.status === 200, text: await r.text() };
+    return o.blob ? r.blob() : { whole: r.status === 200, text: await r.text() };
+  });
+  // With progress, which fetch can't tell. part: 0-1.
+  const davWrite = (path, blob, part, signal) => davTurn(async () => {
+    await stillIn();
+    await new Promise((ok, no) => {
+      const x = new XMLHttpRequest(), fail = (status) => () => no(Object.assign(new Error("write"), { status }));
+      x.open("PUT", davUrl(path));
+      x.setRequestHeader("Content-Type", "application/octet-stream");
+      if (part) x.upload.onprogress = (e) => { if (e.lengthComputable) part(e.loaded / e.total); };
+      x.onload = () => x.status >= 200 && x.status < 300 ? ok() : fail(x.status)();
+      x.onerror = x.onabort = fail(0);
+      if (signal) { if (signal.aborted) return fail(0)(); signal.addEventListener("abort", () => x.abort(), { once: true }); }
+      x.send(blob);
+    });
   });
   const dav = {
     url: davUrl,
-    // deep: everything below it too, in one answer.
-    list: async (path, deep, signal) => L.logs.parseDav((await davFetch(path, { method: "PROPFIND", headers: { Depth: deep ? "infinity" : "1" } }, signal)).text),
+    // deep: everything below it too, in one answer. 0: only whether it's there.
+    list: async (path, deep, signal) => L.logs.parseDav((await davFetch(path, { method: "PROPFIND", headers: { Depth: deep === 0 ? "0" : deep ? "infinity" : "1" } }, signal)).text),
     // Bytes from..to of a file. whole: BM sent all of it instead.
     read: async (path, from, to, signal) => {
       const r = await davFetch(path, { headers: { Range: "bytes=" + from + "-" + Math.max(from, to - 1) } }, signal);
       return { text: r.text, whole: r.whole };
-    }
+    },
+    blob: (path, signal) => davFetch(path, { blob: true }, signal),
+    write: davWrite,
+    remove: async (path, signal) => { await davFetch(path, { method: "DELETE" }, signal); }
   };
 
   /* ---------- links ---------- */

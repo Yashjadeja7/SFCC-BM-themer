@@ -34,6 +34,7 @@ SEARCH EVERYTHING
 • Type "new promotion Summer Sale" and Enter opens the form with the ID and name filled in. Saving is up to you.
 • Type "attributes" or "coupons" and press Tab to see all of them.
 • Typing slips and other words for the same thing still find it.
+• It learns which result you mean by the letters you type. That stays on your computer.
 • Favourites keep what you use most at the top.
 
 FIND A FIELD
@@ -46,18 +47,18 @@ FIND A FIELD
 DARK MODE AND THEMES
 • Dark mode for the modern (SLDS 2 / BM 26.x) screens and the older legacy screens.
 • Give each sandbox, development, staging or production BM its own colour, so you always know where you are.
-• 12 built-in themes, each made for light and dark, or build your own and share it with your team as a short code.
+• 12 built-in themes, each made for light and dark, or build your own: pick the colours in light and they fit dark too. Share it with your team as a short code.
 
 NO MORE WHITE FLASH
-• Business Manager reloads the whole page on every click. BM Companion opens every screen already themed, fades from the old page to the new one, and shows a thin loading bar while BM works.
+• Business Manager reloads the whole page on every click. SFCC BM Companion opens every screen already themed, fades from the old page to the new one, and shows a thin loading bar while BM works.
 • Like BM's own look? Keep it and use only the smooth page changes.
 
-MORE TOOLS (off until you turn them on)
-• Logs, jobs and files: the errors from all log files in one list, each job with its last run, and what's new in Impex.
+MORE TOOLS (off until you turn them on, most with a shortcut)
+• Logs and jobs: the errors from all log files in one list, and each job with its last run.
+• Files: BM's folders as folders. Look into a file, download it, or drop files in to upload them, with Undo.
 • Product images: find products with no image or a missing file, crop, replace and reorder images, and download them. Nothing changes in BM until you press Save.
-• Export: only the attributes and object types you tick as one metadata XML, and the orders you searched for or ticked as BM's order XML.
+• Export: only the attributes and object types you tick, filtered by system or custom, as one metadata XML, and the orders you searched for or ticked as BM's order XML.
 • Clocks: what BM's dates mean in your own time zone.
-• Tab names: browser tabs named after their BM screen.
 • Quick preview: a content asset's HTML with your site's own styles, before saving.
 • Privacy blur: hides customer data while you share your screen.
 
@@ -101,7 +102,7 @@ Makes the Salesforce Commerce Cloud Business Manager easier to read and work in:
 
 - `storage`
   ```
-  Saves the user's settings on their computer: which Business Manager domains to theme, the theme for each domain, saved themes, saved colour fixes, which tools are on, the field searches they save, and the search results they open or mark as favourites. Lists of names and IDs for the search are kept in memory until the browser closes.
+  Saves the user's settings on their computer: which Business Manager domains to theme, the theme for each domain, saved themes, saved colour fixes, which tools are on, the field searches they save, the search results they open or mark as favourites, and which letters led to which result. Lists of names and IDs for the search are kept in memory until the browser closes.
   ```
 - `scripting`
   ```
@@ -109,7 +110,7 @@ Makes the Salesforce Commerce Cloud Business Manager easier to read and work in:
   ```
 - Host permissions (`https://*.demandware.net/*`, `https://*.commercecloud.salesforce.com/*`)
   ```
-  Business Manager runs on these Salesforce Commerce Cloud domains. The content script injects the theme's CSS into Business Manager pages, adds a search and a field finder and, when the user asks, checks the page for low-contrast text. The search and the tools read from the Business Manager the user has open, on that same domain and with the user's own session, so they show only what the user may see. Product images are changed there only when the user presses Save, and orders are exported only when the user presses the button; the file is saved on the user's computer. It only works on the domains the user adds in the popup. Nothing is sent to us or to anyone else.
+  Business Manager runs on these Salesforce Commerce Cloud domains. The content script injects the theme's CSS into Business Manager pages, adds a search and a field finder and, when the user asks, checks the page for low-contrast text. The search and the tools read from the Business Manager the user has open, on that same domain and with the user's own session, so they show only what the user may see. Product images and files are changed there only when the user presses Save or Upload, and orders are exported only when the user presses the button; the file is saved on the user's computer. It only works on the domains the user adds in the popup. Nothing is sent to us or to anyone else.
   ```
 
 **Are you using remote code?** No, I am not using remote code.

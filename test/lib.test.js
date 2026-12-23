@@ -24,21 +24,24 @@ test("reads the application and the site from BM's path", () => {
   eq(L.bmPath("/%E0%A4%A"), { app: "", site: "", screen: "%E0%A4%A" }, "a malformed escape doesn't throw");
 });
 
-test("clean links lose the token and nothing else", () => {
-  assert.equal(L.cleanLink("https://x.demandware.net/a/ViewCampaign-Show?Uuid=abc&csrf_token=SECRET%3d#/x"), "https://x.demandware.net/a/ViewCampaign-Show?Uuid=abc#/x");
-  assert.equal(L.cleanLink("nope"), "");
-});
-
-test("tab titles", () => {
-  assert.equal(L.tabTitle("Campaigns", "RefArch", "DEV"), "Campaigns · RefArch · DEV");
-  assert.equal(L.tabTitle("RefArch -  Library Content", "RefArch", "DEV"), "Library Content · RefArch · DEV");
-  assert.equal(L.tabTitle("Jobs", "", "PROD"), "Jobs · PROD");
-  assert.equal(L.tabTitle("Details for Order '00001'", "RefArch", "DEV"), "Order 00001 · RefArch · DEV");
-  assert.equal(L.tabTitle("Attributes for Order '00001'", "RefArch", "DEV"), "Order 00001 Attributes · RefArch · DEV");
-  assert.equal(L.tabTitle("RefArch", "RefArch", ""), "RefArch");
+test("the short name of an instance", () => {
   assert.equal(L.envShort("development-eu01-acme.demandware.net"), "DEV");
   assert.equal(L.envShort("zzxx-001.dx.commercecloud.salesforce.com"), "ZZXX-001");
   assert.equal(L.envShort("bm.acme.com"), "");
+});
+
+test("shortcuts: one key for one thing, and only with Alt+Shift", () => {
+  const press = (code, o) => L.keyFor(Object.assign({ code, altKey: true, shiftKey: true }, o));
+  assert.equal(new Set(Object.values(L.KEYS)).size, Object.keys(L.KEYS).length);
+  for (const id of ["images", "export", "clocks", "dark"]) assert.equal(press("Key" + L.KEYS[id].slice(-1)), id);
+  assert.equal(press("KeyF"), "", "Find a field takes care of its own");
+  assert.equal(press("KeyE", { ctrlKey: true }), "");
+  assert.equal(press("KeyE", { shiftKey: false }), "");
+  assert.equal(press("KeyE", { repeat: true }), "", "held down: once");
+  assert.equal(L.keyText("export", false), "Alt+Shift+E");
+  assert.equal(L.keyText("export", true), "⌥⇧E");
+  assert.equal(L.keyText("Ctrl D", true), "⌘D");
+  Object.keys(L.KEYS).forEach((id) => assert.ok(id === "dark" || L.EXPERIMENTS.some((x) => x.id === id), id));
 });
 
 test("finds dates inside BM's sentences", () => {

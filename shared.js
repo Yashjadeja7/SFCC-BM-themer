@@ -109,6 +109,21 @@
     return rgbToHex(x.r + (y.r - x.r) * t, x.g + (y.g - x.g) * t, x.b + (y.b - x.b) * t);
   }
 
+  // The colour for the other mode, for a part that was coloured in one of them:
+  // the same hue, as deep as light or dark mode needs it there. Strong colours
+  // for the header and buttons work in both, so they stay. `page`: the page's
+  // colour in that mode, which a grey takes its tint from.
+  const DEPTH = { content: [10, 96], card: [16, 98], rail: [8, 93], menu: [11, 96] };   // lightness in dark, in light
+  function adapt(hex, key, dark, page) {
+    const c = toHsl(hex), grey = c.s < 8, at = DEPTH[key];
+    if (key === "button") return dark && c.l < 30 ? hslToHex(c.h, c.s, c.s < 15 ? 88 : 62) : !dark && c.l > 88 ? hslToHex(c.h, c.s, 18) : hex;
+    if (key === "header") return dark && c.l > 78 ? hslToHex(c.h, Math.min(c.s, 30), 13) : hex;
+    if (dark ? c.l <= 35 : c.l >= 85) return hex;
+    const tint = grey && key !== "content" ? toHsl(page) : c;
+    return dark ? hslToHex(tint.h, Math.min(tint.s, 28 + (100 - c.l) * 0.5), at[0] + (100 - c.l) * 0.14)
+      : hslToHex(tint.h, Math.min(tint.s, 60), at[1] - c.l * 0.1);
+  }
+
   // Text colour for a two-stop gradient: judged on the worst point along it,
   // not just the two ends.
   function readableOnGradient(from, to) {
@@ -141,7 +156,13 @@
       content: { on: false, color: "#f0f4f8" },
       card:    { on: false, color: "#ffffff" },
       button:  { on: false, color: "#1a6aa6" }
-    }
+    },
+    // The fields above are for light mode (only the page has its own field for
+    // dark). These are the parts' colours in dark mode, where they have one.
+    // picked: in which mode a part was coloured by hand, 1 light, 2 dark, 3 both.
+    // The other one follows (adapt).
+    night: {},
+    picked: {}
   };
 
   // The parts of BM a theme colours, in the order the theme editor lists them.
@@ -202,7 +223,7 @@
     seedTheme: Object.assign({}, DEFAULT_THEME), // starting look for a newly added domain
     rulePack: false,                       // opt-in: download the project's rule pack
     smoothNav: true,                       // fade between BM pages + loading bar
-    labs: { search: true, fields: true }   // tool id -> on (Tools tab); see LAB_DEFAULT_ON
+    labs: { search: true, fields: true }   // tool id -> on; see LAB_DEFAULT_ON
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -228,8 +249,9 @@
   }
 
   // Fill any missing theme fields from DEFAULT_THEME (incl. nested sections)
-  // and drop anything malformed.
-  function normalizeTheme(t) {
+  // and drop anything malformed. madeIn: the mode the theme was made
+  // in. An older one has a single colour for both modes, and it was for that one.
+  function normalizeTheme(t, madeIn) {
     const d = DEFAULT_THEME;
     t = t && typeof t === "object" ? t : {};
     const out = {
@@ -243,13 +265,28 @@
       darkSurface: safeHex(t.darkSurface, d.darkSurface),
       radius: safeNum(t.radius, 0, 20, d.radius),
       pageWash: !!t.pageWash,
-      sections: {}
+      sections: {}, night: {}, picked: {}
     };
     const ts = t.sections && typeof t.sections === "object" ? t.sections : {};
+    const old = !t.night || typeof t.night !== "object", tn = old ? {} : t.night, wasDark = (madeIn || t.mode) === "dark";
     for (const k in d.sections) {
       const s = ts[k] && typeof ts[k] === "object" ? ts[k] : {};
-      out.sections[k] = { on: !!s.on, color: safeHex(s.color, d.sections[k].color) };
+      const sec = out.sections[k] = { on: !!s.on, color: safeHex(s.color, d.sections[k].color) };
+      if (!sec.on) continue;
+      out.night[k] = safeHex(tn[k], null) || adapt(sec.color, k, true, out.darkSurface);
+      if (old && wasDark && DEPTH[k]) sec.color = adapt(sec.color, k, false, out.surfaceTint);
     }
+    if (out.headerGradient) for (const k of ["gradFrom", "gradTo"]) out.night[k] = safeHex(tn[k], null) || adapt(out[k], "header", true);
+    for (const p of PARTS) { const n = t.picked && t.picked[p.key]; if (n === 1 || n === 2 || n === 3) out.picked[p.key] = n; }
+    return out;
+  }
+  // A theme with the colours of its current mode in the fields for light mode,
+  // so that whoever draws with it needn't know there are two.
+  function inMode(t) {
+    const n = t.night;
+    if (!n || !resolveDark(t.mode)) return t;
+    const out = Object.assign({}, t, { gradFrom: n.gradFrom || t.gradFrom, gradTo: n.gradTo || t.gradTo, sections: {} });
+    for (const k in t.sections) out.sections[k] = { on: t.sections[k].on, color: n[k] || t.sections[k].color };
     return out;
   }
 
@@ -278,8 +315,9 @@
       const d = s.domains || {};
       for (const host in d) {
         if (!d[host] || !/^[a-z0-9.-]{1,253}$/i.test(host)) continue;
+        const own = Array.isArray(s.customThemes) && s.customThemes.find((t) => t && t.id && t.id === d[host].presetId);
         out.domains[host] = {
-          theme: normalizeTheme(d[host].theme),
+          theme: normalizeTheme(d[host].theme, own && own.mode),
           autoContrast: !!d[host].autoContrast,
           label: cleanText(d[host].label, 40),
           presetId: d[host].presetId || null,
@@ -306,7 +344,7 @@
   }
 
   /* ---------- Labs settings ---------- */
-  const LAB_IDS = ["search", "clocks", "tabs", "fields", "preview", "privacy", "logs", "images", "export"];
+  const LAB_IDS = ["search", "clocks", "fields", "preview", "privacy", "logs", "images", "export"];
   const LAB_DEFAULT_ON = ["search", "fields"];       // on until switched off
   function normalizeLabs(l) {
     const out = {};
@@ -368,7 +406,8 @@
       accent: t.accent, mode: t.mode, headerGradient: t.headerGradient,
       gradFrom: t.gradFrom, gradTo: t.gradTo, gradAngle: t.gradAngle == null ? 100 : t.gradAngle,
       surfaceTint: t.surfaceTint, darkSurface: t.darkSurface, radius: t.radius,
-      pageWash: t.pageWash, sections: clone(t.sections || DEFAULT_THEME.sections)
+      pageWash: t.pageWash, sections: clone(t.sections || DEFAULT_THEME.sections),
+      night: t.night ? clone(t.night) : undefined, picked: clone(t.picked || {})
     };
   }
 
@@ -377,7 +416,7 @@
   // colour a part had before it went back to following the theme.
   function sameLook(a, b) {
     const key = (t) => {
-      const f = Object.assign(themeFields(normalizeTheme(t)), { mode: "" });
+      const f = Object.assign(themeFields(normalizeTheme(t)), { mode: "", picked: null });
       for (const k in f.sections) f.sections[k] = f.sections[k].on ? f.sections[k].color : "";
       return JSON.stringify(f);
     };
@@ -388,6 +427,7 @@
   // { color, to, own }. `to`: the header's second colour, if it has one.
   // own: false when the part just follows the theme.
   function partOf(t, key) {
+    t = inMode(t);
     const T = themeTokens(t), s = t.sections && t.sections[key];
     if (key === "accent") return { color: t.accent, to: "", own: true };
     if (s && s.on) return { color: s.color, to: "", own: true };
@@ -397,29 +437,46 @@
       : !T.dark ? "#ffffff" : key === "menu" ? T.bg : T.bg0;
     return { color: color, to: "", own: false };
   }
-  // A copy of the theme with one part changed. No colour: follow the theme again.
+  // A copy of the theme with one part changed, in its current mode. The other
+  // mode follows, unless it was given a colour of its own. No colour: follow the
+  // theme again, in both.
   function withPart(t, key, color, to) {
-    const out = normalizeTheme(t), dark = resolveDark(out.mode), s = out.sections[key];
+    const out = normalizeTheme(t), dark = resolveDark(out.mode), s = out.sections[key], n = out.night;
     color = color ? safeHex(color, null) : null;
     if (key === "accent") { if (color) out.accent = color; return out; }
+    if (key === "content" && !color) return out;
+    const had = key === "header" ? out.headerGradient : key === "content" || s.on;
+    const picked = ((had && out.picked[key]) || 0) | (dark ? 2 : 1), both = picked === 3;
+    if (color) out.picked[key] = picked; else delete out.picked[key];
     if (key === "header") {
-      s.on = false;
+      s.on = false; delete n.header;
       out.headerGradient = !!color;
-      if (color) { out.gradFrom = color; out.gradTo = safeHex(to, color); }
+      if (!color) { delete n.gradFrom; delete n.gradTo; return out; }
+      [["gradFrom", color], ["gradTo", safeHex(to, color)]].forEach(([k, c]) => {
+        if (dark) n[k] = c; else out[k] = c;
+        if (!both) { if (dark) out[k] = adapt(c, key, false); else n[k] = adapt(c, key, true); }
+      });
       return out;
     }
     if (key === "content") {
-      s.on = false;
-      if (color) out[dark ? "darkSurface" : "surfaceTint"] = color;
+      s.on = false; delete n.content;
+      out[dark ? "darkSurface" : "surfaceTint"] = color;
+      if (!both) out[dark ? "surfaceTint" : "darkSurface"] = adapt(color, key, !dark);
       return out;
     }
     s.on = !!color;
-    if (color) s.color = color;
+    if (!color) { delete n[key]; return out; }
+    if (dark) n[key] = color; else s.color = color;
+    if (!both) { if (dark) s.color = adapt(color, key, false, out.surfaceTint); else n[key] = adapt(color, key, true, out.darkSurface); }
     return out;
   }
+  // Whether a part was given a colour in the current mode, or has the one that
+  // was made for it from the other mode.
+  const adapted = (t, key) => !!t.picked && t.picked[key] === (resolveDark(t.mode) ? 1 : 2);
 
   // A CSS gradient string for preview swatches.
   function gradientCSS(t) {
+    t = inMode(t);
     if (!t.headerGradient) return t.accent;
     return `linear-gradient(${t.gradAngle == null ? 100 : t.gradAngle}deg, ${t.gradFrom}, ${t.gradTo})`;
   }
@@ -439,7 +496,7 @@
     try { data = typeof json === "string" ? JSON.parse(json) : json; }
     catch (e) { return { ok: false, error: "That isn't a theme code.", added: 0 }; }
     if (!data || !data.sfccThemer || !Array.isArray(data.customThemes))
-      return { ok: false, error: "That isn't a theme code from BM Companion.", added: 0 };
+      return { ok: false, error: "That isn't a theme code from SFCC BM Companion.", added: 0 };
     const have = new Set((settings.customThemes || []).map(t => (t.name || "").toLowerCase()));
     let added = 0;
     data.customThemes.slice(0, 50).forEach(c => {
@@ -453,6 +510,22 @@
   }
 
   /* ---------- CSS generation ---------- */
+  // The popup's own colours, taken from a theme the way Android takes them from
+  // the wallpaper: a calm background, cards on it, and one strong colour. Every
+  // pair that carries text or an icon is brought up to a readable contrast.
+  function popupColors(t, dark) {
+    const main = partOf(t, "button").color, fg = dark ? "#eceef0" : "#14171c";
+    const bg = mixHex(dark ? "#111215" : "#eff1f4", main, 0.06), card = mixHex(dark ? "#25272b" : "#ffffff", main, dark ? 0.08 : 0.015);
+    const both = [bg, card], accent = ensureContrast(main, both, 4.5), fill = ensureContrast(main, both, 3);
+    const on = contrast("#ffffff", fill) >= 4.5 ? "#ffffff" : "#000000";   // one of the two always is
+    return {
+      "--bg": bg, "--card": card, "--card-hover": mixHex(card, fg, 0.07),
+      "--mut": ensureContrast(mixHex(fg, bg, 0.35), both, 4.6), "--line-strong": ensureContrast(mixHex(fg, bg, 0.5), both, 3.2),
+      "--accent": accent, "--accent-soft": mixHex(card, accent, dark ? 0.2 : 0.12),
+      "--fill": fill, "--fill-hover": mixHex(fill, on === "#ffffff" ? "#000000" : "#ffffff", 0.12), "--on-fill": on
+    };
+  }
+
   function resolveDark(mode) {
     if (mode === "dark") return true;
     if (mode === "light") return false;
@@ -620,6 +693,7 @@
   // No animation = no hold = a blank page while BM is still loading.
   // plain: BM keeps its own (light) look, so the bar only has to show on it.
   function buildNavCSS(t, plain) {
+    t = inMode(t);
     const T = themeTokens(t);
     const s = t.sections && t.sections.header;
     const bar = plain ? ensureContrast(t.accent, ["#ffffff"], 3)
@@ -652,6 +726,7 @@ ${GO}{animation-play-state:running!important;}
 
   // Build CSS for the modern LDS Business Manager (ccbm / slds-*).
   function buildModernCSS(t) {
+    t = inMode(t);
     const T = themeTokens(t);
     const dark = T.dark;
     const a = t.accent;
@@ -1019,6 +1094,7 @@ ${GO}{animation-play-state:running!important;}
   // Individual region colour overrides. Each enabled section forces its colour
   // and an auto-contrasting text/icon colour.
   function buildSectionCSS(t) {
+    t = inMode(t);
     const s = t.sections;
     if (!s) return "";
     const B = "!important";
@@ -1074,7 +1150,9 @@ ${GO}{animation-play-state:running!important;}
         ccbm .slds-card,ccbm article.slds-card,ccbm .slds-box,ccbm .slds-tile,
         ccbm .slds-modal__content,ccbm .slds-modal__header,ccbm .slds-modal__footer{
           background-color:${c}${B};color:${on}${B};border-color:${bord}${B};}
-        ccbm .slds-card :is(h1,h2,h3,h4,h5,label,legend,p,strong,dt,dd,td,th){color:${on}${B};}`;
+        ccbm .slds-card :is(h1,h2,h3,h4,h5,label,legend,p,strong,dt,dd,td,th){color:${on}${B};}
+        ccbm .slds-card a:not(.slds-button){color:${ensureContrast(themeTokens(t).link, c, 4.5)}${B};}
+        ccbm .slds-card .slds-text-color_weak{color:${ensureContrast(mixHex(on, c, 0.3), c, 4.5)}${B};}`;
     }
 
     if (s.button && s.button.on) {
@@ -1093,6 +1171,7 @@ ${GO}{animation-play-state:running!important;}
 
   // Classic (legacy gray) Business Manager screens — table-based, no ccbm/slds.
   function buildClassicCSS(t) {
+    t = inMode(t);
     const dark = resolveDark(t.mode);
     const a = t.accent;
     const sc = makeScale(a);
@@ -1143,7 +1222,7 @@ ${GO}{animation-play-state:running!important;}
     RULE_TOKENS, safeSelector, normalizeRule, normalizeRules, normalizeFixes, normalizePack, normalizeParts, buildRulesCSS, buildNavCSS,
     buildModernCSS, buildClassicCSS, buildSectionCSS,
     clone, newId, normalizeTheme, normalizeSettings, normalizeCustom,
-    themeFields, sameLook, partOf, withPart, gradientCSS, exportConfig, importConfig,
+    themeFields, sameLook, partOf, withPart, adapted, inMode, popupColors, gradientCSS, exportConfig, importConfig,
     LAB_IDS, normalizeLabs, normalizeZones, validZone, validCssPath
   };
 })(typeof window !== "undefined" ? window : this);

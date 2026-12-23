@@ -141,6 +141,9 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
   gets a 403, for `GET` and `PROPFIND`, before BM looks at who you are. From
   the page it works. Seen (26.10)
 - `Catalogs/` can answer 207 and list nothing but itself. Seen (26.10)
+- `PUT` from a BM page with the user's session creates or replaces a file, as WebDAV
+  clients do. Files relies on it, tried only against a made-up server so far: Unverified.
+  Whether BM limits the size of one `PUT`: Unverified
 
 Log files are `<level>-<server>-appserver-<yyyymmdd>.log`, one for each app
 server and day: `error`, `warn`, `info` (BM's own), `customerror`, `customwarn`,
@@ -350,7 +353,7 @@ token. Seen (26.10) unless noted:
   that. Seen (26.10). Reading the page with a `fetch` probably does it too: Unverified
 - The export leaves out orders with the status Created or Failed. Docs
 - An exported file can be deleted from `Impex/src/order/` with a WebDAV `DELETE` from
-  a BM page, with the user's own sign-in (204). Our tools don't do that. Seen (26.10)
+  a BM page, with the user's own sign-in (204). *Export* doesn't do that. Seen (26.10)
 - These classic forms have no `csrf_token` field. BM's script puts it in
   (`new CSRFInjector('csrf_token', '…')`). In a page read with `DOMParser` the fields
   of such a form aren't its `elements`: the form is empty, they come after it. Seen (26.10)

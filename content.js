@@ -967,7 +967,7 @@
       saveBtn.disabled = true;
       saveFixes(rules).then((res) => {
         if (!res.ok) { note.textContent = "Couldn't save the fix."; saveBtn.disabled = false; return; }
-        note.textContent = "Saved. You can undo it in the extension's Theme tab.";
+        note.textContent = "Saved. You can undo it in the extension: Theme, Fix a page that's hard to read.";
         setTimeout(stopPicker, 1400);
       });
     });

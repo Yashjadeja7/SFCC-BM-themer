@@ -70,7 +70,7 @@ tampered with.
 
 ## Adding a rule
 
-1. On the broken BM screen, open the popup → **Theme** → **Scan page** → **Report**.
+1. On the broken BM screen, open the popup → **Theme** → **Fix a page that's hard to read** → **Scan page** → **Report**.
    The report lists the spots plus suggested rules in this format. It contains
    no host name, site id or query string.
 2. Paste the report into a GitHub issue, or add the suggested rules here in a PR.

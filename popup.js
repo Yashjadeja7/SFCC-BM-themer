@@ -1,6 +1,6 @@
-/* SFCC BM Companion — popup: storage, the three tabs, the page that opens from
-   a list, and Settings. The Theme tab and the theme editor are in
-   popup-theme.js, the Tools tab in popup-labs.js. */
+/* SFCC BM Companion — popup: storage, the pages you swipe through, those that
+   open on top of them, and Settings. Themes and the theme editor are in
+   popup-theme.js, the first page and the tools in popup-labs.js. */
 (function () {
   "use strict";
   const ENGINE = window.SFCCTHEMER;
@@ -8,17 +8,17 @@
   const clone = ENGINE.clone;
   const BM_RE = /(^|\.)(commercecloud\.salesforce\.com|demandware\.net)$/i;
   const SVGNS = "http://www.w3.org/2000/svg";
-  // Popup-only state (last tab, a theme being edited). Kept in localStorage so
+  // Popup-only state (the last colours). Kept in localStorage so
   // it never touches the settings object in chrome.storage.
   const UI_KEY = "sfccThemer.popupUI";
   let ui = {};
   try { ui = JSON.parse(localStorage.getItem(UI_KEY) || "{}") || {}; } catch (e) { ui = {}; }
+  delete ui.edit; delete ui.plain;      // from versions with a Save button
   // The colours of the last BM, so the popup doesn't open white and then turn dark.
   function paint(look) {
     const el = document.documentElement;
     el.dataset.mode = (look && look.mode) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    el.toggleAttribute("data-themed", !!(look && look.vars));
-    for (const k of ["--bar", "--on-bar", "--on-bar-mut", "--bar-line", "--knob", "--accent", "--accent-soft", "--fill", "--fill-hover", "--on-fill"]) {
+    for (const k of ["--bg", "--card", "--card-hover", "--mut", "--line-strong", "--accent", "--accent-soft", "--fill", "--fill-hover", "--on-fill"]) {
       if (look && look.vars && look.vars[k]) el.style.setProperty(k, look.vars[k]); else el.style.removeProperty(k);
     }
   }
@@ -27,11 +27,9 @@
 
   // popup.html?tab=<id>: opened in a tab of its own, for the BM in that tab.
   const forced = parseInt(new URLSearchParams(location.search).get("tab"), 10) || 0;
-  const TABS = ["tools", "theme", "settings"];
   let settings = null;
   let currentHost = null;   // BM host of the active tab (or null)
   let tabId = null;
-  let activeTab = TABS.indexOf(ui.tab) >= 0 ? ui.tab : "tools";
 
   /* ---------- storage ---------- */
   function get() {
@@ -51,9 +49,27 @@
       try { chrome.storage.local.set({ sfccThemer: settings }); } catch (e) {}
     }, 60);
   }
-  window.addEventListener("pagehide", () => {
-    if (saveTimer) { clearTimeout(saveTimer); try { chrome.storage.local.set({ sfccThemer: settings }); } catch (e) {} }
-  });
+  function saveNow() {
+    clearTimeout(saveTimer); saveTimer = null;
+    try { chrome.storage.local.set({ sfccThemer: settings }); } catch (e) {}
+  }
+  window.addEventListener("pagehide", () => { if (saveTimer) saveNow(); });
+  // Changed somewhere else: a shortcut on the page, or the popup while this one
+  // is open in a tab. Take it over, or our next save would put the old settings
+  // back. Not in the middle of our own change.
+  let started = false;
+  const same = (a, b) => {
+    const flat = (s) => JSON.stringify(ENGINE.normalizeSettings(clone(s)).settings, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v);
+    return flat(a) === flat(b);
+  };
+  try {
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area !== "local" || !ch.sfccThemer || !ch.sfccThemer.newValue || !started || saveTimer || page && page.name === "edit") return;
+      if (same(ch.sfccThemer.newValue, settings)) return;
+      settings = ENGINE.normalizeSettings(ch.sfccThemer.newValue).settings;
+      renderAll();
+    });
+  } catch (e) {}
 
   // Small DOM helper so user-supplied strings (theme names, hosts) are never
   // parsed as HTML.
@@ -126,90 +142,170 @@
     if (btn && focusUndo) btn.focus();
   }
 
-  /* ---------- tabs and pages ---------- */
+  /* ---------- the pages you swipe through ---------- */
   function show(id, cond) { $(id).classList.toggle("hidden", !cond); }
 
-  // A page that opens from a list and covers the tabs: one tool, the theme
-  // editor. pages[name] = { title(arg), draw({ body, slot, foot }, arg), back(), closed() }
+  // Side by side in #pager: swipe, drag with the mouse, press a name above them,
+  // or use the arrow keys on the names. With enough room (popup.html in a tab)
+  // they simply stand next to each other.
+  const TABS = [["home", "Home"], ["theme", "Theme"], ["tools", "Tools"], ["settings", "Settings"]];
+  const wide = matchMedia("(min-width: 70rem)");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let tab = "home", names = [];     // the one in view, and those there are now
+  let aim = 0, still = 0;           // since when we're on our way to `tab`
+  const pane = (name) => $("pane-" + name);
+  // Without a Business Manager in this tab there's nothing to colour.
+  function usable(name) {
+    return name === "home" || name === "settings" || (settings.enabled && (name === "tools" || !!cfg()));
+  }
+  function drawTabs() {
+    const now = TABS.filter(([name]) => usable(name));
+    if (now.length !== names.length) {
+      names = now.map(([name]) => name);
+      const had = $("tabs").contains(document.activeElement);
+      $("tabs").replaceChildren(...now.map(([name, text]) => {
+        const b = h("button", { type: "button", role: "tab", id: "tab-" + name, "aria-controls": "pane-" + name, text: text });
+        b.addEventListener("click", () => goTab(name));
+        return b;
+      }));
+      $("tabs").style.setProperty("--n", names.length);
+      TABS.forEach(([name]) => show("pane-" + name, names.indexOf(name) >= 0));
+      if (names.indexOf(tab) < 0) tab = "home";
+      goTab(tab, true);
+      if (had) $("tab-" + tab).focus();
+    }
+    markTab();
+  }
+  function markTab() {
+    names.forEach((name) => {
+      const on = name === tab, b = $("tab-" + name);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+      pane(name).inert = !on && !wide.matches;       // the keyboard stays on the page you see
+    });
+  }
+  function goTab(name, atOnce) {
+    if (names.indexOf(name) < 0) return;
+    tab = name; markTab();
+    aim = atOnce ? 0 : Date.now();
+    clearTimeout(still); if (aim) still = setTimeout(settle, 200);
+    $("pager").scrollTo({ left: names.indexOf(name) * $("pager").clientWidth, behavior: atOnce || calm.matches ? "instant" : "smooth" });
+    if (atOnce) follow();
+  }
+  // The page that came to rest is the one in view. On our way to one, wait for
+  // it, but not for long: a browser that's busy may never finish the move.
+  function settle() {
+    const box = $("pager"), w = box.clientWidth || 1;
+    if (wide.matches) return;
+    if (aim && Math.abs(box.scrollLeft - names.indexOf(tab) * w) > 2) {
+      if (Date.now() - aim > 700) goTab(tab, true); else still = setTimeout(settle, 100);
+      return;
+    }
+    aim = 0;
+    const name = names[Math.round(box.scrollLeft / w)];
+    if (name && name !== tab) { tab = name; markTab(); }
+  }
+  // The mark under the names moves along with the finger.
+  function follow() {
+    const w = $("pager").clientWidth;
+    if (w) $("tabs").style.setProperty("--at", $("pager").scrollLeft / w);
+  }
+  function wirePager() {
+    const box = $("pager");
+    let from = null;
+    ["wheel", "touchstart", "pointerdown"].forEach((t) => box.addEventListener(t, () => { aim = 0; }, { passive: true }));
+    box.addEventListener("scroll", () => { follow(); clearTimeout(still); still = setTimeout(settle, 90); }, { passive: true });
+    wide.addEventListener("change", () => { markTab(); goTab(tab, true); });
+    window.addEventListener("resize", () => goTab(tab, true));
+    $("tabs").addEventListener("keydown", (e) => {
+      const i = names.indexOf(tab), j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: names.length - 1 }[e.key];
+      if (j == null) return;
+      e.preventDefault();
+      goTab(names[Math.max(0, Math.min(names.length - 1, j))]); $("tab-" + tab).focus();
+    });
+    // A mouse can't swipe by itself: drag the page. Not where dragging means
+    // something else, and a drag isn't a click.
+    box.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || e.button || wide.matches || e.target.closest("input, textarea, select")) return;
+      from = { x: e.clientX, y: e.clientY, left: box.scrollLeft, at: names.indexOf(tab), on: false };
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!from) return;
+      const dx = e.clientX - from.x;
+      if (!from.on) {
+        if (Math.abs(dx) < 12 || Math.abs(dx) < 2 * Math.abs(e.clientY - from.y)) return;
+        from.on = true; box.classList.add("drag");
+      }
+      box.scrollLeft = from.left - dx;
+    });
+    const drop = (e) => {
+      const was = from; from = null;
+      if (!was || !was.on) return;
+      const dx = e.clientX - was.x, far = Math.min(80, box.clientWidth / 5);
+      const to = names[Math.max(0, Math.min(names.length - 1, was.at + (dx < -far ? 1 : dx > far ? -1 : 0)))];
+      goTab(to);
+      setTimeout(() => box.classList.remove("drag"), 350);
+      const eat = (x) => { x.stopPropagation(); x.preventDefault(); };
+      window.addEventListener("click", eat, true);
+      setTimeout(() => window.removeEventListener("click", eat, true), 30);     // only the one this drag ends with
+    };
+    window.addEventListener("pointerup", drop);
+    window.addEventListener("pointercancel", (e) => { if (from && from.on) drop(e); from = null; });
+  }
+
+  /* ---------- pages that open on top of them ---------- */
+  // pages[name] = { title(arg), panel, draw({ body, slot, foot }, arg), closed() }
+  // panel: a section of popup.html it shows. draw: what it adds below that, next
+  // to the title and at the bottom. A page opened from a page goes back to it.
   const pages = {};
-  let page = null;     // { name, arg, opener }
+  let page = null;     // { name, arg, opener, up }
   function openPage(name, arg) {
     const a = document.activeElement;
-    // `up`: the page it was opened from, for Back
     page = { name: name, arg: arg, opener: a && a.dataset ? a.dataset.key : "", up: page };
     renderState(); drawPage();
-    window.scrollTo(0, 0);
-    if (!$("sub").contains(document.activeElement)) $("subBack").focus({ focusVisible: false });
+    $("subScroll").scrollTop = 0;
+    const sub = $("sub");
+    sub.classList.remove("in"); void sub.offsetWidth; sub.classList.add("in");
+    if (!sub.contains(document.activeElement)) $("subBack").focus({ focusVisible: false });
   }
   function drawPage() {
     if (!page) return;
     const p = pages[page.name], focused = document.activeElement && document.activeElement.dataset.key;
     $("subTitle").textContent = p.title(page.arg);
+    document.querySelectorAll("#subScroll > .panel[id^=panel-]").forEach((el) => el.classList.toggle("hidden", el.id !== p.panel));
     [$("subBody"), $("subSlot"), $("subFoot")].forEach((el) => el.replaceChildren());
-    p.draw({ body: $("subBody"), slot: $("subSlot"), foot: $("subFoot") }, page.arg);
+    if (p.draw) p.draw({ body: $("subBody"), slot: $("subSlot"), foot: $("subFoot") }, page.arg);
+    show("subBody", $("subBody").childElementCount > 0);
     show("subFoot", $("subFoot").childElementCount > 0);
     if (focused) focusKey(focused);
   }
   function focusKey(key) {
-    const el = key && [...document.querySelectorAll("[data-key]")].find((x) => x.dataset.key === key);
+    const el = key && [...document.querySelectorAll("[data-key]")].find((x) => x.dataset.key === key && x.getClientRects().length);
     if (el) el.focus();
   }
+  // Going back always works: the page is gone before anything else happens.
   function closePage() {
     if (!page) return;
     const was = page;
-    page = null;
+    page = was.up;
+    renderState();
     if (pages[was.name].closed) pages[was.name].closed();
     renderAll();
     focusKey(was.opener);
   }
-  function goBack() {
-    const p = page && pages[page.name];
-    if (p && p.back) { p.back(); return; }
-    if (!page || !page.up) { closePage(); return; }
-    const was = page;
-    if (p.closed) p.closed();
-    page = was.up;
-    renderAll();
-    window.scrollTo(0, 0);
-    focusKey(was.opener);
-  }
 
   function renderState() {
-    const on = settings.enabled, added = !!cfg(), tabbed = on && added;
-    show("home", !page);
+    const on = settings.enabled, added = !!cfg();
     show("sub", !!page);
+    $("app").inert = !!page;
     show("stateOff", !on);
     show("stateNoBm", on && !currentHost);
+    show("openList", on && !currentHost && Object.keys(settings.domains).length > 0);
     show("stateNew", on && !!currentHost && !added);
-    show("tabs", tabbed);
-    show("panel-tools", tabbed && activeTab === "tools");
-    show("panel-theme", tabbed && activeTab === "theme");
-    // Without a Business Manager in the tab, the list of them is still useful.
-    show("panel-settings", on && (!tabbed || activeTab === "settings"));
-    $("panel-settings").setAttribute("role", tabbed ? "tabpanel" : "region");
-    $("panel-settings").setAttribute("aria-labelledby", tabbed ? "tab-settings" : "domainsLabel");
-    tabButtons().forEach((b) => {
-      const sel = b.dataset.tab === activeTab;
-      b.setAttribute("aria-selected", sel ? "true" : "false");
-      b.tabIndex = sel ? 0 : -1;
-    });
+    show("shade", on && added);
     $("masterToggle").checked = on;
     document.body.classList.toggle("is-off", !on);
-    document.body.classList.toggle("is-original", !!(cfg() && cfg().original));
-  }
-  const tabButtons = () => [...$("tabs").querySelectorAll("[role=tab]")];
-  function setTab(name, focus) {
-    activeTab = name; ui.tab = name; saveUI();
-    renderState();
-    window.scrollTo(0, 0);
-    if (focus) $("tab-" + name).focus();
-  }
-  function onTabKeys(e) {
-    const tabs = tabButtons(), i = tabs.indexOf(document.activeElement);
-    const j = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
-    if (i < 0 || j == null) return;
-    e.preventDefault();
-    setTab(tabs[j].dataset.tab, true);
+    drawTabs();
   }
 
   /* ---------- Business Managers ---------- */
@@ -246,18 +342,23 @@
     const hosts = Object.keys(settings.domains).sort((a, b) => (b === currentHost) - (a === currentHost));
     const rows = hosts.map((host) => {
       const d = settings.domains[host], here = host === currentHost;
-      const x = h("button", { type: "button", class: "icon-btn danger", "data-key": "remove:" + host, title: "Remove " + host, "aria-label": "Remove " + host }, [icon("i-x")]);
+      const x = h("button", { type: "button", class: "round small danger", "data-key": "remove:" + host, title: "Remove " + host, "aria-label": "Remove " + host }, [icon("i-x")]);
       x.addEventListener("click", (e) => removeDomain(host, viaKeyboard(e)));
-      return h("div", { class: "domain-row" + (here ? " current" : "") }, [
-        P.theme.picture(d.original ? null : d.theme),
-        h("div", { class: "dr-main" }, [
-          h("div", { class: "dr-host", title: host, text: host }),
-          h("div", { class: "dr-theme", text: [here ? "This tab" : "", P.theme.nameFor(d)].filter(Boolean).join(" · ") })
-        ]),
-        x
+      return h("div", { class: "bm" }, [
+        P.theme.picture(d.original ? null : d.theme), x,
+        h("span", { class: "row-title clip", title: host, text: window.SFCCLABS.envShort(host) || host.split(".")[0] }),
+        h("span", { class: "row-sub clip", title: host, text: host }),
+        h("span", { class: "row-sub clip" }, [here ? h("b", { class: "now", text: "Current" }) : null, P.theme.nameFor(d)])
       ]);
     });
-    $("domainList").replaceChildren(...(rows.length ? rows : [h("p", { class: "domain-empty", text: "None yet." })]));
+    $("domainList").replaceChildren(...(rows.length ? rows : [h("p", { class: "hint", text: "None yet. Open one and click the icon, or type its address." })]));
+    // On a page that isn't BM: the way to one.
+    $("noBmText").textContent = hosts.length ? "Open one of yours:" : "Open one in this tab, then click the icon again.";
+    $("openList").replaceChildren(...hosts.map((host) => {
+      const b = h("button", { type: "button", class: "row", "data-key": "open:" + host }, [P.theme.picture(settings.domains[host].original ? null : settings.domains[host].theme), h("span", { class: "row-text" }, [h("span", { class: "row-title clip", text: host })])]);
+      b.addEventListener("click", () => { chrome.tabs.create({ url: "https://" + host + "/on/demandware.store/Sites-Site" }); window.close(); });
+      return b;
+    }));
   }
 
   /* ---------- messages ---------- */
@@ -350,6 +451,7 @@
     const v = appVersion();
     $("aboutVersion").textContent = v ? "Version " + v : "";
     if (/^https:\/\//.test(SUPPORT_URL)) { $("supportLink").href = SUPPORT_URL; show("supportLink", true); }
+    wirePager();
     show("openPageBtn", !forced && tabId != null);
     $("openPageBtn").addEventListener("click", () => {
       chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") + "?tab=" + tabId });
@@ -359,17 +461,16 @@
     $("masterToggle").addEventListener("change", (e) => { settings.enabled = e.target.checked; save(); renderAll(); });
     $("turnOnBtn").addEventListener("click", (e) => {
       settings.enabled = true; save(); renderAll();
-      if (viaKeyboard(e)) $("masterToggle").focus();
+      if (viaKeyboard(e)) $("tab-home").focus();
     });
     [["addThemedBtn", false], ["addPlainBtn", true]].forEach(([id, plain]) => $(id).addEventListener("click", (e) => {
-      setTab(plain ? "tools" : "theme");
       addDomain(currentHost, plain);
-      if (viaKeyboard(e)) $("tab-" + activeTab).focus();
+      if (!plain) goTab("theme");
+      if (viaKeyboard(e)) $("tab-" + tab).focus();
     }));
 
-    $("tabs").addEventListener("keydown", onTabKeys);
-    tabButtons().forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
-    $("subBack").addEventListener("click", goBack);
+    $("subBack").addEventListener("click", closePage);
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape" && page) { e.preventDefault(); closePage(); } });
 
     $("addDomainBtn").addEventListener("click", () => {
       const host = $("addDomainInput").value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "").replace(/:\d+$/, "");
@@ -406,15 +507,10 @@
     document.documentElement.classList.toggle("page", !!forced);
     settings = await get();
     await Promise.all([P.theme.load(), loadPack()]);
-    const start = async () => {
-      // Before the first drawing, so nothing moves under the pointer. A page
-      // that doesn't answer isn't waited for.
-      await P.tools.load();
-      $("hostLabel").textContent = currentHost || "No Business Manager in this tab";
-      if (currentHost) $("hostLabel").title = currentHost;
+    const start = () => {
+      if (currentHost) { $("hereLabel").textContent = window.SFCCLABS.envShort(currentHost) || currentHost.split(".")[0]; $("hereLabel").title = currentHost; }
       wire(); P.theme.wire(); P.tools.wire();
-      renderAll();
-      P.theme.resume();
+      renderAll(); started = true;
       // From here on changes may move; what was already so doesn't.
       requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add("ready")));
       if (settings.rulePack && packStale()) checkPack();
@@ -436,8 +532,8 @@
   // For popup-theme.js (P.theme) and popup-labs.js (P.tools).
   const P = window.SFCCPOPUP = {
     get settings() { return settings; }, get host() { return currentHost; }, get tabId() { return tabId; },
-    ui, saveUI, paint, $, cfg, save, h, icon, show, toast, msg, plural, viaKeyboard, writeClipboard, sendToPage, NO_PAGE, leave,
-    pages, openPage, closePage, drawPage, focusKey, get page() { return page; },
+    ui, saveUI, paint, $, cfg, save, saveNow, h, icon, show, toast, msg, plural, viaKeyboard, writeClipboard, sendToPage, NO_PAGE, leave,
+    pages, openPage, closePage, drawPage, focusKey, goTab, get page() { return page; },
     appVersion, NEW_ISSUE_URL, renderDomainList, renderAll
   };
   document.addEventListener("DOMContentLoaded", boot);   // once the other two files have run

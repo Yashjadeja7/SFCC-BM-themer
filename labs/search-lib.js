@@ -361,11 +361,76 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return Math.min(0.16, 0.06 + 0.02 * (r.n || 1)) * Math.pow(0.5, days / 14);
   }
 
+  /* ---------- learned: which letters mean what ----------
+     Each time something is opened, the letters typed for it are counted. Next
+     time those letters, or the first few of them, bring it first. What counts is
+     its share of all that was opened for them, so one slip changes little and a
+     new habit wins from an old one: half of a count is gone in 30 days. */
+  const HALF = 30 * 864e5, LEARNED = 200;
+  const left = (e, now) => e.n * Math.pow(0.5, Math.max(0, now - e.at) / HALF);
+  // Only words for the command itself: anything else may be the new one's name.
+  function onlyNames(text, it) {
+    const c = COMMANDS.find((x) => x.id === it.id), own = c ? words(it.t).concat(words(c.noun), words(c.w), words(c.tail)) : [];
+    return words(text).every((w) => VERBS.has(w) || FILLER.has(w) || own.some((o) => o.startsWith(w)));
+  }
+  // The letters to keep, or "". Not what could be about a person or an order: an
+  // address, a long number that isn't the item's own, the name typed for something new.
+  function letters(text, it) {
+    const q = joined(text), own = joined(it.t) + " " + joined(it.id);
+    if (!q || q.length > 40 || /@/.test(text) || it.k === "cmd" && !onlyNames(text, it)) return "";
+    return (String(text).match(/\d{5,}/g) || []).every((d) => own.includes(d)) ? q : "";
+  }
+  function normalizeTyped(list) {
+    return (Array.isArray(list) ? list : []).filter((r) => r && kind(r.k) && typeof r.q === "string" && r.q && typeof r.id === "string" && typeof r.t === "string" && r.n > 0 && Number.isFinite(r.at)).map((r) => {
+      const o = { q: r.q.slice(0, 40), at: r.at, n: Math.min(99, r.n) };
+      KEEP.forEach((f) => { if (typeof r[f] === "string") o[f] = r[f].slice(0, 200); });
+      return o;
+    }).slice(0, LEARNED);
+  }
+  function learn(list, text, it, now, site) {
+    const l = normalizeTyped(list), q = letters(text, it), me = bare(it, site);
+    if (!q) return l;
+    const was = l.find((e) => e.q === q && sameItem(e, me)), o = Object.assign({ q, at: now, n: Math.round((was ? left(was, now) + 1 : 1) * 100) / 100 }, me);
+    // Full: what has faded most goes.
+    return normalizeTyped([o].concat(l.filter((e) => e !== was).sort((a, b) => left(b, now) - left(a, now))));
+  }
+  const unlearn = (list, it) => list.filter((e) => !sameItem(e, it));
+  // -> for each item that was opened for these letters, how likely it is: 0-1. Or null.
+  function habits(typed, text, now) {
+    const q = joined(text), by = new Map();
+    let all = 0;
+    if (q) for (const e of typed || []) {
+      // Fewer letters than last time; or more, and then the first ones weren't enough.
+      const like = e.q === q ? 1 : e.q.startsWith(q) ? 0.4 + 0.5 * q.length / e.q.length : e.q.length > 1 && q.startsWith(e.q) ? 0.5 : 0;
+      if (!like) continue;
+      const v = like * left(e, now), key = keyOf(e);
+      all += v; by.set(key, (by.get(key) || 0) + v);
+    }
+    by.forEach((v, key) => by.set(key, v / (all + 1)));
+    return by.size ? by : null;
+  }
+
+  // Nothing matches as words: then the letters in their order, from the start of
+  // a word and close together. "cstgrp" is Customer Groups.
+  function inOrder(it, q) {
+    const p = it._, t = p.tj;
+    let best = 0, at = 0;
+    for (const n of p.t) {
+      if (t[at] === q[0]) {
+        let i = at + 1, j = 1;
+        for (; i < t.length && j < q.length; i++) if (t[i] === q[j]) j++;
+        if (j === q.length && i - at <= 3 * q.length) best = Math.max(best, 0.25 + 0.2 * q.length / (i - at));
+      }
+      at += WORD[n].length;
+    }
+    return best;
+  }
+
   // All of a kind, with nothing typed, goes from A to Z, except where the order
   // says something: BM's menu, most used first, last found first.
   const AS_IS = { menu: 1, cmd: 1, product: 1, category: 1, content: 1, page: 1 };
   const ABC = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-  // items: everything known. o: { scope, app, recent, favs, now, per }; per: how
+  // items: everything known. o: { scope, app, recent, favs, typed, now, per }; per: how
   // many of a kind, 5 or, when only one kind is searched, 60.
   // -> { flat, sections: [{ key, name, items, total, k, fit }] }, best section first
   // within a fixed order: where you are now, commands, the rest of the menu,
@@ -381,7 +446,7 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
       return pack(list.length ? [{ key: o.scope, k: o.scope, name: kind(o.scope).name, items: list, total: pool.length }] : []);
     }
     const hits = [], recent = o.recent && o.recent.length ? new Map(o.recent.map((x) => [keyOf(x), x])) : null;
-    const favs = o.favs && o.favs.length ? new Set(o.favs.map(keyOf)) : null;
+    const favs = o.favs && o.favs.length ? new Set(o.favs.map(keyOf)) : null, habit = habits(o.typed, text, now);
     for (const it of pool) if (!it._) prep(it);       // first, so that every word has its number
     look(Q);
     const to = Q.q[0] === "switch" && Q.q.length > 1 ? look({ q: Q.q.slice(1), raw: Q.q.slice(1).join("") }) : null;
@@ -389,28 +454,31 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
       let s = it.k === "cmd" ? scoreCommand(it, Q) : score(it, Q);
       if (!s && to && it.k === "site") s = score(it, to);
       if (s < 0.2) continue;
-      const fit = s;                                  // how well it matches, without the nudges
+      const sure = habit && habit.get(keyOf(it)) || 0;
+      const fit = sure >= 0.5 ? Math.max(s, 0.75) : s;       // how well it matches, without the nudges
+      s += 0.85 * sure;
       s += (BASE[it.k] || 0) + Math.max(used(recent, it, now), favs && favs.has(keyOf(it)) ? 0.14 : 0);
       if (it.k === "menu" && o.app) s += it.app === o.app ? 0.12 : 0;
       if (it.old) s -= 0.2;
-      hits.push({ it, s, fit });
+      hits.push({ it, s, fit, known: sure >= 0.5 });
     }
+    if (!hits.length && Q.q.length === 1 && Q.raw.length > 2) for (const it of pool) { const s = inOrder(it, Q.raw); if (s) hits.push({ it, s, fit: s }); }
     hits.sort((a, b) => b.s - a.s || a.it.t.length - b.it.t.length || (a.it.t < b.it.t ? -1 : 1));
     // Weak matches (one letter off, only in the path) are noise next to good ones.
     const top = hits.length ? hits[0].s : 0, keep = hits.filter((h) => h.s > (top > 0.9 ? 0.45 : 0.2));
     const by = new Map();
     for (const h of keep) {
       const key = h.it.k === "menu" ? "menu:" + h.it.app : h.it.k;
-      if (!by.has(key)) by.set(key, { key, k: h.it.k, name: h.it.k === "menu" ? h.it.appName || "Menu" : kind(h.it.k).name, items: [], total: 0, best: h.s, fit: h.fit, app: h.it.app });
+      if (!by.has(key)) by.set(key, { key, k: h.it.k, name: h.it.k === "menu" ? h.it.appName || "Menu" : kind(h.it.k).name, items: [], total: 0, best: h.s, fit: h.fit, known: h.known, app: h.it.app });
       const sec = by.get(key);
       sec.total++;
       if (sec.items.length < per) sec.items.push(h.it);
     }
     const rank = (s) => s.k === "cmd" ? (Q.verb ? -2 : 1.5) : s.k === "menu" ? (s.app === o.app ? 0 : 1) : s.k === "tool" ? 1.2 : 2 + ORDER[s.k];
     const sections = [...by.values()].sort((a, b) => rank(a) - rank(b));
-    // An exact name or ID, wherever it is, beats the usual order.
+    // An exact name or ID, or what these letters usually mean, beats the usual order.
     if (sections.length > 1) {
-      const lead = sections.reduce((a, b) => b.best > a.best + 0.15 ? b : a);
+      const lead = sections.reduce((a, b) => b.best > a.best + (b.known ? 0 : 0.15) ? b : a);
       if (lead !== sections[0]) { sections.splice(sections.indexOf(lead), 1); sections.unshift(lead); }
     }
     return pack(sections);
@@ -451,7 +519,7 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
       .map((c, n) => ({ k: "cmd", n, id: c.id, t: "New " + c.noun, noun: c.noun, s: "", into: c.into, w: "create add make " + (c.w || "") }));
   }
   // Our own tools that open on the page: { logs: { items: [{ id, t, w }] }, … }.
-  const toolItems = (tools) => Object.entries(tools || {}).flatMap(([g, x]) => x.items.map((i) => ({ k: "tool", id: i.id, g, t: i.t, s: "", w: i.w || "" })));
+  const toolItems = (tools) => Object.entries(tools || {}).flatMap(([g, x]) => x.items.map((i) => ({ k: "tool", id: i.id, g, t: i.t, s: i.s || "", w: i.w || "" })));
   // BM's API gives names per language.
   function text(v) {
     if (v && typeof v === "object") v = v.default || Object.values(v).find((x) => typeof x === "string") || "";
@@ -536,12 +604,6 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return l.length < FAVS ? normalizeFavs(l.concat(me)) : null;
   }
 
-  // The few that fit in the popup: favourites first, but never only those.
-  function shortList(favs, recent, n) {
-    const mine = favs.slice(0, Math.max(0, n - Math.min(recent.length, Math.floor(n / 2))));
-    return mine.concat(recent).slice(0, n);
-  }
-
   // An answer that comes late goes below what's already there, so that Enter
   // or a click doesn't hit something else. before: the keys of the sections
   // on screen. Only when those were real matches: a guess gives way.
@@ -551,5 +613,5 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return before.map((k) => sections.find((s) => s.key === k)).filter(Boolean).concat(sections.filter((s) => !before.includes(s.key)));
   }
 
-  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, shortList, settle };
+  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, normalizeTyped, learn, unlearn, settle };
 })(typeof window !== "undefined" ? window : this);

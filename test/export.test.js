@@ -120,3 +120,18 @@ test("file names", () => {
   assert.equal(X.metaName(["A", "B", "C", "D"], t), "metadata-4-types-20261203-090507.xml");
   assert.equal(X.orderName(["00/01 é"], t), "order-00_01_e-20261203-090507.xml"); assert.equal(X.orderName(["1", "2"], t), "orders-2-20261203-090507.xml");
 });
+
+test("the filters above the list", () => {
+  const row = (type, custom, id, name, kind, at) => ({ t: { id: type, custom: !!custom }, a: { id, name, type: kind, at } });
+  const rows = [row("Product", 0, "giftWrap", "Gift wrap", "Yes or no", 50), row("Product", 0, "material", "Material", "List", 10), row("StoreEvent", 1, "startsAt", "Starts at", "Date and time", 40), row("StoreEvent", 1, "body", "", "HTML", 5)];
+  const ids = (f) => X.filter(rows, f).map((r) => r.a.id);
+  eq(ids({}), ["giftWrap", "material", "startsAt", "body"]);
+  eq(ids({ side: "system" }), ["giftWrap", "material"]);
+  eq(ids({ side: "custom", kind: "HTML" }), ["body"]);
+  eq(ids({ since: 40 }), ["giftWrap", "startsAt"]);
+  eq(ids({ q: " WRAP gift " }), ["giftWrap"]);
+  eq(ids({ q: "storeevent at" }), ["startsAt"]);
+  eq(ids({ ids: new Set(["material"]) }), ["material"]);
+  eq(ids({ not: new Set(["material", "body"]) }), ["giftWrap", "startsAt"]);
+  eq(X.kinds(rows), ["Date and time", "HTML", "List", "Yes or no"]);
+});

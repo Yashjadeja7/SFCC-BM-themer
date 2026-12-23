@@ -8,7 +8,7 @@ both welcome.
 BM has hundreds of screens and Salesforce changes them with every release, so this is the
 most useful kind of report.
 
-1. Open the screen, then the extension's popup, and go to **Theme → Scan page**.
+1. Open the screen, then the extension's popup, and go to **Theme → Fix a page that's hard to read → Scan page**.
 2. Click **Report**. It copies the scan result and suggested fix rules to your clipboard.
    It includes the BM release and the screen's pipeline name, but no host name, site id,
    query string or page text.
@@ -49,11 +49,10 @@ Where things live:
   fixes go here.
 - `content.js`: injects the style in every frame, the boot cache, smooth page changes,
   page scan and element picker.
-- `labs/`: the tools in the popup's *Tools* tab, one file each. `core.js` starts and stops
+- `labs/`: the tools, one file each. `core.js` starts and stops
   them; `lib.js` has the logic without side effects and the list of BM selectors.
-- `popup.html`, `popup.css`: the control panel. `popup.js` has the tabs, Settings and the
-  page that opens from a list; `popup-theme.js` the Theme tab and the theme editor;
-  `popup-labs.js` the Tools tab.
+- `popup.html`, `popup.css`: the popup. `popup.js` has its pages and Settings; `popup-theme.js` the
+  Theme page and the theme editor; `popup-labs.js` the Home page and the tools.
 - `test/`: `node --test` checks the logic. Node 20 or later, nothing to install.
 - [`docs/bm-notes.md`](docs/bm-notes.md): what we know about how BM behaves.
 
@@ -61,8 +60,8 @@ Where things live:
 
 - Keep each pull request to one change, and describe how you tested it (BM screen, light or
   dark mode, which theme).
-- Test on a **sandbox or development** instance. The extension is cosmetic only, but please
-  don't test against production.
+- Test on a **sandbox or development** instance. Two tools can change things there (*Product
+  images* and *Files*), so please don't test against production.
 - Match the existing style: plain JavaScript, no frameworks, 2-space indentation.
 - New colours should come from the theme (`fg`, `bg2`, `linkColor`, ...) rather than fixed
   values, so every preset keeps working.

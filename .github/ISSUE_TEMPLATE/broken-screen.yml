@@ -24,7 +24,7 @@ body:
     id: report
     attributes:
       label: Scan report
-      description: In the popup, open Theme > Scan page, click Report and paste the result here.
+      description: In the popup, open Theme > Fix a page that's hard to read > Scan page, click Report and paste the result here.
       render: text
   - type: textarea
     id: details
@@ -37,5 +37,5 @@ body:
     id: version
     attributes:
       label: Extension version
-      description: Shown at the bottom of the popup's Settings tab.
+      description: Shown at the bottom of the popup's Settings.
       placeholder: "2.2.0"

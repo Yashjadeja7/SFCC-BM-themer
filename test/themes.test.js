@@ -83,6 +83,64 @@ test("the page has a colour for light and one for dark", () => {
   assert.equal(E.partOf(E.withPart(old, "content", "#ffffff"), "content").color, "#ffffff");
 });
 
+test("a theme made in light mode fits dark mode, and the other way round", () => {
+  const base = E.normalizeTheme(E.PRESETS[2]), LIGHT = ["#ffffff", "#fbf6e6", "#eaf1fa", "#e4e6e9", "#ffd1dc"], DEEP = ["#000000", "#16263a", "#241517", "#2a2e33"];
+  const inMode = (t, mode) => Object.assign({}, t, { mode });
+  for (const key of ["content", "card", "rail", "menu"]) {
+    for (const c of LIGHT) {
+      const t = E.withPart(inMode(base, "light"), key, c), night = E.partOf(inMode(t, "dark"), key);
+      assert.equal(E.partOf(t, key).color, c);
+      assert.ok(E.contrast("#ffffff", night.color) >= 8, key + " " + c + " in dark: " + night.color);
+      assert.ok(E.adapted(inMode(t, "dark"), key) && !E.adapted(t, key));
+    }
+    for (const c of DEEP) {
+      const t = E.withPart(inMode(base, "dark"), key, c), day = E.partOf(inMode(t, "light"), key);
+      assert.equal(E.partOf(t, key).color, c);
+      assert.ok(E.contrast("#181818", day.color) >= 11, key + " " + c + " in light: " + day.color);
+    }
+  }
+  // cards still stand out from the page
+  const both = E.withPart(E.withPart(base, "content", "#fbf6e6"), "card", "#ffffff");
+  assert.ok(E.contrast(E.partOf(inMode(both, "dark"), "content").color, E.partOf(inMode(both, "dark"), "card").color) > 1.08);
+  // a dark menu on a light page is a choice: it stays dark in dark mode
+  assert.equal(E.partOf(inMode(E.withPart(base, "menu", "#12395b"), "dark"), "menu").color, "#12395b");
+  // the header: strong colours work in both modes, a white one doesn't
+  assert.equal(E.partOf(inMode(E.withPart(base, "header", "#f0b429"), "dark"), "header").color, "#f0b429");
+  assert.ok(E.contrast("#ffffff", E.partOf(inMode(E.withPart(base, "header", "#ffffff"), "dark"), "header").color) > 10);
+  assert.ok(E.contrast("#1c1f23", E.partOf(inMode(E.withPart(base, "button", "#17191c"), "dark"), "button").color) > 8, "a black button on a dark card");
+});
+
+test("a colour chosen in the other mode stays, the rest follows", () => {
+  const t = E.normalizeTheme(E.PRESETS[2]), mode = (x, m) => Object.assign({}, x, { mode: m });
+  let x = E.withPart(mode(t, "light"), "card", "#fbf6e6");
+  const first = E.partOf(mode(x, "dark"), "card").color;
+  x = E.withPart(x, "card", "#eaf1fa");
+  assert.notEqual(E.partOf(mode(x, "dark"), "card").color, first, "not chosen: it follows");
+  x = E.withPart(mode(x, "dark"), "card", "#241517");
+  assert.equal(E.partOf(mode(x, "light"), "card").color, "#eaf1fa");
+  x = E.withPart(mode(x, "light"), "card", "#ffffff");
+  assert.equal(E.partOf(mode(x, "dark"), "card").color, "#241517", "chosen: it stays");
+  x = E.withPart(x, "card", null);
+  for (const m of ["light", "dark"]) assert.equal(E.partOf(mode(x, m), "card").own, false, "automatic again, in both");
+  assert.deepEqual(E.normalizeTheme(x), x, "nothing lost in storage");
+  assert.ok(E.sameLook(E.normalizeCustom(JSON.parse(JSON.stringify(x))), x));
+});
+
+test("older themes have one colour for both modes: the other one is made for them", () => {
+  const sections = { card: { on: true, color: "#ffffff" }, menu: { on: true, color: "#ffffff" } };
+  const light = E.normalizeTheme({ mode: "dark", sections }, "light");
+  assert.ok(E.contrast("#ffffff", E.partOf(light, "card").color) > 9);
+  assert.equal(E.partOf(Object.assign({}, light, { mode: "light" }), "card").color, "#ffffff");
+  // made in dark mode, now shown in light, on a BM that uses it
+  const night = { id: "n1", name: "Night", mode: "dark", sections: { card: { on: true, color: "#1b2836" } } };
+  const s = settings({ customThemes: [night], domains: { [HOST]: { presetId: "n1", theme: Object.assign({}, night, { mode: "light" }) } } });
+  const t = s.domains[HOST].theme;
+  assert.ok(E.contrast("#181818", E.partOf(t, "card").color) > 12, "light in light mode");
+  assert.equal(E.partOf(Object.assign({}, t, { mode: "dark" }), "card").color, "#1b2836");
+  assert.ok(E.sameLook(t, s.customThemes[0]));
+  assert.deepEqual(E.normalizeSettings(s).settings, s, "once, not at every start");
+});
+
 test("header: one colour, two, or none", () => {
   const t = E.normalizeTheme(E.PRESETS[2]);
   const two = E.withPart(t, "header", "#112233", "#445566");
@@ -104,4 +162,20 @@ test("share code: your own themes, and nothing else", () => {
   assert.equal(to.customThemes[1].name, "Night shift 2");
   assert.ok(E.sameLook(to.customThemes[1], s.customThemes[0]));
   assert.equal(E.importConfig(to, "hello").ok, false);
+});
+
+test("the popup is readable in the colours of any theme", () => {
+  const own = ["#ffffff", "#000000", "#ffff00", "#00ff66", "#ff00aa", "#808080", "#377adc"].map((accent) => ({ name: accent, accent }));
+  for (const p of E.PRESETS.concat(own)) for (const dark of [false, true]) {
+    const v = E.popupColors(E.normalizeTheme(p), dark), fg = dark ? "#eceef0" : "#14171c";
+    const least = (a, b, n) => assert.ok(E.contrast(a, b) >= n, p.name + (dark ? ", dark: " : ", light: ") + a + " on " + b + " is under " + n);
+    for (const bg of ["--bg", "--card"]) {
+      least(fg, v[bg], 7);
+      for (const k of ["--mut", "--accent"]) least(v[k], v[bg], 4.49);
+      for (const k of ["--fill", "--line-strong"]) least(v[k], v[bg], 2.99);
+    }
+    least(fg, v["--card-hover"], 7); least(fg, v["--accent-soft"], 4.5);
+    least(v["--accent"], v["--accent-soft"], 3);
+    least(v["--on-fill"], v["--fill"], 4.5); least(v["--on-fill"], v["--fill-hover"], 4.5);
+  }
 });

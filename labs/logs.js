@@ -5,17 +5,17 @@
      Errors   from all log files together, the same error once, new ones first;
      Jobs     every job by its last run, failed ones first, with the run's
               steps, its log and the Impex files that changed while it ran;
-     Files    everything in Impex, newest first.
+     Files    BM's folders, in files.js.
 
-   It only reads: BM's folders over WebDAV and its list of job runs, with the
-   user's own session. Nothing that's read is stored on disk; what is kept is
+   Errors and Jobs only read: BM's folders over WebDAV and its list of job runs,
+   with the user's own session. Nothing that's read is stored on disk; what is kept is
    the time of the newest error you saw. While the drawer is open it looks again
    every ten seconds, but not when you've been away for five minutes, so it
    doesn't hold off BM's logout. The part without a page is in logs-lib.js. */
 (function () {
   "use strict";
   const L = window.SFCCLABS;
-  if (!L || !L.register || !L.logs || !L.api) return;
+  if (!L || !L.register || !L.logs || !L.api || !L.filesView) return;
   const G = L.logs, MIN = 60e3, HOUR = 60 * MIN, DATA = "data/v99_9/", enc = encodeURIComponent;
   const isKey = (e) => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === "KeyJ";
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -129,7 +129,6 @@
     .lg-run i { width: 12px; border-radius: 2px 2px 0 0; background: var(--mut); opacity: .6; }
     .lg-run.f i { background: var(--bad); opacity: 1; }
     .lg-run[aria-pressed=true] { background: var(--tint); box-shadow: inset 0 -2px 0 var(--acc); }
-    .lg-dirs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 18px; }
     @media (max-width: 760px) { .lg-main { grid-template-columns: 1fr; grid-template-rows: 45% 55%; } .lg-list { border-right: 0; border-bottom: 1px solid var(--line); } .lg-say { display: none; } .lg-when { grid-template-columns: 1fr; } .lg-axis { grid-column: 1; } }
   `;
 
@@ -377,13 +376,11 @@
       }
 
       /* ---------- files ---------- */
-      const F = { list: null, at: 0, asking: null, dir: "", logs: null };      // dir: "" all of Impex, "Impex/src/feeds/", or "Logs/"
+      // All of Impex, for what changed during a job and for finding a file.
+      const F = { list: null, at: 0, asking: null };
       const files = (again) => !again && F.list ? Promise.resolve(F.list) : F.asking = F.asking || L.dav.list("Impex/", true, signal)
         .then((l) => { F.at = Date.now(); return F.list = l.filter((f) => !f.dir).sort((a, b) => b.at - a.at); }).finally(() => { F.asking = null; });
-      const loadFiles = () => load("files", async () => {
-        if (F.dir === "Logs/") F.logs = (await L.dav.list("Logs/", false, signal)).filter((f) => !f.dir).sort((a, b) => b.at - a.at); else await files(true);
-      }, F.dir === "Logs/" ? "the log files" : "Impex");
-      const TAIL = 200e3, FOLDERS = [["Impex/", "Impex"], ["Logs/", "Logs"], ["Temp/", "Temp"], ["Catalogs/", "Catalogs"], ["Libraries/", "Libraries"], ["Static/", "Static"], ["Cartridges/", "Cartridges"], ["Realmdata/", "Realm data"], ["Securitylogs/", "Security logs"]];
+      const TAIL = 200e3;
       async function tail(path) {
         const dir = path.split("/").slice(0, -1).join("/") + "/", name = path.split("/").pop();
         const f = path.startsWith("Impex/") && (F.list || []).find((x) => x.path === path) || (await L.dav.list(dir, false, signal)).find((x) => x.name === name);
@@ -392,43 +389,8 @@
         const from = Math.max(0, f.size - TAIL), r = await L.dav.read(path, from, f.size, signal);
         return { text: from && !r.whole ? r.text.slice(r.text.indexOf("\n") + 1) : r.text.slice(-TAIL), cut: from > 0 };
       }
-      function fileRows() {
-        const logs = F.dir === "Logs/", all = (logs ? F.logs : F.list) || [], list = all.filter((f) => f.path.startsWith(F.dir) && (!q.files || G.has(q.files, [f.path]))), out = [];
-        let was = "";
-        list.slice(0, 300).forEach((f) => { const d = day(f.at); if (d !== was) out.push({ head: was = d }); out.push({ key: f.path, f, t: f.at, short: true, title: f.name, sub: logs ? "" : f.path.split("/").slice(1, -1).join(" / "), side: G.size(f.size) }); });
-        folderList();
-        if (list.length > 300) out.push({ head: "The newest 300 of " + list.length + ". Type to find others." });
-        return { rows: out, count: 0, none: q.files && all.length ? "No file matches “" + q.files + "”." : logs ? F.logs ? "No log files." : "" : F.at ? F.dir ? "This folder is empty." : "Impex is empty." : "" };
-      }
-      // Impex, then its folders with how many files are in each, then the logs.
-      function folderList() {
-        const n = new Map([["", (F.list || []).length]]);
-        (F.list || []).forEach((f) => { const p = f.path.split("/"); for (let i = 2; i < p.length && i < 5; i++) { const d = p.slice(0, i).join("/") + "/"; n.set(d, (n.get(d) || 0) + 1); } });
-        if (F.dir && F.dir !== "Logs/" && !n.has(F.dir)) n.set(F.dir, 0);
-        const list = [...n.keys()].sort().slice(0, 200).concat("Logs/"), key = list.map((d) => d + n.get(d)).join("|") + F.dir;
-        if (els.dir.dataset.is === key) return;
-        els.dir.dataset.is = key;
-        els.dir.replaceChildren(...list.map((d) => { const o = h("option", "", d === "Logs/" ? "Log files" : (d ? "\u2003".repeat(d.split("/").length - 3) + d.split("/").slice(-2)[0] : "Impex") + (n.get(d) ? " (" + n.get(d) + ")" : "")); o.value = d; o.selected = d === F.dir; return o; }));
-      }
-      function fileDetail(d, r) {
-        const f = r.f, when = h("span", "", stamp(f.at, true)), path = (f.path.startsWith("Impex/") ? "IMPEX/" : "LOGS/") + f.path.split("/").slice(1).join("/"); when.title = gmt(f.at);
-        const get = link("Download", L.dav.url(f.path)); get.download = f.name;
-        d.el.append(h("h2", "", f.name), facts([["Changed", when], ["Size", G.size(f.size)], ["Path", h("span", "lg-code", path)]]),
-          bar([get, action("Copy path", (b) => copy(path, b)), link("Open folder", L.dav.url(f.path.split("/").slice(0, -1).join("/") + "/"), true)]));
-        if (!/\.(xml|csv|tsv|txt|log|json|properties|html?|xsd|md)$/i.test(f.name) || !f.size) return;
-        const part = h("div"); d.el.append(part);
-        const isLog = /\.log$/i.test(f.name), n = 60e3;
-        (isLog ? tail(f.path) : L.dav.read(f.path, 0, Math.min(f.size, n), signal).then((x) => ({ text: x.text.slice(0, n), cut: f.size > n }))).then((x) => {
-          if (!part.isConnected) return;
-          if (x.cut) part.append(h("p", "mut", isLog ? "The last " + G.size(TAIL) + "." : "The first " + G.size(n) + "."));
-          part.append(pre(x.text.split("\n")));
-        }, (e) => { if (part.isConnected) part.append(h("p", "mut", why(e, "this file"))); });
-      }
-      function folders(el) {
-        const t = h("div", "lg-dirs");
-        FOLDERS.forEach(([p, name]) => { const a = link(name, L.dav.url(p), true); a.className = "lg-link"; t.append(a); });
-        el.append(h("p", "mut", "Choose a file to see what's in it, or open one of BM's folders in a new tab."), t);
-      }
+      const fv = L.filesView({ signal, host: ctx.host, files, known: () => F.list, tail, why, stamp, gmt, clean: (t) => clean(t), pre: (l) => pre(l), facts: (l) => facts(l), copy: (t, b) => copy(t, b),
+        at: (name) => { VIEWS.files.find = name; if (view === "files" && els.find) { els.find.value = q.files = ""; findName(); } }, changed: () => { if (F.list) files(true).then(() => fv.draw(), () => {}); } });
 
       /* ---------- pieces ---------- */
       const priv = () => !!(ctx.settings.labs.privacy && ctx.state.privacy);
@@ -453,20 +415,22 @@
       }
 
       /* ---------- the drawer ---------- */
-      const VIEWS = { errors: { rows: errorRows, detail: errorDetail, load: loadErrors, find: "Filter errors" }, jobs: { rows: jobRows, detail: jobDetail, load: loadJobs, find: "Find a job" }, files: { rows: fileRows, detail: fileDetail, load: loadFiles, find: "Find a file" } };
+      const VIEWS = { errors: { rows: errorRows, detail: errorDetail, load: loadErrors, find: "Filter errors" }, jobs: { rows: jobRows, detail: jobDetail, load: loadJobs, find: "Find a job" }, files: { load: () => load("files", fv.load, "BM's folders"), find: "Find a file in Impex" } };
       function draw() {
         if (!box) return;
+        const inFiles = view === "files", n = errorRows().count;
+        els.main.classList.toggle("files", inFiles);
+        els.tabs.forEach((b) => { const on = b.dataset.v === view; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+        els.count.textContent = n ? String(n) : ""; els.count.hidden = !n; els.count.title = n + " new";
+        els.hours.hidden = els.warn.hidden = view !== "errors";
+        if (inFiles) { els.main.classList.remove("solo"); els.when.hidden = true; fv.draw(); say(); return; }
         const v = VIEWS[view], got = v.rows();
         rows = got.rows.filter((r) => r.key);
-        // The top one is what people came for. Files: the folders are there first.
-        if (view !== "files" && rows.length && (!sel[view] || !busy[view] && !rows.some((r) => r.key === sel[view]))) sel[view] = rows[0].key;
+        // The top one is what people came for.
+        if (rows.length && (!sel[view] || !busy[view] && !rows.some((r) => r.key === sel[view]))) sel[view] = rows[0].key;
         const cur = rows.find((r) => r.key === sel[view]);
-        els.main.classList.toggle("solo", !rows.length && view !== "files");
+        els.main.classList.toggle("solo", !rows.length);
         whenRow(got, cur && cur.g ? cur.g.key : "");
-        els.tabs.forEach((b) => { const on = b.dataset.v === view; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
-        const n = view === "errors" ? got.count : errorRows().count;
-        els.count.textContent = n ? String(n) : ""; els.count.hidden = !n; els.count.title = n + " new";
-        els.hours.hidden = els.warn.hidden = view !== "errors"; els.dir.hidden = view !== "files";
         const now = JSON.stringify([view, q[view], got.none, trouble[view], got.rows.map((r) => r.head || [r.key, r.t && ago(r.t), r.title, r.sub, r.side, r.past]), busy[view] && !rows.length]);
         if (now !== drawn) {
           drawn = now;
@@ -506,7 +470,7 @@
           if (!box || last !== d) return;
           els.detail.replaceChildren();
           const cur = rows.find((x) => view + x.key === d.key);
-          if (cur) VIEWS[view].detail(d, cur); else if (view === "files") folders(els.detail);
+          if (cur) VIEWS[view].detail(d, cur);
         };
         d.draw();
         els.detail.scrollTop = top;
@@ -528,21 +492,23 @@
         if (!box) return;
         const t = trouble[view];
         els.say.classList.toggle("bad", !!t);
-        els.say.textContent = t && rows.length ? t : away ? "Paused while you're away" : busy[view] && !rows.length ? "" : note || "";
+        els.say.textContent = t && rows.length && view !== "files" ? t : away ? "Paused while you're away" : note || "";
       }
+      function findName() { els.find.placeholder = VIEWS[view].find; els.find.setAttribute("aria-label", VIEWS[view].find); }
       function go(v, key) {
         view = v; note = null;
-        if (key) { sel[v] = key; if (v === "files") { F.dir = ""; q.files = F.list && !F.list.slice(0, 300).some((f) => f.path === key) ? key.split("/").pop() : ""; } else if (!(v === "errors")) q[v] = ""; if (v === "errors") E.slot = 0; }
+        if (key) { sel[v] = key; if (v === "errors") E.slot = 0; else q[v] = ""; }
         try { sessionStorage.setItem(OPEN, v); } catch (e) {}
-        els.find.value = q[v]; els.find.placeholder = VIEWS[v].find; els.find.setAttribute("aria-label", VIEWS[v].find);
-        drawn = detailOf = ""; els.list.scrollTop = 0;
+        els.find.value = q[v]; findName();
+        drawn = detailOf = ""; els.list.scrollTop = 0; if (v === "files") rows = [];
         draw();
+        if (v === "files" && key) { fv.show(key); return; }
         const e = mark(); if (e) e.scrollIntoView({ block: "center" });
         VIEWS[v].load();
       }
       function build() {
         const ui = ctx.ui;
-        style = style || ui.css(STYLE);
+        style = style || ui.css(STYLE + L.filesView.STYLE);
         box = h("section", "lg"); box.setAttribute("aria-label", "Logs, jobs and files");
         const grip = h("div", "lg-grip"), top = h("div", "lg-bar"), tabs = h("div", "lg-tabs"), main = h("div", "lg-main");
         els = {};
@@ -553,11 +519,10 @@
         tabs.addEventListener("keydown", (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; const i = (TABS.findIndex((t) => t[0] === view) + d + TABS.length) % TABS.length; go(TABS[i][0]); els.tabs[i].focus(); });
         els.find = h("input"); els.find.type = "text"; els.find.spellcheck = false; els.find.autocomplete = "off"; els.find.maxLength = 120;
         const find = h("div", "lg-find"); find.innerHTML = LENS; find.append(els.find);
-        els.find.addEventListener("input", () => { q[view] = els.find.value.trim(); els.list.scrollTop = 0; draw(); });
+        els.find.addEventListener("input", () => { q[view] = els.find.value.trim(); if (view === "files") { fv.find(q.files); return; } els.list.scrollTop = 0; draw(); });
         els.hours = h("select"); els.hours.setAttribute("aria-label", "How far back");
         [[1, "Last hour"], [24, "Last 24 hours"], [72, "Last 3 days"]].forEach(([n, t]) => { const o = h("option", "", t); o.value = n; o.selected = n === E.hours; els.hours.append(o); });
         els.hours.addEventListener("change", () => { E.hours = +els.hours.value; E.slot = 0; draw(); loadErrors(); });
-        els.dir = h("select"); els.dir.setAttribute("aria-label", "Folder"); els.dir.addEventListener("change", () => { F.dir = els.dir.value; sel.files = ""; els.list.scrollTop = 0; draw(); loadFiles(); });
         els.when = h("div", "lg-when"); els.whenSay = h("p"); els.bars = h("div", "lg-bars"); els.axis = h("div", "lg-axis"); els.when.append(els.whenSay, els.bars, els.axis); els.when.hidden = true;
         els.bars.tabIndex = 0; els.bars.setAttribute("role", "group"); els.bars.setAttribute("aria-label", "When it happened. Left and right arrows go through the bars, Enter lists one of them only."); els.whenSay.setAttribute("aria-live", "polite");
         let on = -1;
@@ -574,12 +539,14 @@
         els.warn = h("label"); const w = h("input"); w.type = "checkbox"; w.checked = E.warn; w.addEventListener("change", () => { E.warn = w.checked; draw(); loadErrors(); }); els.warn.append(w, "Warnings too");
         els.say = h("span", "lg-say"); els.say.setAttribute("role", "status");
         const x = h("button", "lg-x"); x.innerHTML = CROSS; x.type = "button"; x.title = "Close (Esc)"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", close);
-        top.append(tabs, find, els.hours, els.warn, els.dir, els.say, x);
+        top.append(tabs, find, els.hours, els.warn, els.say, x);
         els.list = h("div", "lg-list"); els.list.tabIndex = 0; els.list.setAttribute("role", "listbox"); els.list.setAttribute("aria-label", "Results");
         els.list.addEventListener("click", (e) => { const r = e.target.closest(".lg-r"); if (r) pick(r.dataset.key); });
         els.detail = h("div", "lg-detail"); els.detail.tabIndex = 0;
-        els.main = main; main.append(els.list, els.detail);
+        els.main = main; main.append(els.list, els.detail, fv.mount());
         box.append(grip, top, els.when, main);
+        // A file dropped next to the folders: the browser would open it and leave BM.
+        ["dragover", "drop"].forEach((t) => box.addEventListener(t, (e) => { if (![...e.dataTransfer.types].includes("Files")) return; e.preventDefault(); e.dataTransfer.dropEffect = "none"; }));
         // BM's and other extensions' shortcuts stay out of it.
         ["keydown", "keyup", "keypress"].forEach((t) => box.addEventListener(t, (e) => { if (t === "keydown") key(e); e.stopPropagation(); }));
         size(ctx.state.logsHeight || Math.round(innerHeight * 0.58));
@@ -598,11 +565,15 @@
       function lift() { const d = ctx.ui.dock; d.style.bottom = box && box.isConnected ? box.offsetHeight + 10 + "px" : ""; }
       function key(e) {
         if (e.isComposing) return;
-        const inList = e.target === els.list || e.target === els.find;
-        if (e.key === "Escape") { if (e.target === els.find && els.find.value) { els.find.value = q[view] = ""; draw(); } else close(); }
+        const inList = view !== "files" && (e.target === els.list || e.target === els.find);
+        if (view === "files") {
+          if (e.target === els.find && e.key === "ArrowDown") e.fromFind = true;
+          if (fv.key(e)) { e.preventDefault(); return; }
+        }
+        if (e.key === "Escape") { if (els.find.value && (e.target === els.find || view === "files")) { els.find.value = q[view] = ""; if (view === "files") fv.find(""); else draw(); } else close(); }
         else if (inList && e.key === "ArrowDown") step(1);
         else if (inList && e.key === "ArrowUp") step(-1);
-        else if (e.target === els.find && e.key === "Enter") { if (!rows.some((r) => r.key === sel[view])) step(1); }
+        else if (inList && e.target === els.find && e.key === "Enter") { if (!rows.some((r) => r.key === sel[view])) step(1); }
         else return;
         e.preventDefault();
       }
@@ -626,6 +597,7 @@
       }
       function close() {
         if (!box) return;
+        if (fv.busy()) { note = "Still uploading. You can close this when it's done."; say(); return; }
         clearInterval(timer); timer = 0;
         box.remove(); box = null; last = null;
         try { sessionStorage.removeItem(OPEN); } catch (e) {}
@@ -650,7 +622,7 @@
         if (!chip) return;
         chip.hidden = !!box; chip.style.display = box ? "none" : "";
         const job = thisJob();
-        chip.replaceChildren(job ? "Runs of this job" : importScreen() ? "Impex files" : "Logs");
+        chip.replaceChildren(job ? "Runs of this job" : importScreen() ? "Files" : "Logs");
         if (fresh && !job) { const n = h("span", "", fresh === 1 ? "1 new error" : fresh + " new errors"); n.style.color = "var(--bad)"; chip.append(n); }
       }
       // Anything new since you last looked? Once when a page opens, and not
@@ -666,8 +638,10 @@
         L.mem.set(CHECK, { at: Date.now(), n });
         if (!signal.aborted && !box) { fresh = n; name(); }
       }
+      // Leaving the page in the middle of an upload would cut it off.
+      window.addEventListener("beforeunload", (e) => { if (fv.busy()) { e.preventDefault(); e.returnValue = ""; } }, { signal });
       ctx.ready(() => {
-        chip = h("button", "chip"); chip.type = "button"; chip.title = "Logs, jobs and files (" + (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl+") + "J)";
+        chip = h("button", "chip"); chip.type = "button"; chip.title = "Logs, jobs and files (" + L.keyText("logs") + ")";
         chip.addEventListener("click", () => open());
         ctx.ui.dock.append(chip); name();
         window.addEventListener("hashchange", name, { signal });
@@ -680,12 +654,13 @@
         if (box) close(); else open();
       }, { capture: true, signal });
       L.tools.logs = { open, items: [
-        { id: "errors", t: "New errors in the logs", w: "log exception warning trace" },
+        { id: "errors", t: "New errors in the logs", s: L.keyText("logs"), w: "log exception warning trace" },
         { id: "jobs", t: "Job runs and their logs", w: "failed history execution log" },
-        { id: "files", t: "Files in Impex", w: "webdav folder import export xml feed download" }] };
+        { id: "files", t: "BM's folders and files", w: "webdav impex folder import export xml feed download upload drag drop cartridge catalog temp" }] };
 
       return {
         update(c) { ctx = c; name(); },
+        busy: () => fv.busy() || !!box && fv.waiting(),
         stop() { clearInterval(timer); if (box) { box.remove(); box = null; } lift(); if (chip) chip.remove(); if (style) style.remove(); delete L.tools.logs; },
         ask(msg) { if (msg.type === "open") { open(); return { ok: true }; } return { ok: false }; }
       };
