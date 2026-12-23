@@ -71,6 +71,14 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 
 - A word that should find something in the search: one line in `SAME` (general)
   or `ALSO` (a menu entry) in `labs/search-lib.js`.
+- A new tool: one entry in `EXPERIMENTS` in `labs/lib.js` (its `group` is where the
+  popup lists it), its id in `LAB_IDS` in `shared.js`, and its icon, short name and
+  what its page in the popup says in `TOOLS` in `popup-labs.js`.
+- The popup takes its bar and main colour from the BM's theme (`look()` in
+  `popup-theme.js`). In `popup.css` use the variables, never a colour of your own.
+- A new built-in theme: one line in `PRESETS` in `shared.js`, for light and dark.
+  `test/themes.test.js` checks that it's readable. Never reuse an old id
+  (`OLD_PRESETS`): people's BMs still point at them.
 - A new command: one entry in `COMMANDS` there. Check on a real BM that the
   form's required fields can be typed in, not only that it opens.
 - A new kind of record: `KINDS`, `RECORD` and `address` there, then `LISTS`

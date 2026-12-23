@@ -268,3 +268,12 @@ test("our own tools can be opened from the search", () => {
   eq(["logs", "impex", "webdav", "product images", "photos"].map(first), ["errors", "files", "files", "images", "images"]);
   eq(S.toolItems(undefined), []);
 });
+
+test("the popup's short list: favourites first, but never only those", () => {
+  const l = (p, n) => Array.from({ length: n }, (_, i) => p + i);
+  assert.deepEqual(S.shortList([], [], 4), []);
+  assert.deepEqual(S.shortList(l("f", 6), l("r", 6), 4), ["f0", "f1", "r0", "r1"]);
+  assert.deepEqual(S.shortList(l("f", 6), l("r", 1), 4), ["f0", "f1", "f2", "r0"]);
+  assert.deepEqual(S.shortList(l("f", 6), [], 4), ["f0", "f1", "f2", "f3"]);
+  assert.deepEqual(S.shortList(l("f", 1), l("r", 6), 4), ["f0", "r0", "r1", "r2"]);
+});

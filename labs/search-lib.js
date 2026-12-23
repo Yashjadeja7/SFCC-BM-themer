@@ -536,6 +536,12 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return l.length < FAVS ? normalizeFavs(l.concat(me)) : null;
   }
 
+  // The few that fit in the popup: favourites first, but never only those.
+  function shortList(favs, recent, n) {
+    const mine = favs.slice(0, Math.max(0, n - Math.min(recent.length, Math.floor(n / 2))));
+    return mine.concat(recent).slice(0, n);
+  }
+
   // An answer that comes late goes below what's already there, so that Enter
   // or a click doesn't hit something else. before: the keys of the sections
   // on screen. Only when those were real matches: a guess gives way.
@@ -545,5 +551,5 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return before.map((k) => sections.find((s) => s.key === k)).filter(Boolean).concat(sections.filter((s) => !before.includes(s.key)));
   }
 
-  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, settle };
+  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, shortList, settle };
 })(typeof window !== "undefined" ? window : this);

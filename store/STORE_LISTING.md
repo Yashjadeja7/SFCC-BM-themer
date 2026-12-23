@@ -46,7 +46,7 @@ FIND A FIELD
 DARK MODE AND THEMES
 • Dark mode for the modern (SLDS 2 / BM 26.x) screens and the older legacy screens.
 • Give each sandbox, development, staging or production BM its own colour, so you always know where you are.
-• 20 built-in themes, or build your own and share it with your team as a short code.
+• 12 built-in themes, each made for light and dark, or build your own and share it with your team as a short code.
 
 NO MORE WHITE FLASH
 • Business Manager reloads the whole page on every click. BM Companion opens every screen already themed, fades from the old page to the new one, and shows a thin loading bar while BM works.

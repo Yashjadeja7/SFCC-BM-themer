@@ -4,7 +4,7 @@
 changed Business Manager screen can be fixed for everyone without a new release:
 colours (`rules`) and the places our tools look for (`parts`).
 
-- Users turn it on in the popup under **Fix → Rule updates**.
+- Users turn it on in the popup under **Settings → Rule updates**.
   It is off by default.
 - When on, the popup downloads
   `https://raw.githubusercontent.com/Yashjadeja7/SFCC-BM-themer/main/rules/rules.json`
@@ -31,7 +31,7 @@ colours (`rules`) and the places our tools look for (`parts`).
 The tools find things in BM's pages with the CSS selectors listed as `BM_PARTS`
 in [`labs/lib.js`](../labs/lib.js). `parts` replaces one by its name. Unknown
 names are ignored and selectors are checked like `s` below. A selector someone
-typed in their own popup (**Fix → When BM changes**) wins over this file.
+typed in their own popup (**Settings → When BM changes**) wins over this file.
 
 Leave `parts` out when nothing is broken, and put the same selector in
 `BM_PARTS` for the next release. Versions before 3.0.0 ignore `parts`.
@@ -70,7 +70,7 @@ tampered with.
 
 ## Adding a rule
 
-1. On the broken BM screen, open the popup → **Fix** → **Scan page** → **Report**.
+1. On the broken BM screen, open the popup → **Theme** → **Scan page** → **Report**.
    The report lists the spots plus suggested rules in this format. It contains
    no host name, site id or query string.
 2. Paste the report into a GitHub issue, or add the suggested rules here in a PR.

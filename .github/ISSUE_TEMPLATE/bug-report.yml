@@ -20,7 +20,7 @@ body:
     id: version
     attributes:
       label: Extension version
-      description: Shown at the bottom of the popup's Domains tab.
+      description: Shown at the bottom of the popup's Settings tab.
       placeholder: "2.2.0"
     validations:
       required: true

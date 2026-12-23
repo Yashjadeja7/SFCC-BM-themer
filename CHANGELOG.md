@@ -3,6 +3,38 @@
 All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **A new popup, built around the tools.** The first screen has the search, your
+  favourites and what you opened last, *Logs*, *Images* and *Export* in one click (no need
+  to switch them on first), and a switch each for *Privacy blur*, *Dark mode* and the
+  smaller tools. *Theme* and *Settings* are tabs next to it. Every tool has a page of its
+  own with its shortcuts and options.
+- **The popup wears the colours of the BM you're in**, light or dark, so you see at a glance
+  which one it is. The popup grows with Chrome's font size, and *Open in a tab* (under
+  Settings) gives it more room.
+- **New built-in themes.** Twelve, each made for light and for dark and checked for
+  readable text: Classic, Ink, Harbor, Lagoon, Pine, Saffron, Ember, Cherry, Berry, Iris,
+  Nord and Solarized. They replace the 20 old ones. If a Business Manager uses an old
+  one, it keeps its look, and that theme is now in your list as your own.
+- **Privacy blur starts when you switch it on.** Before, that only made it ready, and
+  nothing was blurred until you pressed Alt+Shift+B. Its switch in the popup now shows
+  whether something is being blurred.
+- **Light, Dark or Auto is yours.** Picking a theme no longer changes it, and changing it
+  no longer turns your theme into a "custom look".
+
+### Added
+- **A theme editor that shows what you're changing.** Point at a part (header, page,
+  cards, icon rail, menu, buttons) and it's outlined on the BM page. Type a colour code
+  or pick one, and look at the theme in light and dark before you save. If the popup
+  closes, your draft is still there. Editing a theme updates every Business Manager
+  that uses it.
+- **Delete any theme**, built-in ones too, with Undo. *Bring back* restores the built-in ones.
+
+### Removed
+- The large preview at the top of the popup: the BM page behind it shows the real thing.
+
 ## [3.1.0] — 2026-12-23
 
 **From a theme to a companion.** This began as a dark mode. Now one search takes

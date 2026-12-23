@@ -289,10 +289,10 @@
         favs.concat(recent).forEach((x) => { if (!OWN[x.k] && here(x)) add(x); });
         return pool = out;
       }
+      // As they are now, and only what's in this user's menu and on this site.
+      const offered = (l) => l.filter(here).map((r) => OWN[r.k] ? fixed.find((x) => x.k === r.k && x.id === r.id) : r).filter(Boolean);
       function start() {                         // nothing typed yet
-        // As they are now, and only what's in this user's menu and on this site.
-        const usable = (l) => l.filter(here).map((r) => OWN[r.k] ? fixed.find((x) => x.k === r.k && x.id === r.id) : r).filter(Boolean);
-        const mine = usable(favs), known = usable(recent).filter((r) => !isFav(r)).slice(0, mine.length ? 4 : 6);
+        const mine = offered(favs), known = offered(recent).filter((r) => !isFav(r)).slice(0, mine.length ? 4 : 6);
         const cmds = fixed.filter((x) => x.k === "cmd" && !isFav(x)).slice(0, known.length || mine.length ? 4 : 6);
         const out = [];
         if (mine.length) out.push({ key: "favs", name: "Favourites", items: mine, total: mine.length });
@@ -423,8 +423,9 @@
         const a = S.address(it);
         return a && bases[a.app] ? bases[a.app] + a.path : "";
       }
+      const opensTab = (it) => it.k === "menu" && !!(menu.find((m) => m.id === it.id) || {}).ext;
       async function open(newTab, chosen) {
-        const it = chosen || flat[sel];
+        const it = chosen || flat[sel], typed = box ? input.value : "";
         if (!it) return;
         if (it.k === "tool") {                             // ours, on this page
           const t = L.tools[it.g];
@@ -438,12 +439,12 @@
         // What to do on arrival: show the preference, find the attribute, press
         // New, put the text in the form.
         const c = it.k === "cmd" && S.COMMANDS.find((x) => x.id === it.id);
-        const then = it.k === "pref" ? { do: "pref", id: it.id } : it.k === "field" ? { do: "type", type: it.g, id: it.id } : c ? { do: "new", id: c.id, text: S.commandText(input.value, c.id, scope === "cmd"), path: new URL(url, location.href).pathname } : null;
+        const then = it.k === "pref" ? { do: "pref", id: it.id } : it.k === "field" ? { do: "type", type: it.g, id: it.id } : c ? { do: "new", id: c.id, text: S.commandText(typed, c.id, scope === "cmd"), path: new URL(url, location.href).pathname } : null;
         if (it.k !== "cmd") { recent = S.remember(recent, it, Date.now(), site); saveRecent(); }
-        if (it.k !== "cmd" && it.k !== "site" && (input.value.trim() || scope)) mem.set(LAST, { at: Date.now(), q: input.value, scope }); else mem.drop(LAST);
+        if (it.k !== "cmd" && it.k !== "site" && (typed.trim() || scope)) mem.set(LAST, { at: Date.now(), q: typed, scope }); else mem.drop(LAST);
         if (then) await leave(then);
         close();
-        if (newTab || (it.k === "menu" && (menu.find((m) => m.id === it.id) || {}).ext)) window.open(url, "_blank", "noopener");
+        if (newTab || opensTab(it)) window.open(url, "_blank", "noopener");
         else location.assign(url);
       }
       const readRecent = (then) => { try { chrome.storage.local.get([RECENT, FAVS], (r) => {
@@ -686,6 +687,23 @@
         if (back && back.isConnected && back.focus) try { back.focus({ preventScroll: true }); } catch (e) {}
       }
 
+      /* ---------- the popup ---------- */
+      // Favourites and recent items, for the popup to show and to open.
+      const forPopup = () => new Promise((res) => readRecent(() => {
+        readPage();
+        res(S.shortList(offered(favs), offered(recent).filter((r) => !isFav(r)), 4));
+      }));
+      async function goTo(msg) {
+        const it = (await forPopup()).find((x) => same(x, msg.item));
+        if (!it) return { ok: false };
+        const url = it.k === "tool" ? "" : target(it);
+        if (it.k !== "tool" && !url) return { ok: false };
+        // A page has to be clicked before it may open a tab. The popup may always.
+        if (opensTab(it)) { recent = S.remember(recent, it, Date.now(), site); saveRecent(); return { ok: true, url }; }
+        setTimeout(() => open(false, it), 0);              // answer first, then go
+        return { ok: true };
+      }
+
       // First in line for the key: BM opens its app launcher with it.
       window.addEventListener("keydown", (e) => {
         if (!isKey(e) || (!box && inEditor())) return;
@@ -697,7 +715,12 @@
       return {
         update(c) { ctx = Object.assign(ctx, { dcfg: c.dcfg, settings: c.settings, dark: c.dark }); },
         stop() { close(); if (style) style.remove(); },
-        ask(msg) { if (msg.type === "open") { show_(); return { ok: true }; } return { ok: false }; }
+        ask(msg) {
+          if (msg.type === "open") { show_(); return { ok: true }; }
+          if (msg.type === "recent") return forPopup().then((l) => ({ ok: true, items: l.map((x) => ({ k: x.k, id: x.id, g: x.g, site: x.site, t: x.t, s: x.s, one: S.kind(x.k).one, fav: isFav(x) })) }));
+          if (msg.type === "go") return goTo(msg);
+          return { ok: false };
+        }
       };
     }
   });

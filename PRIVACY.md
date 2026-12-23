@@ -28,7 +28,9 @@ Everything stays on your computer:
   of the link's parameters (for example
   `ViewApplication-BM|customers_groups|CurrentMenuItemId,SelectedMenuItem,…`),
   never their values or security tokens.
-- The popup remembers which tab and which folded sections you last had open.
+- The popup remembers which tab you last had open, the colours it had, a BM
+  you switched from its own look to dark mode and, until you save or cancel it,
+  a theme you're editing.
 - **A troubleshooting log, only if you turn it on.** Setting
   `sfccThemer.debug` to `1` in a BM site's `localStorage` makes the extension
   record how its last few page changes went (the screen name, such as
@@ -39,7 +41,7 @@ Everything stays on your computer:
 ### Tools
 
 *Search everything* and *Find a field* are on by default; the others store and
-do nothing until you turn them on. All of them are in the popup's *Tools* tab and work only on the BMs
+do nothing until you open them or turn them on. All of them are in the popup's *Tools* tab and work only on the BMs
 you've added.
 
 - **Search everything**: nothing is requested until you open the search. Then
@@ -126,7 +128,7 @@ you've added.
   before you share it.
 
 These are kept in `chrome.storage.local` (keys `sfccThemer` and
-`sfccThemerLabs`). CSS selectors you type under *Fix → When BM changes* are
+`sfccThemerLabs`). CSS selectors you type under *Settings → When BM changes* are
 kept there too (`sfccThemerParts`), and so are the results you open in the
 search (`sfccThemerRecent`) and your favourites there (`sfccThemerFavs`).
 
@@ -153,7 +155,7 @@ clipboard, for you to paste into a GitHub issue if you choose. It contains the
 BM release and screen name, colour values and CSS selectors. It contains no
 host name, site id, query string or page text. Nothing is sent automatically.
 
-**Share my changes** (*Fix → When BM changes*) opens a new GitHub issue in your
+**Share my changes** (*Settings → When BM changes*) opens a new GitHub issue in your
 browser with the selectors you typed and the extension's version filled in. It
 is posted only if you submit it there.
 

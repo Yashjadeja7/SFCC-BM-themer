@@ -6,22 +6,24 @@
   if (root.SFCCLABS && root.SFCCLABS.lib) return;
 
   /* ---------- the experiments ---------- */
+  // `group`: where the popup lists it (TOOL_GROUPS).
+  const TOOL_GROUPS = [{ id: "find", name: "Find" }, { id: "work", name: "Products and data" }, { id: "page", name: "On every screen" }];
   const EXPERIMENTS = [
-    { id: "search", name: "Search everything", sub: "Ctrl+K: go anywhere, find anything" },
-    { id: "fields", name: "Find a field", sub: "Search BM's long forms" },
-    { id: "logs", name: "Logs, jobs and files", sub: "Ctrl+J: new errors, job runs, Impex" },
-    { id: "images", name: "Product images", sub: "Find missing ones; edit, replace and download" },
-    { id: "export", name: "Export", sub: "Only the metadata you pick; orders in one click" },
-    { id: "clocks", name: "Clocks", sub: "What BM's dates mean in your time" },
-    { id: "tabs", name: "Tab names", sub: "Name each tab after its screen" },
-    { id: "preview", name: "Quick preview", sub: "See HTML with your site's own styles" },
-    { id: "privacy", name: "Privacy blur", sub: "Hide customer data while you share your screen" }
+    { id: "search", group: "find", name: "Search everything", sub: "Go anywhere, find anything" },
+    { id: "fields", group: "find", name: "Find a field", sub: "Search BM's long forms" },
+    { id: "logs", group: "find", name: "Logs, jobs and files", sub: "New errors, job runs, Impex" },
+    { id: "images", group: "work", name: "Product images", sub: "Find missing ones; edit, replace and download" },
+    { id: "export", group: "work", name: "Export", sub: "Only the metadata you pick; orders in one click" },
+    { id: "clocks", group: "page", name: "Clocks", sub: "What BM's dates mean in your time" },
+    { id: "tabs", group: "page", name: "Tab names", sub: "Name each tab after its screen" },
+    { id: "preview", group: "page", name: "Quick preview", sub: "See HTML with your site's own styles" },
+    { id: "privacy", group: "page", name: "Privacy blur", sub: "Hide customer data while you share your screen" }
   ];
 
   /* ---------- what we look for in BM ----------
      Every place in BM's pages the tools depend on, in one list, because a BM
      release can move any of them. A selector can be replaced without a new
-     version: by the user (popup, Fix, "When BM changes") or by the rule pack
+     version: by the user (popup, Settings, "When BM changes") or by the rule pack
      (rules/rules.json, "parts"). part(name) is the one in use. */
   const BM_PARTS = [
     { id: "form.group", name: "Classic form: a group's heading", on: "a product", s: "td.table_header" },
@@ -461,7 +463,7 @@
   }
 
   root.SFCCLABS = Object.assign(root.SFCCLABS || {}, {
-    lib: true, EXPERIMENTS, BM_PARTS, setParts, part,
+    lib: true, EXPERIMENTS, TOOL_GROUPS, BM_PARTS, setParts, part,
     bmPath, envShort, cleanLink, tabTitle,
     zoneValid, allZones, wallOf, offsetMin, wallToUtc, transitions, zoneName, isUTC, offsetText, diffText, headerOffset, fmt, dayDelta, relText,
     findDates, parseDate, parseTime, dayFirst, parseSchedule, scheduleState,

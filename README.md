@@ -62,9 +62,12 @@ Other fields are only hidden from view. They stay in the form, with their values
   Auto (follows your system).
 - **No white flash between screens.** Each BM screen opens already themed and fades in from
   the previous one, with a thin loading bar while BM loads. Want only this? Choose
-  *Only smooth page changes* and BM keeps its own look.
-- **A theme per instance.** 20 built-in themes, custom accents, gradient headers, corner
-  rounding and per-region colours. Share them with your team as a short code.
+  *Tools only* and BM keeps its own look.
+- **A theme per instance.** 12 built-in themes, each made for light and for dark. Delete the
+  ones you don't want.
+- **Your own theme.** Point at a part (header, menu, cards, buttons) and it's outlined on the
+  BM page, so you see what you're about to change. Colours change on the page as you pick them.
+  Share your themes with your team as a short code.
 
 ![Dark mode, and a theme per instance](store/screenshot-3-dark.png)
 
@@ -73,9 +76,9 @@ Other fields are only hidden from view. They stay in the form, with their values
 Salesforce changes BM with every release, and that breaks tools like this one. You don't
 have to wait for us:
 
-- **A screen is hard to read:** popup → **Fix** → *Scan page* finds the text, *Pick element*
+- **A screen is hard to read:** popup → **Theme** → *Scan page* finds the text, *Pick element*
   recolours anything, and *Report* drafts a GitHub issue.
-- **A tool stopped finding something:** popup → **Fix** → *When BM changes* lists every place
+- **A tool stopped finding something:** popup → **Settings** → *When BM changes* lists every place
   in BM's pages our tools look for, and how many are on the open screen. Type the new CSS
   selector and it works again. *Share my changes* sends it to us as an issue.
 - **For everyone, without a new version:** a one-line pull request to
@@ -85,7 +88,7 @@ have to wait for us:
 
 ## More tools
 
-In the popup's **Tools** tab, off until you turn them on:
+In the popup's **Tools** tab, off until you open them or turn them on:
 
 - **Logs, jobs and files**: Ctrl+J (⌘J) opens a drawer at the bottom of any BM screen.
   BM keeps logs as dozens of files; this shows the errors in them, the same error once,
@@ -151,16 +154,14 @@ extension's card in `chrome://extensions`. Your settings are kept.
 
 ## Usage
 
-Open a Business Manager tab, click the toolbar icon, and choose **Theme this Business
-Manager** (or *Only smooth page changes, keep BM's look*). Changes apply live and save
-automatically.
+Open a Business Manager tab, click the toolbar icon, and choose **Tools and a theme** or
+**Tools only, keep BM's look**. Changes apply live and save automatically.
 
 | Tab | What it does |
 | --- | --- |
-| **Theme** | *Restyle Business Manager* (turn off to keep BM's own look with only smooth page changes), mode (Light / Dark / Auto), theme tiles, *Customize* (accent, gradient and angle, page tint, corners) and *Section colours* (header, icon rail, menu, page, cards, buttons). The **+** tile saves your current look as a theme. |
-| **Fix** | *Scan page*, *Pick element* and saved fixes; *When BM changes*; *Auto-fix contrast* (off by default); *Rule updates* (off by default); *Smooth page changes* (on by default). |
-| **Domains** | Your added BMs, add one by host name, and copy or import shared themes. |
-| **Tools** | Turn *Search everything* and *Find a field* (both on by default) and the other tools on or off. |
+| **Tools** | The search, your favourites and what you opened last, *Logs*, *Images* and *Export* in one click, and a switch each for *Privacy blur*, *Dark mode* and the smaller tools. *What each tool does* lists them all with their shortcuts and options. *Search everything* and *Find a field* are on; the others are off until you open them or switch them on. |
+| **Theme** | *BM's own* look, *Light*, *Dark* or *Auto*, the themes and *New theme*. The pencil and the bin on a theme edit and delete it (hover the ones you're not using). *Scan page* and *Pick element* repair text that's hard to read. *Auto-fix contrast* (off by default), *Smooth page changes* (on by default), and sharing themes as a code. |
+| **Settings** | Your Business Managers, *Rule updates* (off by default), *When BM changes*, and *Open in a tab* for more room. |
 
 The switch at the top right of the popup turns everything off at once.
 
@@ -183,7 +184,7 @@ transitions.
 | `content.js` | Injects and updates the theme in every frame; page scan and element picker |
 | `background.js` | Adds the theme to BM tabs that were already open when the extension was installed or updated |
 | `labs/` | The tools: one file each, `core.js` starts and stops them, `api.js` is how they read from BM, and `lib.js` holds the list of places in BM they use (`BM_PARTS`) |
-| `popup.html` / `.css` / `.js`, `popup-labs.js` | The control panel |
+| `popup.html` / `.css` / `.js`, `popup-theme.js`, `popup-labs.js` | The control panel: its frame and Settings, the Theme tab, the Tools tab |
 | `rules/` | The optional shared rule pack and how to contribute to it |
 | `test/` | Tests for the logic (`node --test`) |
 | `store/` | Chrome Web Store listing text and images |
