@@ -117,6 +117,8 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
   gives every image of 200 products in 0.4 s, with `view_type`, `abs_url` and
   `dis_base_url`. `catalog_id` and `online_flag` can be queried; the site's
   catalog is `site_catalog_id` in `sites/<site>`. Seen (26.10)
+  Only `online_flag` `true` was seen; *Product images* asks for `false` too, to find
+  other users of a file. Unverified
 - With two app servers, one can start refusing a token the other still takes
   (`InvalidAccessTokenException` on every second call). A new token works. Seen
 

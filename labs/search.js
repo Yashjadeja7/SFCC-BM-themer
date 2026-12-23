@@ -39,8 +39,10 @@
     { k: "catalog", keep: 60 * MIN, load: async () => ((await api(DATA + "catalogs?count=200&select=" + encodeURIComponent("(total,data.(id,name))"))).data || []).map((h) => S.record("catalog", h)).filter(Boolean) },
     { k: "field", keep: 240 * MIN, load: async () => {
       const types = [["Product", "Product"], ["Category", "Category"], ["Content", "Content"], ["Promotion", "Promotion"], ["Campaign", "Campaign"], ["Coupon", "Coupon"], ["Order", "Order"], ["Profile", "Customer"], ["Store", "Store"]];
+      let bad = null, got = 0;
       const all = await Promise.all(types.map(([t, name]) => api(DATA + "system_object_definitions/" + t + "/attribute_definitions?count=1000&select=" + encodeURIComponent("(total,data.(id,display_name))"))
-        .then((j) => S.fieldItems(t, name, j.data), (e) => { if (e.status === 401) throw e; return []; })));
+        .then((j) => { got++; return S.fieldItems(t, name, j.data); }, (e) => { if (e.status === 401) throw e; bad = e; return []; })));
+      if (!got) throw bad;
       return all.flat();
     } }
   ];
@@ -151,10 +153,11 @@
       const FIRST = 60;          // rows of one kind; more come when you scroll to them
       let named = "", limit = FIRST;      // named: the kind that was typed ("attributes"), for Tab
       let scope = "", sel = -1, moved = false, view = [], flat = [], recent = [], favs = [], shown = { on: "", keys: [] };
-      let menu = [], urls = {}, bases = {}, site = "", fixed = [], failed = "", note = null, want = null, down = null, pool = null, frame = 0, drawn = { key: "", end: "", n: 0 };
+      let menu = [], urls = {}, bases = {}, site = "", fixed = [], failed = "", rights = "", note = null, want = null, down = null, pool = null, frame = 0, drawn = { key: "", end: "", n: 0 };
       const lists = {};           // kind -> { items, at, more, loading }
       const live = {};            // kind -> { q, all, total, count }: the last question
       const found = {};           // kind -> { site, items }: what the answers brought, newest first
+      const broke = {};           // kind -> when BM couldn't give it: left out, and left alone for half a minute
       const RECENT = "sfccThemerRecent", FAVS = "sfccThemerFavs", TYPED = "sfccThemerTyped";
       let habits = [];            // which letters were typed for what: S.learn
 
@@ -172,6 +175,7 @@
           if (app && !bases[app] && u.origin === location.origin) bases[app] = u.pathname.replace(/[^/]+$/, "");
         });
         site = st.siteId || ctx.place.site || "";
+        rights = entries.length ? S.menuCode(entries.map((e) => e.id)) : "";
         fixed = menu.concat(S.commandItems(menu), S.toolItems(L.tools), S.siteItems(st.availableSites, site)); pool = null;
       }
       // The classic look has no such list: take the links of its menu.
@@ -181,7 +185,9 @@
       }).filter((e, i, all) => e.id && e.name && e.name.length < 60 && all.findIndex((x) => x.id === e.id) === i);
 
       /* ---------- lists ---------- */
-      const cacheKey = (src) => ["sfccSearch", ctx.host, src.per === "site" ? site : "*", src.k].join("|");
+      // The menu only has what this user may open. Someone who signs in with other
+      // rights has another one, and gets lists of their own.
+      const cacheKey = (src) => ["sfccSearch", ctx.host, rights, src.per === "site" ? site : "*", src.k].join("|");
       async function readList(src) {
         if (src.load) return { items: await src.load(), more: false };
         const page = (start) => api(DATA + src.path.replace("{site}", encodeURIComponent(site)), { query: { match_all_query: {} }, start, count: 200, select: "(total,hits.(" + src.pick + "))" });
@@ -213,11 +219,12 @@
         l.loading = true;
         try {
           const got = await readList(src);
-          Object.assign(l, got, { at: Date.now() });
+          Object.assign(l, got, { at: Date.now() }); delete broke[src.k];
           mem.set(cacheKey(src), { at: l.at, more: l.more, items: got.items.map(bare) });
         } catch (e) {
-          trouble(e, l);
-          if (l.denied) mem.set(cacheKey(src), { at: l.at, more: false, items: [] });      // don't ask again on every page
+          trouble(e, src.k);
+          // Don't ask again on every page, but access can be given any moment.
+          if (refused(e)) { Object.assign(l, { at: Date.now() - src.keep + 5 * MIN, more: false, items: [] }); mem.set(cacheKey(src), { at: l.at, more: false, items: [] }); }
         }
         l.loading = false;
         changed();
@@ -239,12 +246,18 @@
         idle();
       }
       const idle = () => requestIdleCallback(() => { if (box && !S.warm(everything(), 6)) idle(); });
+      const refused = (e) => !!e && (e.status === 403 || e.status === 404 || e.status === 400);
+      const NOTHING = "Couldn't read BM's records. Only the menu is searched.";
       // A list this user may not read is simply left out. Anything else is said.
-      function trouble(e, l) {
-        if (e && e.name === "AbortError") return;
-        if (e && e.status === 403 || e && e.status === 404 || e && e.status === 400) { if (l) { l.denied = true; l.at = Date.now(); } return; }
-        failed = e && e.status === 401 ? "BM says you're signed out. Only the menu is searched." : "Couldn't read BM's records. Only the menu is searched.";
+      // One that went wrong is left out too: the others go on. k: its kind, if it's one.
+      function trouble(e, k) {
+        if (e && e.name === "AbortError" || refused(e)) return;
+        if (e && e.status === 401) failed = "BM says you're signed out. Only the menu is searched.";
+        else if (k) broke[k] = Date.now();
+        else failed = NOTHING;
       }
+      // Why nothing can be asked, or "".
+      const dead = () => failed || (LISTS.every((s) => broke[s.k] || s.per === "site" && !site) ? NOTHING : "");
 
       /* ---------- asked as you type ---------- */
       const askable = () => LIVE.concat(LISTS.filter((s) => s.path && lists[s.k] && lists[s.k].more).map((s) => ({ k: s.k, per: s.per, ask: byWords(s.path, s.ask, s.pick) })));
@@ -253,13 +266,13 @@
         clearTimeout(timer); timer = 0;
         if (going) { going.abort(); going = null; waiting = 0; }
         const q = input.value.trim();
-        if (q.length < 2 || failed) return;
+        if (q.length < 2 || dead()) return;
         const words = S.words(q);
         if (!scope && /^(new|create|add|make|switch)$/.test(words[0] || "")) return;      // a command, not a search
         timer = setTimeout(() => {
           timer = 0;
           const ac = going = new AbortController();
-          askable().filter((s) => !scope || s.k === scope).forEach((s) => {
+          askable().filter((s) => (!scope || s.k === scope) && !(Date.now() - broke[s.k] < 30e3)).forEach((s) => {
             const was = live[s.k];
             // All of "sum" is known, so "summer" is in there already.
             const count = scope ? 50 : 12;
@@ -267,9 +280,9 @@
             waiting++;
             s.ask(q, site, ac.signal, count).then((j) => {
               const items = (j.hits || []).map((x) => S.record(s.k, x)).filter(Boolean);
-              live[s.k] = { q, site, count, total: j.total || 0, all: (j.total || 0) <= (j.hits || []).length };
+              live[s.k] = { q, site, count, total: j.total || 0, all: (j.total || 0) <= (j.hits || []).length }; delete broke[s.k];
               if (items.length) keep(s.k, items);
-            }).catch((e) => { if (e.name !== "AbortError") { trouble(e); live[s.k] = { q, site, count, total: 0, all: true }; } })
+            }).catch((e) => { if (e.name !== "AbortError") { trouble(e, s.k); live[s.k] = { q, site, count, total: 0, all: refused(e) }; } })
               .finally(() => { if (going === ac) { waiting--; changed(); } });
           });
           render();
@@ -306,7 +319,7 @@
       const reading = () => LISTS.filter((s) => lists[s.k] && lists[s.k].loading && (!scope || s.k === scope));
       // Kinds of which not all are read: BM has to be asked for the others.
       const partial = (k) => LIVE.some((s) => s.k === k) || !!(lists[k] && lists[k].more);
-      const pending = () => !failed && !!(timer || waiting || reading().length);
+      const pending = () => !dead() && !!(timer || waiting || reading().length);
       function render() {
         if (!box) return;
         const q = input.value, was = flat[sel];
@@ -368,9 +381,12 @@
       }
       // The line at the bottom: what's going on, or what went wrong.
       function say() {
-        const names = reading().filter((s) => !lists[s.k].items.length).map((s) => S.kind(s.k).name.toLowerCase());
-        status.className = (note ? note.bad : failed) ? "bad" : "";
-        status.textContent = note ? note.text : failed || (want ? "Opening it when it's found…" : names.length ? "Reading " + names[0] + (names.length > 1 ? " and " + (names.length - 1) + " more" : "") + "…" : waiting ? "Looking in products and content…" : "");
+        const some = (l) => { const n = l.map((k) => S.kind(k).name.toLowerCase()); return n[0] + (n.length > 1 ? " and " + (n.length - 1) + " more" : ""); };
+        const now = reading().filter((s) => !lists[s.k].items.length).map((s) => s.k), off = Object.keys(broke);
+        const doing = want ? "Opening it when it's found…" : now.length ? "Reading " + some(now) + "…" : waiting ? "Looking in products and content…" : "";
+        const wrong = dead() || !doing && off.length > 0 && "Couldn't read " + some(off) + ". Everything else is searched.";
+        status.className = (note ? note.bad : wrong) ? "bad" : "";
+        status.textContent = note ? note.text : wrong || doing;
       }
       const marked = (el, text, ranges) => { let at = 0; ranges.forEach(([a, b]) => { el.append(text.slice(at, a), h("b", "", text.slice(a, b))); at = b; }); el.append(text.slice(at)); return el; };
       function row(it, i, q) {
@@ -685,7 +701,7 @@
       function show_() {
         if (box) { input.select(); input.focus(); return; }
         back = document.activeElement;
-        failed = ""; note = want = down = lit = null; drawn = { key: "", end: "", n: 0 }; named = ""; limit = FIRST; shown = { on: "", keys: [] }; scope = ""; sel = -1; moved = false;
+        failed = ""; Object.keys(broke).forEach((k) => delete broke[k]); note = want = down = lit = null; drawn = { key: "", end: "", n: 0 }; named = ""; limit = FIRST; shown = { on: "", keys: [] }; scope = ""; sel = -1; moved = false;
         readPage();
         build(); render();
         input.focus();

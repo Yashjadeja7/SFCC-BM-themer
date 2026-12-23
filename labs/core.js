@@ -241,6 +241,22 @@
   const useParts = () => L.setParts(mine, settings && settings.rulePack ? pack : {});
   const packParts = (p) => { const n = E.normalizePack(p); return n ? n.parts : {}; };
 
+  // The tools look those places up when they start, so start them again. One with
+  // unsaved work first gets to finish it.
+  let again = new Set(), waiting = 0;
+  function restart(later) {
+    clearTimeout(waiting); waiting = 0;
+    if (!alive()) return;
+    const n = again.size;
+    again.forEach((id) => {
+      const r = running[id], busy = r && r.api.busy;
+      if (busy && busy()) return;
+      again.delete(id); stop(id);
+    });
+    if (!later || again.size < n) sync();
+    if (again.size) waiting = setTimeout(restart, 2000, true);
+  }
+
   function load() {
     try {
       chrome.storage.local.get(["sfccThemer", "sfccThemerLabs", "sfccThemerParts", "sfccThemerPack"], (r) => {
@@ -260,10 +276,8 @@
       if (ch.sfccThemerLabs) state = ch.sfccThemerLabs.newValue || {};
       if (ch.sfccThemerParts) mine = E.normalizeParts(ch.sfccThemerParts.newValue);
       if (ch.sfccThemerPack) pack = packParts(ch.sfccThemerPack.newValue);
-      // The tools look things up when they start: start them again.
-      if (useParts()) Object.keys(running).forEach(stop);
-      else if (!ch.sfccThemer && !ch.sfccThemerLabs) return;
-      sync();
+      if (useParts()) { again = new Set(Object.keys(running)); restart(); }
+      else if (ch.sfccThemer || ch.sfccThemerLabs) sync();
     });
   } catch (e) {}
   // Answer the popup: which experiments run here, and what the page found.
