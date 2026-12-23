@@ -71,8 +71,10 @@ Where things live:
 ## Releases
 
 Maintainers bump `version` in `manifest.json`, move the changelog entries under the new
-version, and push a tag `vX.Y.Z`. The release workflow builds the zip and publishes it on
-the [Releases](https://github.com/Yashjadeja7/SFCC-BM-themer/releases) page.
+version, run `node --test`, and push a tag `vX.Y.Z`. The release workflow runs the tests again,
+builds the zip and publishes it on the
+[Releases](https://github.com/Yashjadeja7/SFCC-BM-themer/releases) page. If a test fails, nothing
+is published.
 
 ## License
 
