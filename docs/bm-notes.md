@@ -105,6 +105,58 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
   There is no search for content (404 on `content_search`), libraries or custom
   object definitions.
 
+- `job_execution_search` lists every run of every job: `status` (`OK`, `ERROR`),
+  `start_time`, `duration`, `exit_status.code`, `log_file_path`
+  (`/Sites/LOGS/jobs/<job>/Job-<job>-<id>.log`) and the steps. It takes about
+  70 ms for each run it returns, whatever fields you select, so ask for 25 at a
+  time, several at once. `term_query` works on `job_id`, `status` and
+  `start_time` (`greater`); a `range_filter` in a `bool_query` gets a 400. Many
+  runs have no log file (`is_log_file_existing: false`). One run with its steps:
+  `jobs/<job>/executions/<id>`, 0.3 s. Seen (26.10)
+- `product_search` with `expand: ["images"]` and `image_groups.(**)` in `select`
+  gives every image of 200 products in 0.4 s, with `view_type`, `abs_url` and
+  `dis_base_url`. `catalog_id` and `online_flag` can be queried; the site's
+  catalog is `site_catalog_id` in `sites/<site>`. Seen (26.10)
+- With two app servers, one can start refusing a token the other still takes
+  (`InvalidAccessTokenException` on every second call). A new token works. Seen
+
+## Folders (WebDAV)
+
+`/on/demandware.servlet/webdav/Sites/<folder>/` opens with the BM session. Seen (26.10)
+
+- Readable folders depend on the user: `Impex`, `Logs`, `Temp`, `Catalogs`,
+  `Cartridges`, `Static`, `Realmdata`, `Securitylogs` answered, `Libraries` and
+  the root gave a 403.
+- `PROPFIND` works with `Depth: 1` and `Depth: infinity`: hundreds of files in
+  Impex in one answer of 0.3 s. Creation and change times are the same.
+- `Range` works (206), so a log can be read from where you left off. A suffix
+  range longer than the file (`bytes=-65536`) gets a 416, not the file: use the
+  size from the list.
+- Signed out it answers 401 with `WWW-Authenticate: BASIC`. A page's `fetch`
+  then makes Chrome show its password box, also with `window: null` (Chrome
+  159). So ask first whether you're signed in: the token address
+  (`/dw/oauth2/access_token`) answers a signed-out session with a plain 400, in
+  0.25 s. Seen (26.10)
+- A request from an extension's service worker (`Origin: chrome-extension://…`)
+  gets a 403, for `GET` and `PROPFIND`, before BM looks at who you are. From
+  the page it works. Seen (26.10)
+- `Catalogs/` can answer 207 and list nothing but itself. Seen (26.10)
+
+Log files are `<level>-<server>-appserver-<yyyymmdd>.log`, one for each app
+server and day: `error`, `warn`, `info` (BM's own), `customerror`, `customwarn`,
+`custominfo` (the site's code), `jobs`, `syslog`, `api`. A logger with a file name
+prefix writes `custom-<prefix>-…`, services write `service-<name>-…`, with all
+levels in one file. Job logs are in `Logs/jobs/<job>/`. Entries: Seen (26.10)
+
+- `[yyyy-mm-dd hh:mm:ss.SSS GMT] LEVEL ` and then either
+  `<thread>|<n>|Sites-<site>-Site|<Controller-Action>|PipelineCall|<session> <category> [] message`,
+  for a job `CustomJobThread|<n>|<job>|<step>` or `SystemJobThread|…`, or
+  BM's own `<thread> <java class> <Sites-…-Site or -> <type or -> … - message`.
+- Below an error in `error-…` come blocks: *System Information*, *Request
+  Information* (`URI:`, `Remote Address:`, …), *Request Parameters* (what the
+  shopper typed), *Stack trace*, with the real reason in the last `Caused by:`.
+- The thread and these blocks hold session IDs and personal data.
+
 ## The two UIs
 
 Since 26.5 the new UI (internally "Cosmos", SLDS based) is the default; a user
@@ -198,6 +250,104 @@ Sites also put the address of an image in with a pipeline of their own:
 The file is in a content library, not always the site's own. Seen
 
 A content asset's fields are `disabled` until you press *Lock*. Seen
+
+## Product images
+
+A product's page (`BMCatalog-EditProduct?sku=<id>`, 1.1 MB, 0.7 s, opens without
+a `csrf_token`) holds the settings of BM's image manager in a script, as escaped
+strings. All its addresses are `ViewImageManager-…` with the product's UUID and a
+token. Seen (26.10) unless noted:
+
+- `imageSpecURL` (`-ProductImageSpecificationJSON`), GET: the product's image
+  list. `children[]` has one `nodeType: "master"` with `views[]` (view types:
+  `id`, `children[]` of `{path, alt, title, nodeType: "image"}`), and in its own
+  `children[]` the variation values that have images of their own. Paths have
+  no slash in front: `images/large/a.jpg`.
+- `updateImageSpecURL` (`-UpdateProductImageSpecificationJSON`), POST: the whole
+  tree back, as JSON in the form field `imageMatrixFormJSON`. The answer has
+  `result.imageStatistic` when it worked. `error` when it didn't: from BM's
+  script, not seen. The `id`s of the tree and its master are new on each read.
+- Both answer like a script, not JSON: `{success: true}`. `JSON.parse` fails, so
+  don't take that for a failure: look at the file or the list again.
+- Neither needs the product's lock.
+- `uploadUrl` (`-UploadFilesJSON`), multipart POST: `path` (the folder, from the
+  root on: `default/images/large`) and the file, up to 100 MB. A file of the
+  same name is replaced without asking. For a second or two after that BM's
+  servers don't agree: one can still give the old file, or the new one cut off
+  at the old one's length. Ask again before you believe it.
+- `folderURL` (`-BrowseJSON`), GET: the root folder, `[{id: "default",
+  attributes: {hasWritePermission}}]`.
+- `writePermission` can be `true` while the page says that you haven't locked the
+  product.
+- `internalPreviewPath` is where the files are:
+  `/on/demandware.static/-/Sites-<catalog>/default/v<hex>//<path>`. When the
+  catalog's images are on another server there's an `externalPreviewPath` instead.
+- The files can be read by a page's script (also into a canvas). A missing one
+  is a 404.
+- They're cached for 30 days, by the browser and by the CDN in front of BM, for
+  each address. `v<hex>` is the same in the API's `abs_url` and
+  `dis_base_url`, and stays the same when a file is replaced: these addresses
+  keep giving the old picture. A `?v=<number>` gets the new file, but the scaled
+  copies (`/dw/image/v2/…`) still come from the old one. Another `v<40 hex
+  digits>` in the path gets the new one of both, as BM ignores what it says. The
+  first scaled copy takes 1.5 s, then it's cached.
+- `last-modified` is when the file was uploaded, but only past the cache. Even a
+  `HEAD` to such an address makes the CDN get the whole file from BM: fine for
+  the pictures on the screen, too much for a whole catalog.
+
+## Metadata: object types, attributes, groups
+
+- An import replaces each definition that's in the file, whole: a group with one
+  attribute in the file has one attribute afterwards. What isn't in the file
+  stays, unless the import's delete option is ticked. Docs
+- BM's own export (*Site Development, Import & Export*, `ViewCustomizationImpex-Start`)
+  only knows all system types and all custom types. It writes to
+  `Impex/src/customization/`. Seen (26.10)
+- The API's `system_object_definitions` lists custom types too, but without their
+  ID; `custom_object_definitions` is a 404, also for one type. The IDs are on
+  `ViewSystemObjectTypeList-Start` and `ViewCustomObjectTypeList-Start`
+  (`a.table_detail_link` with `ObjectTypeDefinitionUUID`). With the ID,
+  `custom_object_definitions/<ID>/attribute_definitions` and `/attribute_groups`
+  do work. Seen (26.10)
+- `…/attribute_definitions?count=1000&select=(**)` has everything BM exports,
+  with `last_modified`, except a list's values: those only come when you ask for
+  one attribute, with `?expand=value`. No values at all: the field is missing. Seen (26.10)
+- `…/attribute_groups?expand=definition&select=(**)`: members in BM's order.
+  `internal: true` is one of BM's own groups. The answer also has groups that BM
+  neither shows nor exports, even several with the same ID. The real ones are on
+  `ViewObjectTypeScopeList-Start?PageSize=All&ObjectTypeDefinitionUUID=…`, in the
+  export's order. Seen (26.10)
+- A custom type's key, staging, scope and retention are only on its page,
+  `ViewCustomObjectType-Edit` (fields `ObjectTypeForm_…`; 1000 days are written
+  "1,000"). Seen (26.10)
+- `labs/export-lib.js` writes the same XML as BM's export: compared over 96 types
+  and 25,000 lines, everything but BM's system attributes. The one difference:
+  a few labels that BM translates itself come with more languages. Seen (26.10)
+
+## Orders and their export
+
+- The Orders list (`ViewOrders-…`, `ViewOrderList_52-…`): a row has
+  `input[name=SelectedOrderUUID]`, the number in `a.table_detail_link`; the count is in
+  `td.pagecursortxt`. The boxes belong to BM's *Cancel Orders* and *Delete Orders*
+  buttons, at the bottom right, in the same form: nothing of ours may float there.
+  Sending that form with `PageSize=All` gives all rows and leaves the open page as
+  it was. Seen (26.10)
+- The export wizard starts at `ViewOrderImpex_52-Status` (menu entry
+  `orders_export`): `OrderExport`, then *Select Orders* and *Configure Export*, which
+  post to `ViewOrderExport_52-Dispatch`. The search by number
+  (`orderNoSearch`, `OrderSearchForm2_OrderNoSearchTerm`) takes a list, separated
+  by comma, semicolon, colon, space or line break, and only finds whole numbers.
+  Tried with 160. Its rows (`input[name=SelectedObjectUUID]`) have the same UUIDs as
+  the Orders list. Seen (26.10)
+- *Configure Export* has "Export Selected Orders" chosen
+  (`ExportSearchResult=false`) and the box that sets the export status to EXPORTED
+  and updates the inventory (`OrderExportForm_UpdateExportStatus`) empty. The file
+  goes to `Impex/src/order/`. The last step, `export`, hasn't been run by us:
+  Unverified. The rest: Seen (26.10)
+- The export leaves out orders with the status Created or Failed. Docs
+- These classic forms have no `csrf_token` field. BM's script puts it in
+  (`new CSRFInjector('csrf_token', '…')`). In a page read with `DOMParser` the fields
+  of such a form aren't its `elements`: the form is empty, they come after it. Seen (26.10)
 
 ## Screens' own names
 
@@ -335,7 +485,8 @@ press `find`. Seen (26.10)
 
 ## Open questions
 
-- Whether every BM XHR counts as activity for the idle logout.
+- Whether every BM XHR counts as activity for the idle logout, and WebDAV
+  requests too.
 - What Salesforce's terms say about an extension using BM's API with the user's
   own session. Not checked.
 - What the header badge shows when a site and the instance have different zones.

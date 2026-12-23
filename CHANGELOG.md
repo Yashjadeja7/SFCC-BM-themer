@@ -32,6 +32,68 @@ All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This proj
   - It takes the place of BM's own Ctrl+K (the app launcher), which still
     opens from its button.
 
+- **Logs, jobs and files** (experiment, off until you turn it on): Ctrl+J (⌘J)
+  opens a drawer at the bottom of any BM screen.
+  - **Errors** from all log files in one list, the same error once with how often
+    it happened, where, and the line in your cartridge. What's new since you last
+    looked is on top, and new ones come in while it's open. Bars show when they
+    happened; click one to see only those. *Copy* leaves out the
+    request's parameters and the shopper's session.
+  - **Jobs** by their last run, failed ones first. A run shows its first error,
+    its steps, its log, and the Impex files that changed while it ran. On a job's
+    page it opens at that job.
+  - **Files**: everything in Impex, newest first, by folder if you like, with a
+    look inside. Also the log files themselves, and links to BM's other folders.
+  - A small *Logs* button says when there are new errors.
+- **Product images** (experiment, off until you turn it on): the site's online
+  products as pictures. Filter by no image, only one, or a missing file, and by
+  view type.
+  - Open a product to download, replace, add, remove or reorder its images, also
+    by dropping files on it.
+  - **Edit**: crop (free or to a shape), trim the empty edges, rotate, flip, fill
+    up to a square, add a margin, resize, and change the format.
+  - Nothing changes in BM until you press *Save to BM*. It stops if someone else
+    changed the product meanwhile, and *Undo* puts the old images back. If a save
+    fails halfway, the old files are put back by themselves.
+  - You see the images as they are now. BM's own addresses give the old picture
+    for up to 30 days after a file was replaced.
+  - The arrow on a product downloads all its images. *Download* gets the images of
+    all products, or of the filtered ones, or only the first of each: a ZIP with
+    a folder for each product, in several ZIPs of 1 GB when it's a lot.
+  - **Image pool**: drop in new images or whole folders. A file or folder with a
+    product ID in its name finds its product by itself; drag the others to theirs.
+    Then save them all in one go. What BM refuses stays in the pool and says why,
+    and *Undo last save* puts the image lists back.
+- **Export** (experiment, off until you turn it on):
+  - **Metadata**: only the attributes you tick, from any number of object types, or
+    whole system and custom object types, as one XML file (or copied). BM's own
+    export has one box for all system types and one for all custom ones.
+  - Newest changes first, over all object types; search by name or ID, filter by
+    group or by when it was changed.
+  - The attribute groups come along complete, so an import doesn't empty them.
+    Leave one out, add another, or add the attributes a group lists that aren't in
+    the file yet.
+  - It's read from BM again when you download. If something can't be read in full,
+    there's no file instead of half a one.
+  - **Orders**: a button above the list on *Orders* exports all orders you searched
+    for or the ones you ticked (up to 1,000), and *Export this order* is on an
+    order's page. The XML is saved to your computer. The export status and the
+    inventory stay as they are, and it says which orders BM left out.
+- The tools have the colours of your theme.
+- They can be opened from Ctrl+K ("logs", "job runs", "impex", "product images",
+  "export metadata").
+
+### Fixed
+- After an update or a reload of the extension, BM tabs that were still open kept
+  the old copy of the tools next to the new one: two drawers, two searches. The
+  old one now goes, unless it has unsaved images.
+- The tools sign in to BM's API again when one of its servers stops accepting
+  the token, instead of saying you're signed out.
+- Dark themes: no more bright lines around the row under the mouse in site
+  preferences, no white block behind the tiles of overview screens (Site
+  Preferences, Ordering, …), and no bright outline around Demandware With
+  Ease's toolbar.
+
 ## [3.0.0] — 2026-12-22
 
 **SFCC BM Themer is now SFCC BM Companion.** It does more than themes. Your

@@ -44,13 +44,20 @@
         "labs/lib.js",
         "labs/search-lib.js",
         "content.js",
+        "labs/logs-lib.js",
+        "labs/images-lib.js",
+        "labs/export-lib.js",
         "labs/core.js",
+        "labs/api.js",
         "labs/clocks.js",
         "labs/tabs.js",
         "labs/search.js",
         "labs/fields.js",
         "labs/privacy.js",
-        "labs/preview.js"
+        "labs/preview.js",
+        "labs/logs.js",
+        "labs/images.js",
+        "labs/export.js"
       ],
       "run_at": "document_start",
       "all_frames": true

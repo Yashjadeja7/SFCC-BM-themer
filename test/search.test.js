@@ -219,3 +219,11 @@ test("late answers go below what is on screen", () => {
   eq(keys(S.settle([s("product", 1.4), s("menu:merchant", 0.5)], ["menu:merchant"])), ["product", "menu:merchant"], "a guess gives way");
   eq(keys(S.settle([s("product", 1)], [])), ["product"]);
 });
+
+test("our own tools can be opened from the search", () => {
+  const tools = S.toolItems({ logs: { items: [{ id: "errors", t: "New errors in the logs", w: "exception" }, { id: "files", t: "Files in Impex", w: "webdav export" }] }, images: { items: [{ id: "images", t: "Product images", w: "photo" }] } });
+  eq(tools.map((t) => [t.k, t.g, t.id]), [["tool", "logs", "errors"], ["tool", "logs", "files"], ["tool", "images", "images"]]);
+  const first = (q) => S.find(tools.concat(MENU), q, { app: "merchant" }).flat.find((x) => x.k === "tool").id;
+  eq(["logs", "impex", "webdav", "product images", "photos"].map(first), ["errors", "files", "files", "images", "images"]);
+  eq(S.toolItems(undefined), []);
+});

@@ -86,6 +86,31 @@ have to wait for us:
 
 In the popup's **Tools** tab, off until you turn them on:
 
+- **Logs, jobs and files**: Ctrl+J (⌘J) opens a drawer at the bottom of any BM screen.
+  BM keeps logs as dozens of files; this shows the errors in them, the same error once,
+  the ones since your last look on top. Each job is listed by its last run, failed ones
+  first, and a run shows its steps, its own log and the Impex files that changed while it
+  ran. The third list is everything in Impex, newest first, by folder if you like. On a job's page it opens at that
+  job. Copying an error leaves out the request and the shopper's session.
+- **Product images**: the online products of your site as pictures, with the ones that have
+  no image, only one, or a file that isn't on the server a click away. Open a product to
+  download its images, crop, trim, rotate or resize them, replace them, drop in new ones, or put
+  them in another order. Your changes wait until you press *Save to BM*; it then does what
+  BM's own image manager does, with your rights, and *Undo* puts the old images back while the
+  product is open. The arrow on a product downloads all its images; *Download* at the top gets
+  those of every product, or of the ones you've filtered, as a ZIP with a folder for each.
+  The *Image pool* is for new images of many products: drop files or whole folders in, and those
+  with a product ID in their name find their product. Drag the others to theirs, then save them
+  all in one go. Open it from Ctrl+K.
+- **Export**: two things BM only exports with a detour.
+  *Metadata*: tick the attributes you need, across object types, or a whole system or custom
+  object type, and get one XML file for BM's import. The last changed ones are on top. The
+  attribute groups they're in come along complete, because an import replaces a group with what's
+  in the file. If a group lists attributes that aren't in your file, it says so and adds them
+  with a click. Open it from an object type's page, *Import & Export* or Ctrl+K.
+  *Orders*: a button above the list on the *Orders* screen exports everything you searched for, or
+  the orders you ticked, as BM's order XML, and an order's own page has one too. BM's own
+  export writes the file, without changing the orders' export status or the inventory.
 - **Clocks**: BM doesn't say which time zone its dates are in. The instance
   name in BM's header shows the time there; click it for every zone and a
   converter. Under a campaign's start and end fields you see the same moment
@@ -156,7 +181,7 @@ transitions.
 | `shared.js` | Colour maths, presets and the CSS generator, shared by page and popup |
 | `content.js` | Injects and updates the theme in every frame; page scan and element picker |
 | `background.js` | Adds the theme to BM tabs that were already open when the extension was installed or updated |
-| `labs/` | The tools: one file each, `core.js` starts and stops them, and `lib.js` holds the list of places in BM they use (`BM_PARTS`) |
+| `labs/` | The tools: one file each, `core.js` starts and stops them, `api.js` is how they read from BM, and `lib.js` holds the list of places in BM they use (`BM_PARTS`) |
 | `popup.html` / `.css` / `.js`, `popup-labs.js` | The control panel |
 | `rules/` | The optional shared rule pack and how to contribute to it |
 | `test/` | Tests for the logic (`node --test`) |
@@ -169,7 +194,7 @@ never raw CSS, so a rule can't load anything or change other properties.
 
 Everything runs locally. Settings are stored in `chrome.storage.local`, and a copy of the
 current domain's theme CSS is cached in that BM site's `localStorage` so the first frame is
-already themed. The search and Clocks ask the BM you're signed in to, and nothing else. The only
+already themed. The search, the logs, the images, the export and Clocks talk to the BM you're signed in to, and nothing else. The only
 other network request is the optional rule-update download (off by default), which sends nothing. Full details in [PRIVACY.md](PRIVACY.md).
 
 ## Contributing
