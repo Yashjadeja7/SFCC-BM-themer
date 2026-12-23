@@ -613,5 +613,12 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return before.map((k) => sections.find((s) => s.key === k)).filter(Boolean).concat(sections.filter((s) => !before.includes(s.key)));
   }
 
-  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, normalizeTyped, learn, unlearn, settle };
+  // A short code for a menu: which entries it has, not in which order.
+  function menuCode(ids) {
+    let n = 5381;
+    for (const c of [...new Set(ids.map(String))].sort().join("|")) n = (n * 33 ^ c.codePointAt(0)) >>> 0;
+    return n.toString(36);
+  }
+
+  L.search = { menuCode, KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, normalizeTyped, learn, unlearn, settle };
 })(typeof window !== "undefined" ? window : this);

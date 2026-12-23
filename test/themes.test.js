@@ -179,3 +179,23 @@ test("the popup is readable in the colours of any theme", () => {
     least(v["--on-fill"], v["--fill"], 4.5); least(v["--on-fill"], v["--fill-hover"], 4.5);
   }
 });
+
+test("settings changed in two places at once: both changes stay", () => {
+  const look = (mode) => ({ theme: { mode } }), own = (id, name) => ({ id, name, accent: "#336699" });
+  const base = settings({ domains: { [HOST]: look("light"), "gone.demandware.net": look("light") }, customThemes: [own("c-a", "One")], labs: {} });
+  const merge = (mine, theirs) => {
+    const m = E.clone(base), t = E.clone(base); mine(m); theirs(t);
+    return E.normalizeSettings(E.mergeSettings(base, m, t)).settings;
+  };
+  let s = merge((x) => { x.domains[HOST].theme.accent = "#aa0000"; x.customThemes[0].name = "Mine"; },
+    (x) => { x.domains["new.demandware.net"] = E.clone(x.domains[HOST]); delete x.domains["gone.demandware.net"]; x.labs.logs = true; x.domains[HOST].theme.mode = "dark"; x.customThemes.push(E.normalizeCustom(own("c-b", "Two"))); });
+  assert.deepEqual(Object.keys(s.domains), [HOST, "new.demandware.net"]);
+  assert.equal(s.labs.logs, true);
+  assert.deepEqual([s.domains[HOST].theme.accent, s.domains[HOST].theme.mode], ["#aa0000", "dark"]);
+  assert.deepEqual(s.customThemes.map((t) => t.name), ["Mine", "Two"]);
+  s = merge((x) => { x.enabled = false; x.domains["gone.demandware.net"].label = "Mine"; }, (x) => { delete x.domains["gone.demandware.net"]; });
+  assert.equal(s.enabled, false);
+  assert.deepEqual(Object.keys(s.domains), [HOST], "what's removed there doesn't come back");
+  assert.equal(merge((x) => { x.domains[HOST].theme.accent = "#aa0000"; }, (x) => { x.domains[HOST].theme.accent = "#00aa00"; }).domains[HOST].theme.accent, "#aa0000", "the same thing in both: ours");
+  assert.deepEqual(merge(() => {}, () => {}), base);
+});

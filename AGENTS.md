@@ -38,7 +38,8 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 - Never store or send a BM address whole: it carries `csrf_token`. Keep the
   screen's name and build the address again.
 - Anything that depends on BM's markup goes in `BM_PARTS` in `labs/lib.js`, so a
-  user can repair it without a new version. It has to fail quietly.
+  user can repair it without a new version. It has to fail quietly. A button a tool
+  presses gets `press: true`: the rule pack can't change that one.
 - BM decides what a user may see. A 403 means leave it out, not work around it.
 - Logic without a page goes in a file of its own with tests (`labs/lib.js`,
   `labs/search-lib.js`, `labs/logs-lib.js`, `labs/images-lib.js`,

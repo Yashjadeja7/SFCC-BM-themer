@@ -53,7 +53,9 @@ you've added.
   customers or orders, and it only reads.
   These lists, and the products, categories, content assets and pages your
   searches found (up to 300 of each: name, ID and catalog), are kept in the browser's memory
-  (`chrome.storage.session`) and are gone when you close the browser. BM's short-lived access token stays in
+  (`chrome.storage.session`) and are gone when you close the browser. They're kept under
+  a short code made from the entries of your BM menu, so that someone who signs in with
+  other rights doesn't get them. BM's short-lived access token stays in
   the open page and is never stored. The results you open (up to 40 for each
   BM: name, ID and where it is) are stored on your computer so they can be
   offered again. **The search also learns**: for the results you pick, it stores on
@@ -98,7 +100,8 @@ you've added.
   (`sfccThemer.logs`): which list was open, so the drawer is there on the next page.
 - **Product images**: when you open it, it asks that BM for the online products
   of your site (ID, name and image addresses) and whether the first image of
-  each is there. Images load from where your catalog keeps them. When you open a
+  each is there. When you replace an image, it asks for the products that aren't
+  online too, to see whether one of them shows the same file. Images load from where your catalog keeps them. When you open a
   product, it reads that product's page in BM to learn where BM's image manager
   saves. It does the same for each product you save images to from the image
   pool. Pictures you add, edit or put in the pool stay in the open page. Only when you press *Save

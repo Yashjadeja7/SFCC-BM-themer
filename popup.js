@@ -42,32 +42,37 @@
   // Colour pickers and sliders fire "input" many times a second; every write
   // makes each BM frame rebuild its CSS, so coalesce writes into one per frame-ish.
   let saveTimer = null;
+  let stored = null;        // what's in storage, as far as we know
+  const sent = [];          // what we wrote and storage hasn't told us about yet
+  const flat = (s) => JSON.stringify(ENGINE.normalizeSettings(clone(s)).settings, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v);
   function save() {
     if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      try { chrome.storage.local.set({ sfccThemer: settings }); } catch (e) {}
-    }, 60);
+    saveTimer = setTimeout(saveNow, 60);
   }
   function saveNow() {
     clearTimeout(saveTimer); saveTimer = null;
+    const now = flat(settings);
+    // Storage only tells about what's different.
+    if (now !== (sent.length ? sent[sent.length - 1] : flat(stored))) sent.push(now);
     try { chrome.storage.local.set({ sfccThemer: settings }); } catch (e) {}
   }
   window.addEventListener("pagehide", () => { if (saveTimer) saveNow(); });
   // Changed somewhere else: a shortcut on the page, or the popup while this one
-  // is open in a tab. Take it over, or our next save would put the old settings
-  // back. Not in the middle of our own change.
+  // is open in a tab. Take it over, together with what we're changing ourselves,
+  // or our next save would put the old settings back.
   let started = false;
-  const same = (a, b) => {
-    const flat = (s) => JSON.stringify(ENGINE.normalizeSettings(clone(s)).settings, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v);
-    return flat(a) === flat(b);
-  };
   try {
     chrome.storage.onChanged.addListener((ch, area) => {
-      if (area !== "local" || !ch.sfccThemer || !ch.sfccThemer.newValue || !started || saveTimer || page && page.name === "edit") return;
-      if (same(ch.sfccThemer.newValue, settings)) return;
-      settings = ENGINE.normalizeSettings(ch.sfccThemer.newValue).settings;
-      renderAll();
+      if (area !== "local" || !ch.sfccThemer || !ch.sfccThemer.newValue || !started) return;
+      const was = stored, now = ENGINE.normalizeSettings(ch.sfccThemer.newValue).settings, own = sent.indexOf(flat(now)), before = flat(settings);
+      stored = now;
+      if (own >= 0) { sent.splice(0, own + 1); return; }
+      if (flat(now) === flat(was)) return;
+      settings = ENGINE.normalizeSettings(ENGINE.mergeSettings(was, ENGINE.normalizeSettings(clone(settings)).settings, now)).settings;
+      if (sent.length || saveTimer) save();
+      if (flat(settings) === before) return;
+      // The theme editor stays as it is: you may be dragging or typing in it.
+      if (page && page.name === "edit") P.theme.outside(was, now); else renderAll();
     });
   } catch (e) {}
 
@@ -505,7 +510,7 @@
   }
   async function boot() {
     document.documentElement.classList.toggle("page", !!forced);
-    settings = await get();
+    settings = await get(); stored = clone(settings);
     await Promise.all([P.theme.load(), loadPack()]);
     const start = () => {
       if (currentHost) { $("hereLabel").textContent = window.SFCCLABS.envShort(currentHost) || currentHost.split(".")[0]; $("hereLabel").title = currentHost; }
