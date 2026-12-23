@@ -39,6 +39,14 @@ Press **Ctrl+K** (⌘K on a Mac) on any BM screen.
   on your computer; Shift+Delete on a result forgets it.
 - **Go through results.** Open one, press Ctrl+K again, and the same search is back for two
   minutes. Ctrl+Enter opens a result in a new tab, Ctrl+C copies its ID.
+- **Ask it something** (being tried out). *Campaigns ending this week*, *promotions in no
+  campaign*, *failed jobs today*, *offline categories*, *pages with no link*. *What needs
+  attention* puts together what you'd otherwise notice too late. There's no AI in this either:
+  the words it knows are in [`labs/ask-lib.js`](labs/ask-lib.js).
+- **Follow the connections** (being tried out). Press → on a result to see what it's connected
+  to: a product's categories, a category's products, a campaign's promotions, coupons and
+  customer groups. → again goes on from there, ← goes back.
+- **Find a page by the words on it** (being tried out), after the tool *Pages* has read them.
 
 It reads through your own BM session, so it finds what you may see and nothing else. Orders,
 customers, price books and content slots aren't searched yet.

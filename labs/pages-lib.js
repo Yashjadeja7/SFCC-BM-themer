@@ -236,10 +236,24 @@
     }
     return null;
   }
+  /* What the search needs to know about pages and content assets, small enough
+     to keep in the browser's memory. k: "page" or "content", w: its words, p: its
+     state, ids: what it points to that isn't another page (products, categories). */
+  function index(rows) {
+    const l = rows.filter((s) => s.it && (s.kind === "page" || s.kind === "content")).slice(0, 6000), room = Math.max(80, Math.min(900, Math.floor(1.2e6 / Math.max(1, l.length))));
+    return l.map((s) => {
+      const o = { k: s.kind, id: s.id, t: s.name, w: s.words.join(" · ").slice(0, room), p: s.state };
+      if (s.from) o.from = s.from; if (s.to) o.to = s.to; if (s.alone) o.alone = 1; if (s.empty) o.empty = 1;
+      if (s.back.length) o.back = s.back.slice(0, 20); if (s.copies.length) o.like = s.copies.slice(0, 5).map((c) => c.id);
+      if (s.cats.length) o.cats = s.cats.slice(0, 40).map((c) => c.id);
+      const ids = [...new Set(s.parts.flatMap((p) => [...p.it.shows]).concat([...s.refs].filter((r) => /^[\w.-]{2,60}$/.test(r) && !/^(?:true|false|null|none|left|right|center|top|bottom|small|medium|large|auto|default)$/.test(r))))]; if (ids.length) o.ids = ids.slice(0, Math.min(80, Math.ceil(60000 / l.length)));
+      return o;
+    });
+  }
   // files: paths in the library's folder. -> those that no page or asset shows.
   function unused(files, pics) { const low = new Set([...pics.keys()].map((p) => p.toLowerCase())); return files.filter((f) => PICTURE.test(f) && !low.has(f.replace(/^\/+/, "").toLowerCase())); }
   // Which files in Impex to look into first: a library export's name often says so.
   const order = (files) => files.filter((f) => /\.xml(?:\.gz)?$/i.test(f.path)).sort((a, b) => /librar|content/i.test(b.path) - /librar|content/i.test(a.path) || b.at - a.at);
 
-  L.pages = { parse, reading, isLibrary, look, parts, stateOf, some, typeName, picture, find, where, unused, order, isPicture: (p) => PICTURE.test(p) };
+  L.pages = { parse, reading, isLibrary, look, parts, stateOf, some, typeName, picture, find, where, index, unused, order, isPicture: (p) => PICTURE.test(p) };
 })(typeof window !== "undefined" ? window : this);

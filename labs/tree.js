@@ -161,7 +161,7 @@
       let load = new Map(), info = new Map(), asked = new Set(); // categories being read; products: name, picture, categories
       let open = new Set(), what = "all", zoom = 1, sel = null, picked = new Set(), last = "", shown = PART, form = "", typed = {};      // typed: what's in the form, as the panel is drawn again
       let held = null, aim = null, hitsFor = 0, trayKey = "", nodes = new Map(), lines = new Map(), sideKey = "", lost = null;
-      let saving = null, note = null, undo = null, listed = false;
+      let saving = null, note = null, undo = null, listed = false, goal = null;
 
       /* ---------- reading ---------- */
       const q1 = (f, v) => ({ term_query: { fields: [f], operator: "is", values: [v] } });
@@ -180,7 +180,7 @@
           if (!catalogs.length) throw said("There's no catalog here that you may see.");
           els.catalog.replaceChildren(...catalogs.map((x) => { const o = h("option", "", x.name + (x.mine ? " (this site)" : "")); o.value = x.id; return o; }));
           els.catalog.hidden = catalogs.length < 2;
-          await read(catalogs[0].id);
+          await read((goal && catalogs.find((x) => x.id === goal.catalog) || catalogs[0]).id);
         } catch (e) { if (e.name === "AbortError") return; reading = false; problem = bad(e); paint(); }
       }
       async function categories(go) {
@@ -214,8 +214,9 @@
         reading = false; paint();
         if (was && !keep) startAt();
       }
-      // On a category's own screen in BM: begin there.
+      // Opened for a category from the search, or on its own screen in BM: begin there.
       function startAt() {
+        if (goal) { const to = goal; goal = null; if (was.cats.has(to.id) && to.catalog === catalog) { go(to.id); return; } }
         const u = new URLSearchParams(location.search), id = u.get("category");
         if (id && was.cats.has(id) && (!u.get("catalog") || u.get("catalog") === catalog)) go(id);
       }
@@ -772,8 +773,9 @@
         }));
         ui.layer.append(box);
       }
-      function show_() {
+      function show_(which, to) {                          // to: { id, catalog }
         if (box) return;
+        goal = to || null;
         site = L.siteId(); apps = L.bases(); back = document.activeElement;
         build();
         ctx.ui.dock.style.visibility = "hidden";

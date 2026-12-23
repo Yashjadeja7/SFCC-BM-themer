@@ -69,7 +69,13 @@ you've added.
   type is written to disk. Two things are kept in that same memory: the
   search you last opened a result from, which is offered again for two minutes,
   and the text after a command ("new promotion Summer Sale"), which is used
-  within 30 seconds or not at all. Ctrl+C on a result puts its ID on your
+  within 30 seconds or not at all. When you ask it something ("campaigns ending
+  this week") or press → on a result, it asks that BM, with your session, for
+  that site's campaigns, promotions, which promotion is in which campaign,
+  coupons, the last week's failed jobs, offline categories or products, or that
+  result's categories and products: only what the question needs. These are kept
+  in the same memory for five minutes. The question itself is worked out on your
+  computer and isn't stored, except as the last search above. Ctrl+C on a result puts its ID on your
   clipboard; the clipboard is never read.
 - **Find a field**: the box reads the form on your screen to
   search it. It stores the searches you keep with Enter, the names or IDs of the
@@ -119,8 +125,10 @@ you've added.
   choose from your computer. It also asks that BM for the names of your Page
   Designer pages, when one was last changed and, when you ask which pictures
   aren't used or missing, for the list of files in the library's folder. It
-  reads all this in the open page and only shows it: nothing is changed, stored
-  or sent anywhere. Pictures load from that BM's own static files; those on other
+  reads all this in the open page: nothing is changed in BM, written to disk or
+  sent anywhere. For the search it keeps the pages' names, IDs, dates, the first
+  words on them and what they point to in the browser's memory
+  (`chrome.storage.session`), gone when you close the browser. Pictures load from that BM's own static files; those on other
   servers aren't loaded. *Download as list* saves a list to your computer.
 - **Export**: for metadata it reads the object types, attributes and attribute
   groups from the BM you're signed in to, when you open it and again when you

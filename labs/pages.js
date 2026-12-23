@@ -9,8 +9,9 @@
    computer, and says how old it is. Next to it, it asks BM for the pages' names,
    to show the ones made since.
 
-   It only reads: nothing is changed in BM and nothing is stored. The part
-   without a page is in pages-lib.js. */
+   It only reads: nothing is changed in BM. The words on the pages are kept in
+   the browser's memory (chrome.storage.session) for Search everything, and are
+   gone when it closes. The part without a page is in pages-lib.js. */
 (function () {
   "use strict";
   const L = window.SFCCLABS;
@@ -165,6 +166,8 @@
         lib.id = lib.library || site; w = P.look(lib, Date.now(), site); from = f; busy = ""; problem = ""; folderFiles = null; reading = null; dates = new Map(); dated = null; folder = ""; how = "all"; shown = PART; sel = ""; pics = [...w.pics.values()].sort((a, b) => a.path.localeCompare(b.path));
         const here = /#\/edit\/page\/([^/?#]+)/.exec(location.hash); if (here && w.by.has(decodeURIComponent(here[1]))) sel = decodeURIComponent(here[1]);
         merge(); tryDates(go); paint();
+        // For the search: the words on these pages. In memory, gone with the browser.
+        L.mem.set("sfccPages|" + ctx.host + "|" + site, { at: f.at, items: P.index(w.list) });
       }
       // Only their names, but as they are now. Not documented, so nothing depends on it.
       async function askNames(go) {

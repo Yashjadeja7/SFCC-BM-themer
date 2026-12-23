@@ -95,6 +95,12 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
 - `*_search` for promotions, campaigns, coupons, customer groups, source code
   groups, slots, stores and A/B tests (per site), products, categories and jobs.
   A `text_query` finds parts of words. `job_search` can only query `id`.
+- What's connected to what: `sites/<site>/promotion_campaign_assignment_search` lists
+  which promotion is in which campaign, with its `schedule`, coupons, customer groups
+  and source code groups; `campaign_search` has `start_date`, `end_date`,
+  `last_modified`, `coupons`, `customer_groups` and `source_code_groups` of each
+  campaign. `category_search` and `product_search` can query `online`. Docs; whether
+  BM's client may use the first one, and gets all these fields, is Unverified.
 - `system_object_definitions/<Type>/attribute_definitions?count=1000`, and
   `…/SitePreferences/attribute_groups?expand=definition` for every preference
   with its group in one call (about half a second).

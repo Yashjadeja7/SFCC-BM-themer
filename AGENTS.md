@@ -41,7 +41,7 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
   user can repair it without a new version. It has to fail quietly.
 - BM decides what a user may see. A 403 means leave it out, not work around it.
 - Logic without a page goes in a file of its own with tests (`labs/lib.js`,
-  `labs/search-lib.js`, `labs/logs-lib.js`, `labs/images-lib.js`,
+  `labs/search-lib.js`, `labs/ask-lib.js`, `labs/logs-lib.js`, `labs/images-lib.js`,
   `labs/export-lib.js`, `labs/tree-lib.js`, `labs/pages-lib.js`). Run `node --test`.
 - Read and write BM's folders with `L.dav`, not with a `fetch` of your own: signed out,
   they answer 401 with `Basic`, and the browser would show a password box.
@@ -71,6 +71,9 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
   the inventory. A real run needs the user's OK.
 - A metadata file must hold a group or a list of values whole or not at all: an
   import replaces it with what's in the file.
+- The search's questions and connections (`labs/ask.js`, `labs/ask-lib.js`) are being tried
+  out: the comment at the top of `ask.js` says how to take them out. A question answers only
+  from what BM gave. When a list couldn't be read, say so, not "None".
 - The search learns from what's picked (`learn` in `labs/search-lib.js`). What it
   stores goes through `letters`: nothing with an "@", no long numbers, no names
   typed for a new record. Keep that filter in front of anything new it stores.
@@ -82,6 +85,8 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 
 - A word that should find something in the search: one line in `SAME` (general)
   or `ALSO` (a menu entry) in `labs/search-lib.js`.
+- A question the search should understand: one line in `TRUE_OF`, its word in `CAN` and `HOW`,
+  and what it finds in `answer`, all in `labs/ask-lib.js`.
 - A new tool: one entry in `EXPERIMENTS` in `labs/lib.js`, its shortcut in `KEYS` there,
   its id in `LAB_IDS` in `shared.js`, and its icon and a few words about it in
   `TOOLS` in `popup-labs.js`. `home` there gives it a tile on *Home*: only for

@@ -18,6 +18,9 @@ haven't been used on many BMs yet, so try them on a sandbox first.
   from a library export. Search the words on the pages; find those that are offline, over,
   copies, empty or not linked; see where a picture, content block or content asset is used.
   It only reads.
+- *Search everything*, being tried out: ask it something (*campaigns ending this week*,
+  *promotions in no campaign*, *what needs attention*), press → on a result for everything
+  it's connected to, and find pages by the words on them.
 
 ## [3.2.1] — 2026-12-23
 
