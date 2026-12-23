@@ -7,8 +7,9 @@ All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This proj
 
 **From a theme to a companion.** This began as a dark mode. Now one search takes
 you anywhere in Business Manager, and its tools do the work that used to need
-many screens. BM still decides what you may see, and nothing is saved in BM
-unless you press Save.
+many screens: finding the errors in the logs, fixing product images, exporting
+only the metadata you changed. BM still decides what you may see and do, and
+nothing changes there until you press the button for it.
 
 Coming from 2.4.1, the last version in the Chrome Web Store? You also get
 everything in 3.0.0 below: the new name, *Find a field*, and tools you can repair

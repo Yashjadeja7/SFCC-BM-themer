@@ -55,6 +55,7 @@ NO MORE WHITE FLASH
 MORE TOOLS (off until you turn them on)
 • Logs, jobs and files: the errors from all log files in one list, each job with its last run, and what's new in Impex.
 • Product images: find products with no image or a missing file, crop, replace and reorder images, and download them. Nothing changes in BM until you press Save.
+• Export: only the attributes and object types you tick as one metadata XML, and the orders you searched for or ticked as BM's order XML.
 • Clocks: what BM's dates mean in your own time zone.
 • Tab names: browser tabs named after their BM screen.
 • Quick preview: a content asset's HTML with your site's own styles, before saving.
@@ -93,7 +94,7 @@ SFCC BM Companion is an independent project and is not affiliated with or endors
 **Single purpose description:**
 
 ```
-Makes the Salesforce Commerce Cloud Business Manager easier to read and work in: it searches its screens and records, finds and filters fields on its long forms, applies dark mode and colour themes, removes the white flash between its screens, and shows, previews or edits what is in them.
+Makes the Salesforce Commerce Cloud Business Manager easier to read and work in: it searches its screens and records, finds and filters fields on its long forms, applies dark mode and colour themes, removes the white flash between its screens, and shows, previews, edits or exports what is in them.
 ```
 
 **Permission justifications:**
@@ -108,7 +109,7 @@ Makes the Salesforce Commerce Cloud Business Manager easier to read and work in:
   ```
 - Host permissions (`https://*.demandware.net/*`, `https://*.commercecloud.salesforce.com/*`)
   ```
-  Business Manager runs on these Salesforce Commerce Cloud domains. The content script injects the theme's CSS into Business Manager pages, adds a search and a field finder and, when the user asks, checks the page for low-contrast text. The search and the tools read from the Business Manager the user has open, on that same domain and with the user's own session, so they show only what the user may see. Product images are changed there only when the user presses Save. It only works on the domains the user adds in the popup. Nothing is sent to us or to anyone else.
+  Business Manager runs on these Salesforce Commerce Cloud domains. The content script injects the theme's CSS into Business Manager pages, adds a search and a field finder and, when the user asks, checks the page for low-contrast text. The search and the tools read from the Business Manager the user has open, on that same domain and with the user's own session, so they show only what the user may see. Product images are changed there only when the user presses Save, and orders are exported only when the user presses the button; the file is saved on the user's computer. It only works on the domains the user adds in the popup. Nothing is sent to us or to anyone else.
   ```
 
 **Are you using remote code?** No, I am not using remote code.
