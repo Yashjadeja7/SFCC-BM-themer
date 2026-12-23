@@ -126,10 +126,10 @@ test("blur follows the labels on real order, customer and settings screens", () 
 });
 
 test("payment providers' tokens are blurred, their dates and states aren't", () => {
-  assert.equal(L.privacyReason("Affirm Token:", {}), "secrets");
+  assert.equal(L.privacyReason("PayLater Token:", {}), "secrets");
   assert.equal(L.privacyReason("Token:", {}), "secrets");
   assert.equal(L.privacyReason("Next Birthday:", {}), "address", "gives the birthday away");
-  for (const l of ["Affirm Status:", "Token Expiration:", "Tokenized:"]) assert.equal(L.privacyReason(l, {}), "", l);
+  for (const l of ["PayLater Status:", "Token Expiration:", "Tokenized:"]) assert.equal(L.privacyReason(l, {}), "", l);
 });
 
 test("the user decides: add a label, leave one alone, undo both", () => {

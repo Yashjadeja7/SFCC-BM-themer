@@ -130,7 +130,7 @@
   }
 
   // Custom site preferences: the only form with the real attribute IDs in it.
-  // The cell reads "Enable VAT (Vertex_isVATEnabled)(common.attribute.type...)".
+  // The cell reads "Enable Gift Wrap (giftWrapEnabled)(common.attribute.type...)".
   const title = (r, id) => L.fieldName(text(r.cells[0]).split("(" + id + ")")[0]);
   function preferences() {
     const items = Array.from(document.querySelectorAll(L.part("prefs.row"))).map((r) => {
