@@ -8,7 +8,7 @@ both welcome.
 BM has hundreds of screens and Salesforce changes them with every release, so this is the
 most useful kind of report.
 
-1. Open the screen, then the extension's popup, and go to **Fix → Scan page**.
+1. Open the screen, then the extension's popup, and go to **Theme → Fix a page that's hard to read → Scan page**.
 2. Click **Report**. It copies the scan result and suggested fix rules to your clipboard.
    It includes the BM release and the screen's pipeline name, but no host name, site id,
    query string or page text.
@@ -24,7 +24,7 @@ reach users who turned on *Rule updates* within a day, without a new release.
 BM's pages change with Salesforce releases, so every selector our tools depend on is in one
 list: `BM_PARTS` in [`labs/lib.js`](labs/lib.js).
 
-1. Open the screen where the tool stopped working, then the popup: **Fix → When BM changes**.
+1. Open the screen where the tool stopped working, then the popup: **Settings → When BM changes**.
    *None here* or *Not found* on a place that should be there is the broken one.
 2. Find the new element with Chrome's DevTools and type its selector. The tool restarts on
    the open page.
@@ -44,13 +44,15 @@ There is no build step and there are no dependencies.
 
 Where things live:
 
-- `shared.js`: colour maths, presets and the CSS generator (`buildCSS`). Most styling
+- `shared.js`: colour maths, the built-in themes (`PRESETS`), the parts of BM a theme colours (`PARTS`)
+  and the CSS generator (`buildModernCSS`). Most styling
   fixes go here.
 - `content.js`: injects the style in every frame, the boot cache, smooth page changes,
   page scan and element picker.
-- `labs/`: the tools in the popup's *Tools* tab, one file each. `core.js` starts and stops
+- `labs/`: the tools, one file each. `core.js` starts and stops
   them; `lib.js` has the logic without side effects and the list of BM selectors.
-- `popup.html`, `popup.css`, `popup.js`, `popup-labs.js`: the control panel.
+- `popup.html`, `popup.css`: the popup. `popup.js` has its pages and Settings; `popup-theme.js` the
+  Theme page and the theme editor; `popup-labs.js` the Home page and the tools.
 - `test/`: `node --test` checks the logic. Node 20 or later, nothing to install.
 - [`docs/bm-notes.md`](docs/bm-notes.md): what we know about how BM behaves.
 
@@ -58,8 +60,8 @@ Where things live:
 
 - Keep each pull request to one change, and describe how you tested it (BM screen, light or
   dark mode, which theme).
-- Test on a **sandbox or development** instance. The extension is cosmetic only, but please
-  don't test against production.
+- Test on a **sandbox or development** instance. Two tools can change things there (*Product
+  images* and *Files*), so please don't test against production.
 - Match the existing style: plain JavaScript, no frameworks, 2-space indentation.
 - New colours should come from the theme (`fg`, `bg2`, `linkColor`, ...) rather than fixed
   values, so every preset keeps working.

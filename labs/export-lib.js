@@ -39,6 +39,17 @@
   // One attribute as the API gives it, for the list.
   const attribute = (d) => d && d.id ? { id: d.id, name: first(d.display_name), type: typeText(d), system: !!d.system, key: !!d.key, at: Date.parse(d.last_modified) || 0, d } : null;
 
+  /* The filters above the list. rows: [{ t, a }], t the object type and a an
+     attribute as above. f: { q, since, kind, side: "system" | "custom", ids:
+     a group's attributes, or not: the attributes that are in any group }. */
+  function filter(rows, f) {
+    const words = String(f.q || "").toLowerCase().split(/\s+/).filter(Boolean);
+    return rows.filter(({ t, a }) => (!f.side || t.custom === (f.side === "custom")) && (!f.kind || a.type === f.kind) && a.at >= (f.since || 0) &&
+      (!f.ids || f.ids.has(a.id)) && !(f.not && f.not.has(a.id)) && (!words.length || words.every((w) => (a.name + "\n" + a.id + "\n" + t.id).toLowerCase().includes(w))));
+  }
+  // Which kinds there are, for the filter: ["Date", "List", "Text"].
+  const kinds = (rows) => [...new Set(rows.map((r) => r.a.type))].filter(Boolean).sort((a, b) => a.localeCompare(b));
+
   // values: the API gives a list's values only when asked for one attribute.
   // Without them the import would empty the list, so that's an error here.
   function attributeXml(d, type, custom) {
@@ -141,5 +152,5 @@
   const metaName = (ids, t) => "metadata-" + (ids.length <= 3 ? ids.map(safe).filter(Boolean).join("-") || "export" : ids.length + "-types") + "-" + stamp(t) + ".xml";
   const orderName = (nos, t) => (nos.length === 1 ? "order-" + (safe(nos[0]) || "1") : "orders-" + nos.length) + "-" + stamp(t) + ".xml";
 
-  L.impex = { esc, first, attribute, attributeXml, hasValues, typeText, realGroups, groupsOf, members, absent, groupXml, header, typeXml, metadata, whole, orderNos, orderIn, countIn, chosen, csrfIn, lost, metaName, orderName };
+  L.impex = { esc, first, attribute, filter, kinds, attributeXml, hasValues, typeText, realGroups, groupsOf, members, absent, groupXml, header, typeXml, metadata, whole, orderNos, orderIn, countIn, chosen, csrfIn, lost, metaName, orderName };
 })(typeof window !== "undefined" ? window : this);

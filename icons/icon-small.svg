@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- The same for 16 pixels: every edge on a whole pixel. -->
+  <rect width="16" height="16" rx="3.6" fill="#0b5fc0"/>
+  <path fill="#fff" d="M3 4a1 1 0 0 1 1-1h5a2 2 0 0 1 0 4H3zM3 9h8a2 2 0 0 1 0 4H4a1 1 0 0 1-1-1z"/>
+  <rect x="9" y="10" width="2" height="2" rx=".4" fill="#0b5fc0"/>
+</svg>

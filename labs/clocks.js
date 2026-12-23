@@ -141,7 +141,7 @@
       }
       async function readFromBM() {
         const inst = menuLink("ViewInstanceTimeZone-Show"), list = menuLink("ViewChannelList-ListAll");
-        if (!inst && !list) return "Your BM user can't open the time zone settings. Set the zones in the extension's Tools tab.";
+        if (!inst && !list) return "Your BM user can't open the time zone settings. Set the zones in the extension: Tools, Clocks.";
         const found = { instance: "", sites: [] };
         const ids = tz.sites.map((s) => s.id).concat(siteId).filter((x, i, a) => x && a.indexOf(x) === i);
         const jobs = [];
@@ -151,7 +151,7 @@
         await Promise.allSettled(jobs);
         if (signal.aborted) return "";
         if (found.instance || found.sites.length) remember(found);
-        return found.instance || found.sites.length ? "" : "BM didn't show its time zones. Try again, or set them in the extension's Tools tab.";
+        return found.instance || found.sites.length ? "" : "BM didn't show its time zones. Try again, or set them in the extension: Tools, Clocks.";
       }
       function read() {
         if (reading) return;
@@ -470,7 +470,7 @@
           dropBadge(); marked.forEach((e) => e.removeAttribute(WHEN)); noted.forEach((e) => e.removeAttribute(FIELD));
           if (chip) chip.remove(); if (panel) panel.remove(); tip.remove(); style.remove();
         },
-        ask(msg) { if (msg.type === "read") read(); return { ok: true }; }
+        ask(msg) { if (msg.type === "read") read(); else if (msg.type === "toggle" || msg.type === "open" && !panel) ctx.ready(togglePanel); return { ok: true }; }
       };
     }
   });

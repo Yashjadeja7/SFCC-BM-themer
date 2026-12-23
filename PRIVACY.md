@@ -28,7 +28,9 @@ Everything stays on your computer:
   of the link's parameters (for example
   `ViewApplication-BM|customers_groups|CurrentMenuItemId,SelectedMenuItem,…`),
   never their values or security tokens.
-- The popup remembers which tab and which folded sections you last had open.
+- The popup remembers the colours it last had and a BM
+  you switched from its own look to dark mode. When you do that with
+  Alt+Shift+D, the tab's `sessionStorage` remembers it (`sfcc-was-own`).
 - **A troubleshooting log, only if you turn it on.** Setting
   `sfccThemer.debug` to `1` in a BM site's `localStorage` makes the extension
   record how its last few page changes went (the screen name, such as
@@ -39,7 +41,7 @@ Everything stays on your computer:
 ### Tools
 
 *Search everything* and *Find a field* are on by default; the others store and
-do nothing until you turn them on. All of them are in the popup's *Tools* tab and work only on the BMs
+do nothing until you open them or turn them on. All of them are in the popup and work only on the BMs
 you've added.
 
 - **Search everything**: nothing is requested until you open the search. Then
@@ -54,11 +56,17 @@ you've added.
   (`chrome.storage.session`) and are gone when you close the browser. BM's short-lived access token stays in
   the open page and is never stored. The results you open (up to 40 for each
   BM: name, ID and where it is) are stored on your computer so they can be
-  offered again; *Forget recent items* in the popup removes them, and what the
+  offered again. **The search also learns**: for the results you pick, it stores on
+  your computer which letters you had typed, how often and when, with the
+  result's name, ID and place (up to 200 for each BM; what you no longer use
+  fades). It leaves out anything with an "@" in it, long numbers that aren't
+  part of the result itself, and the name you type for something new. Shift+Delete on a
+  result forgets it. *Forget what I searched for* in the popup (Tools, Search
+  everything) removes all of this, and what the
   search keeps in memory. Results you mark as a favourite (up to 30 for each
   BM: name, ID, where it is and which site it's on) are stored the same way
-  until you unmark them. What you
-  type isn't written to disk. Two things are kept in that same memory: the
+  until you unmark them. Nothing else you
+  type is written to disk. Two things are kept in that same memory: the
   search you last opened a result from, which is offered again for two minutes,
   and the text after a command ("new promotion Summer Sale"), which is used
   within 30 seconds or not at all. Ctrl+C on a result puts its ID on your
@@ -70,9 +78,13 @@ you've added.
   and orders, a search that isn't part of a field's name (it could be someone's
   name or email) is kept for that page only and never stored. Elsewhere a
   search is stored as you typed it. What you type without Enter isn't stored.
-- **Logs, jobs and files**: reads the log files, the job logs and the files in
-  Impex of the BM you're signed in to, over BM's own WebDAV folders, and the
-  list of job runs from its API, with your session. It only lists and reads.
+- **Logs, jobs and files**: reads the log files, the job logs and the folders
+  of the BM you're signed in to, over BM's own WebDAV address, and the
+  list of job runs from its API, with your session. A file you download is saved to
+  your computer. Files you drop on a folder or choose go to that folder of
+  that BM, only when you press *Upload*, and nowhere else. If one replaces another, the old one is
+  read first and kept in the open page (up to 50 MB) so that *Undo* can put it back; *Undo* also deletes
+  the new files it added. The rest of the tool only lists and reads.
   The errors are read when you open the drawer, every ten seconds while it's
   open (not in a hidden tab, and not after five minutes without a mouse or
   key), and once when a BM page opens, at most every two minutes, to count new
@@ -82,7 +94,7 @@ you've added.
   addresses and long numbers; other text in an error is copied as BM wrote it,
   so read it before you share it. Stored on your computer: the time of the newest
   error you saw on each BM, and the drawer's height. In the browser's memory: how
-  many new errors there were. In the tab's `sessionStorage`
+  many new errors there were, and which of BM's top folders you can't open. In the tab's `sessionStorage`
   (`sfccThemer.logs`): which list was open, so the drawer is there on the next page.
 - **Product images**: when you open it, it asks that BM for the online products
   of your site (ID, name and image addresses) and whether the first image of
@@ -110,8 +122,6 @@ you've added.
   session. It only reads them. That happens the first time you use a site,
   when BM's header shows a different offset, or once a month; at most once a
   day for each site unless you press *Read again*.
-- **Tab names**: nothing is stored. *Copy a link* puts this tab's address,
-  without BM's security token, on your clipboard.
 - **Quick preview**: the path of a site's stylesheet, if you change it, and the
   names of the content libraries a site's HTML refers to. The preview is a
   sandboxed frame with scripts off. It loads the stylesheet and images from
@@ -126,9 +136,9 @@ you've added.
   before you share it.
 
 These are kept in `chrome.storage.local` (keys `sfccThemer` and
-`sfccThemerLabs`). CSS selectors you type under *Fix → When BM changes* are
+`sfccThemerLabs`). CSS selectors you type under *Settings → When BM changes* are
 kept there too (`sfccThemerParts`), and so are the results you open in the
-search (`sfccThemerRecent`) and your favourites there (`sfccThemerFavs`).
+search (`sfccThemerRecent`), what it learned (`sfccThemerTyped`) and your favourites there (`sfccThemerFavs`).
 
 The extension never sends the content of BM pages, your
 login, customer or order data, or your browsing history. The page check
@@ -148,12 +158,12 @@ tools use to find things in BM, not code.
 
 ## Reports you make
 
-**Report** in the *Fix* tab copies a text summary of the page check to your
+**Report** (*Theme → Fix a page that's hard to read*) copies a text summary of the page check to your
 clipboard, for you to paste into a GitHub issue if you choose. It contains the
 BM release and screen name, colour values and CSS selectors. It contains no
 host name, site id, query string or page text. Nothing is sent automatically.
 
-**Share my changes** (*Fix → When BM changes*) opens a new GitHub issue in your
+**Share my changes** (*Settings → When BM changes*) opens a new GitHub issue in your
 browser with the selectors you typed and the extension's version filled in. It
 is posted only if you submit it there.
 
@@ -168,9 +178,10 @@ is posted only if you submit it there.
 - Access to `*.demandware.net` and `*.commercecloud.salesforce.com`: to apply
   the theme and the tools to Business Manager pages. The extension only changes the BM
   domains you add in the popup.
-- Keyboard shortcuts (changeable at `chrome://extensions/shortcuts`):
-  Alt+Shift+B turns Privacy blur on or off, and you can set one that opens the
-  search. They're not permissions and do nothing unless that tool is on.
+- Keyboard shortcuts: Alt+Shift+B turns Privacy blur on or off, and you can set
+  one that opens the search (both at `chrome://extensions/shortcuts`). The other
+  tools' shortcuts work on the BM pages you added; every other key is ignored
+  and none is kept. They're not permissions and do nothing unless that tool is on.
 
 ## Changes and contact
 

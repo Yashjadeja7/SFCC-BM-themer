@@ -960,12 +960,16 @@
       const busy = () => !!P && (!!P.busy || dirty()) || pool.length > 0 || !!T && !!T.busy;
       // Closing the tab would lose them too.
       window.addEventListener("beforeunload", (e) => { if (busy()) { e.preventDefault(); e.returnValue = ""; } }, { signal });
-      L.tools.images = { open, items: [{ id: "images", t: "Product images", w: "picture photo missing no image upload bulk pool download all zip replace crop resize contact sheet" }] };
+      L.tools.images = { open, items: [{ id: "images", t: "Product images", s: L.keyText("images"), w: "picture photo missing no image upload bulk pool download all zip replace crop resize contact sheet" }] };
       return {
         update(c) { ctx = c; },
         busy,
         stop() { close(); if (style) style.remove(); delete L.tools.images; },
-        ask(msg) { if (msg.type === "open") { open(); return { ok: true }; } return { ok: false }; }
+        ask(msg) {
+          if (msg.type === "toggle" && box) { if (!busy()) close(); return { ok: true }; }       // never away from unsaved work
+          if (msg.type === "open" || msg.type === "toggle") { open(); return { ok: true }; }
+          return { ok: false };
+        }
       };
     }
   });

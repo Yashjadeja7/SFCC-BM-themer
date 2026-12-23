@@ -7,21 +7,35 @@
 
   /* ---------- the experiments ---------- */
   const EXPERIMENTS = [
-    { id: "search", name: "Search everything", sub: "Ctrl+K: go anywhere, find anything" },
+    { id: "search", name: "Search everything", sub: "Go anywhere, find anything" },
     { id: "fields", name: "Find a field", sub: "Search BM's long forms" },
-    { id: "logs", name: "Logs, jobs and files", sub: "Ctrl+J: new errors, job runs, Impex" },
+    { id: "logs", name: "Logs, jobs and files", sub: "New errors, job runs, BM's folders" },
     { id: "images", name: "Product images", sub: "Find missing ones; edit, replace and download" },
     { id: "export", name: "Export", sub: "Only the metadata you pick; orders in one click" },
     { id: "clocks", name: "Clocks", sub: "What BM's dates mean in your time" },
-    { id: "tabs", name: "Tab names", sub: "Name each tab after its screen" },
     { id: "preview", name: "Quick preview", sub: "See HTML with your site's own styles" },
     { id: "privacy", name: "Privacy blur", sub: "Hide customer data while you share your screen" }
   ];
 
+  /* ---------- shortcuts on a BM page ----------
+     One for everything that opens or switches. labs/core.js listens for the ones
+     with Alt+Shift; Search, Logs and Find a field take care of theirs, and Chrome
+     of the blur's (chrome://extensions/shortcuts). The popup shows them. */
+  const KEYS = { search: "Ctrl K", logs: "Ctrl J", fields: "Alt Shift F", images: "Alt Shift I", export: "Alt Shift E", clocks: "Alt Shift H", privacy: "Alt Shift B", dark: "Alt Shift D" };
+  const BY_KEY = { KeyI: "images", KeyE: "export", KeyH: "clocks", KeyD: "dark" };
+  const MAC = typeof navigator !== "undefined" && /mac/i.test(navigator.platform || ""), SIGNS = { Ctrl: "⌘", Alt: "⌥", Shift: "⇧" };
+  // "Alt Shift E" -> "Alt+Shift+E", on a Mac "⌥⇧E". Takes a key, or a tool's id.
+  function keyText(k, mac) {
+    k = KEYS[k] || k || "";
+    return (mac == null ? MAC : mac) ? k.split(" ").map((x) => SIGNS[x] || x).join("") : k.split(" ").join("+");
+  }
+  // Which one a key event is for, or "".
+  const keyFor = (e) => e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.repeat && !e.isComposing && BY_KEY[e.code] || "";
+
   /* ---------- what we look for in BM ----------
      Every place in BM's pages the tools depend on, in one list, because a BM
      release can move any of them. A selector can be replaced without a new
-     version: by the user (popup, Fix, "When BM changes") or by the rule pack
+     version: by the user (popup, Settings, "When BM changes") or by the rule pack
      (rules/rules.json, "parts"). part(name) is the one in use. */
   const BM_PARTS = [
     { id: "form.group", name: "Classic form: a group's heading", on: "a product", s: "td.table_header" },
@@ -77,24 +91,6 @@
   function envShort(host) {
     const m = /^(production|staging|development)[-.]/i.exec(String(host || ""));
     return m ? ENV_SHORT[m[1].toLowerCase()] : (/^([a-z]{4}-\d{3})\./i.exec(String(host || "")) || ["", ""])[1].toUpperCase();
-  }
-  // A link to this screen without the security token BM adds to every URL.
-  function cleanLink(url) {
-    try {
-      const u = new URL(url);
-      u.searchParams.delete("csrf_token");
-      return u.href;
-    } catch (e) { return ""; }
-  }
-  // "Campaigns · RefArch · DEV"
-  function tabTitle(page, site, env) {
-    let name = String(page || "").replace(/\s+/g, " ").trim();
-    // Classic screens repeat the site: "RefArch - Library Content".
-    if (site && name.toLowerCase().indexOf(site.toLowerCase() + " - ") === 0) name = name.slice(site.length + 3).trim();
-    // "Details for Order '00001'" -> "Order 00001", "Attributes for …" -> "Order 00001 Attributes"
-    name = name.replace(/^([\w ]+) for (\w+) '(.+)'$/i, (m, tab, what, id) => what + " " + id + (/^details$/i.test(tab) ? "" : " " + tab));
-    if (name.length > 60) name = name.slice(0, 59).trim() + "…";
-    return [name, site, env].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ");
   }
 
   /* ---------- time zones ---------- */
@@ -295,8 +291,8 @@
   const PRIVACY_GROUPS = [
     { id: "names", name: "Names", eg: "Customer, First Name, Login", re: /^((customer|first|last|second|middle|full|billing|shipping|contact|recipient|card ?holder)'?s? ?name|customer|login|user ?name|company( name)?|salutation|name on card)$/ },
     { id: "contact", name: "Email and phone", eg: "Email, Phone, Mobile", re: /^(.*\be-?mail( address)?|(.* )?(tele)?phone( (number|no\.?|home|mobile|business))?|(.* )?(mobile|cell)( (phone|number))?|fax|recipient e-?mail)$/ },
-    { id: "address", name: "Addresses and birthday", eg: "Address 1, Postal Code, IP Address", re: /^((.* )?address( ?(line )?\d)?|street|house number|suite( no\.?)?|post(al)? ?(code|box)|zip( code)?|city|ip address|remote (host|address)|(next )?birthday|birth date|date of birth)$/ },
-    { id: "secrets", name: "Passwords and keys", eg: "Client Secret, API Key", re: /^((.* )?token|.*\b(password|passphrase|secret|api ?key|access ?key|private ?key|(access|auth|refresh|api) token|credentials?)( .*)?)$/ }
+    { id: "address", name: "Address, birthday", eg: "Address 1, Postal Code, IP Address", re: /^((.* )?address( ?(line )?\d)?|street|house number|suite( no\.?)?|post(al)? ?(code|box)|zip( code)?|city|ip address|remote (host|address)|(next )?birthday|birth date|date of birth)$/ },
+    { id: "secrets", name: "Passwords, keys", eg: "Client Secret, API Key", re: /^((.* )?token|.*\b(password|passphrase|secret|api ?key|access ?key|private ?key|(access|auth|refresh|api) token|credentials?)( .*)?)$/ }
   ];
   // rules: { off: [group ids], add: [labels], skip: [labels] }. Returns the
   // reason to blur ("names", "own", …) or "".
@@ -462,7 +458,7 @@
 
   root.SFCCLABS = Object.assign(root.SFCCLABS || {}, {
     lib: true, EXPERIMENTS, BM_PARTS, setParts, part,
-    bmPath, envShort, cleanLink, tabTitle,
+    KEYS, keyFor, keyText, bmPath, envShort,
     zoneValid, allZones, wallOf, offsetMin, wallToUtc, transitions, zoneName, isUTC, offsetText, diffText, headerOffset, fmt, dayDelta, relText,
     findDates, parseDate, parseTime, dayFirst, parseSchedule, scheduleState,
     normLabel, PRIVACY_GROUPS, privacyReason, togglePrivacyLabel, normalizePrivacy, hasEmail, matchField, fieldName, matchTerms, normalizeFieldSets,

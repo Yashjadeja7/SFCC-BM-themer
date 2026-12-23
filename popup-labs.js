@@ -1,17 +1,17 @@
-/* SFCC BM Companion — popup, Tools tab: switch tools on and off, and set
-   their options (time zones, what to blur). Also Fix > "When BM changes". */
+/* SFCC BM Companion — popup: the first page, the page with all tools, and "When BM
+   changes". It all comes from EXPERIMENTS and KEYS in labs/lib.js: a new tool is
+   one entry there and one in TOOLS here. */
 (function () {
   "use strict";
   const P = window.SFCCPOPUP, L = window.SFCCLABS, ENGINE = window.SFCCTHEMER;
   if (!P || !L) return;
-  const $ = (id) => document.getElementById(id);
-  const h = P.h;
+  const { $, h, show } = P;
 
   let labsState = {};
   try {
     chrome.storage.local.get("sfccThemerLabs", (r) => { labsState = (r && r.sfccThemerLabs) || {}; render(); });
     chrome.storage.onChanged.addListener((ch, area) => {
-      if (area === "local" && ch.sfccThemerLabs) { labsState = ch.sfccThemerLabs.newValue || {}; renderPrivacy(); }
+      if (area === "local" && ch.sfccThemerLabs) { labsState = ch.sfccThemerLabs.newValue || {}; render(); }
       if (area === "local" && ch.sfccThemer) takeZones(ch.sfccThemer.newValue);
     });
   } catch (e) {}
@@ -34,7 +34,7 @@
     if (value && zones.indexOf(value) < 0) sel.insertBefore(h("option", { value: value, text: value, selected: "" }), sel.firstChild);
     return sel;
   }
-  /* ---------- per experiment options ---------- */
+  /* ---------- the tools' options ---------- */
   const askPage = (msg, cb) => {
     try { chrome.tabs.sendMessage(P.tabId, Object.assign({ sfccLabs: 1 }, msg), { frameId: 0 }, (r) => { void chrome.runtime.lastError; cb(!!(r && r.ok)); }); } catch (e) { cb(false); }
   };
@@ -51,7 +51,7 @@
   function clockOptions(c) {
     const list = h("div", { class: "lab-sites" });
     const row = (name, tz, onRemove) => {
-      const x = h("button", { type: "button", class: "icon-btn danger", title: "Remove " + name, "aria-label": "Remove " + name }, [P.icon("i-x")]);
+      const x = h("button", { type: "button", class: "round small danger", title: "Remove " + name, "aria-label": "Remove " + name }, [P.icon("i-x")]);
       x.addEventListener("click", () => { onRemove(); P.save(); render(); });
       return h("div", { class: "lab-site" }, [
         h("span", { class: "lab-site-name", text: name }),
@@ -64,7 +64,7 @@
     read.addEventListener("click", () => {
       read.disabled = true; read.textContent = "Reading…";
       askPage({ id: "clocks", type: "read" }, (ok) => {
-        if (!ok) P.toast("Couldn't reach the page. Reload it and try again.");
+        if (!ok) P.toast(P.NO_PAGE);
         setTimeout(() => { if (read.isConnected) render(); }, ok ? 6000 : 0);
       });
     });
@@ -72,7 +72,7 @@
     // By hand, for BM users who can't open the time zone settings.
     const nm = h("input", { type: "text", class: "text-input", maxlength: "60", placeholder: "Site ID", "aria-label": "Site ID, or empty for the instance", spellcheck: "false" });
     const tz = zoneSelect("", "Time zone", "Time zone…");
-    const add = h("button", { type: "button", class: "icon-btn boxed", title: "Add", "aria-label": "Add time zone" }, [P.icon("i-plus")]);
+    const add = h("button", { type: "button", class: "round small tonal", title: "Add", "aria-label": "Add time zone" }, [P.icon("i-plus")]);
     const msg = h("div", { class: "form-msg", role: "status" });
     add.addEventListener("click", () => {
       const n = nm.value.trim();
@@ -86,125 +86,202 @@
     });
     const fold = h("details", { class: "lab-more" }, [h("summary", { text: "Set one by hand" }),
       h("div", { class: "lab-add" }, [nm, tz, add]), msg,
-      h("div", { class: "lab-hint", text: "Leave the site empty for the instance's zone." })]);
+      h("div", { class: "hint", text: "Leave the site empty for the instance's zone." })]);
     fold.open = zonesOpen;
     fold.addEventListener("toggle", () => { zonesOpen = fold.open; });
     return [
-      h("div", { class: "lab-hint", text: "Click the instance name in BM's header for every zone and a converter. Date fields and lists have your time under them." }),
       h("div", { class: "lab-opt" }, [h("span", { class: "lab-opt-label", text: "Time zones on this BM" }), list, h("div", {}, [read])]), fold];
   }
 
-  function tabOptions() {
-    const copy = h("button", { type: "button", class: "btn", id: "labCopyLink", text: "Copy a link to this screen" });
-    copy.addEventListener("click", () => {
-      chrome.tabs.get(P.tabId, (t) => {
-        void chrome.runtime.lastError;
-        const link = t && t.url ? L.cleanLink(t.url) : "";
-        if (!link) { P.toast("Couldn't read this tab's address."); return; }
-        navigator.clipboard.writeText(link).then(() => P.toast("Link copied, without the security token"), () => P.toast("Couldn't copy the link."));
-      });
-    });
-    return [h("div", {}, [copy]), h("div", { class: "lab-hint", text: "BM puts a security token in every address. This leaves it out, so the link is safe to share." })];
+  // What gets blurred: a chip for each kind, on the first page and in the list.
+  const rulesNow = () => L.normalizePrivacy(labsState.privacyRules);
+  const setRules = (r) => { setState({ privacyRules: r }); render(); };
+  function privacyChips(at) {
+    const rules = rulesNow();
+    return h("div", { class: "chips", role: "group", "aria-label": "What gets blurred" }, L.PRIVACY_GROUPS.map((g) => {
+      const on = rules.off.indexOf(g.id) < 0;
+      const b = h("button", { type: "button", class: "pill", "aria-pressed": on ? "true" : "false", title: g.eg, "data-key": at + ":" + g.id }, [P.icon(on ? "i-check" : "i-plus"), h("span", { text: g.name })]);
+      b.addEventListener("click", () => setRules(Object.assign(rules, { off: on ? rules.off.concat(g.id) : rules.off.filter((x) => x !== g.id) })));
+      return b;
+    }));
   }
-
-  let privacySwitch = null;
   function privacyOptions() {
-    const rules = L.normalizePrivacy(labsState.privacyRules);
-    const setRules = (r) => { setState({ privacyRules: r }); render(); };
-    const sw = h("input", { type: "checkbox", role: "switch", id: "labPrivacyNow" });
-    sw.checked = !!labsState.privacy;
-    sw.addEventListener("change", () => setState({ privacy: sw.checked }));
-    privacySwitch = sw;
-    const groups = L.PRIVACY_GROUPS.map((g) => {
-      const id = "lab-pv-" + g.id, box = h("input", { type: "checkbox", id: id });
-      box.checked = rules.off.indexOf(g.id) < 0;
-      box.addEventListener("change", () => setRules(Object.assign(rules, { off: box.checked ? rules.off.filter((x) => x !== g.id) : rules.off.concat(g.id) })));
-      return h("label", { class: "lab-check", for: id }, [box, h("span", {}, [h("span", { text: g.name }), h("small", { text: g.eg })])]);
-    });
+    const rules = rulesNow();
     const chips = (key, title) => !rules[key].length ? null : h("div", { class: "lab-opt" }, [
       h("span", { class: "lab-opt-label", text: title }),
-      h("div", { class: "lab-chips" }, rules[key].map((l) => {
-        const b = h("button", { type: "button", class: "lab-chip", title: "Remove", "aria-label": "Remove " + l }, [h("span", { text: l }), P.icon("i-x")]);
+      h("div", { class: "chips" }, rules[key].map((l) => {
+        const b = h("button", { type: "button", class: "pill", title: "Remove", "aria-label": "Remove " + l }, [h("span", { text: l }), P.icon("i-x")]);
         b.addEventListener("click", () => setRules(Object.assign(rules, { [key]: rules[key].filter((x) => x !== l) })));
         return b;
       }))]);
-    return [h("div", { class: "lab-opt lab-inline" }, [
-      h("label", { class: "lab-opt-label", for: "labPrivacyNow", text: "Blur now, on every BM" }),
-      h("label", { class: "switch small" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])
-    ]), h("div", { class: "lab-checks" }, groups), chips("add", "Also blurred"), chips("skip", "Never blurred"),
-    h("div", { class: "lab-hint", text: "To add or remove something, press Choose on the page and click it. Alt+Shift+B turns the blur on or off." })];
+    return [privacyChips("pv"), chips("add", "Also blurred"), chips("skip", "Never blurred"),
+      h("p", { class: "hint", text: "To add or remove a field, press Choose on the page and click it." })];
   }
-  function renderPrivacy() { if (privacySwitch) privacySwitch.checked = !!labsState.privacy; }
 
   function searchOptions() {
-    const go = h("button", { type: "button", class: "btn", id: "labSearchOpen", text: "Open search" });
-    go.addEventListener("click", () => askPage({ id: "search", type: "open" }, (ok) => { if (ok) window.close(); else P.toast("Couldn't reach the page. Reload it and try again."); }));
-    const clear = h("button", { type: "button", class: "btn", id: "labSearchClear", text: "Forget recent items" });
-    // The items you opened, and in memory: the last search and what was found.
+    const clear = h("button", { type: "button", class: "btn small", id: "labSearchClear", text: "Forget what I searched for", title: "The items you opened, and which letters you typed for them. They're only on this computer." });
+    // The items you opened, what you typed for them, and in memory: the last
+    // search and what was found.
     clear.addEventListener("click", () => { try {
       chrome.storage.session.get(null, (r) => { const keys = Object.keys(r || {}).filter((k) => k.startsWith("sfccSearch")); if (keys.length) chrome.storage.session.remove(keys); });
-      chrome.storage.local.remove("sfccThemerRecent", () => P.toast("Recent items forgotten"));
+      chrome.storage.local.remove(["sfccThemerRecent", "sfccThemerTyped"], () => P.toast("Forgotten. Your favourites stay."));
     } catch (e) {} });
-    return [h("div", { class: "lab-hint", text: "Press Ctrl+K (Cmd+K on a Mac) on any BM screen. Finds screens, site preferences, promotions, coupons, products and more. Type \"new promotion\" to start one. Type \"pref:\" or press Tab to search one kind. Ctrl+D keeps a result as a favourite. It takes this shortcut over from BM's app launcher." }),
-      h("div", { class: "lab-chips" }, [go, clear])];
+    return [h("div", {}, [clear])];
   }
 
-  // A tool that opens on the page: what it's for, and a button.
-  const openable = (id, text, label) => () => {
-    const go = h("button", { type: "button", class: "btn", text: label });
-    go.addEventListener("click", () => askPage({ id, type: "open" }, (ok) => { if (ok) window.close(); else P.toast("Couldn't reach the page. Reload it and try again."); }));
-    return [h("div", { class: "lab-hint", text }), h("div", { class: "lab-chips" }, [go])];
-  };
+  // Open a tool on the BM page and get out of its way. One that's off is
+  // switched on first; the page needs a moment to start it.
+  let opening = false;
+  async function openTool(id) {
+    if (opening) return;
+    opening = true;
+    const off = !isOn(id);
+    if (off) toggle(id, true);
+    let r = null;
+    for (let i = 0; i < (off ? 12 : 1) && !(r && r.ok); i++) {
+      if (off) await new Promise((ok) => setTimeout(ok, 100));
+      r = await P.sendToPage({ sfccLabs: 1, id: id, type: "open" });
+    }
+    opening = false;
+    if (r && r.ok) { P.leave(); return; }
+    if (off) toggle(id, false);
+    P.toast(P.NO_PAGE);
+  }
 
-  const OPTIONS = {
-    search: searchOptions,
-    logs: openable("logs", "Press Ctrl+J (Cmd+J on a Mac) on any BM screen. Errors from all log files in one list, new ones first. Each job with its last run, its log and the Impex files that changed while it ran. It only reads.", "Open logs"),
-    images: openable("images", "All online products of the site you're on, as pictures. Find the ones with no image or a missing file. Download the images of one product or of all of them. Open a product to crop, replace, add or reorder its images, or drop new ones for many products into the image pool. Nothing changes in BM until you press Save there.", "Open product images"),
-    export: openable("export", "Metadata: tick attributes or whole object types and download them as one XML file, with the attribute groups they're in. Orders: on Merchant Tools, Ordering, Orders there's a button that exports the whole list, the orders you ticked or the one you have open. The orders stay as they are.", "Open metadata export"),
-    clocks: clockOptions,
-    tabs: tabOptions,
-    fields: () => [h("div", { class: "lab-hint", text: "A search box at the top of long forms: products, categories, content, customers, site preferences, Page Designer components. Tick the fields you need, then Save them under a name, like a ticket number. Other fields are only hidden from view. Alt+Shift+F jumps to the box." })],
-    privacy: privacyOptions,
-    preview: () => [h("div", { class: "lab-hint", text: "Look for the Preview button on text boxes that hold HTML, such as a content asset's body. It uses the site's own stylesheet and images. Text boxes with JSON are checked too." })]
+  // about: what it's for. keys: more shortcuts, next to the one in KEYS. open: it
+  // opens on the page, and what the button says. more(c): its options, shown
+  // while it's on. icon, hint: how the list shows it. home: its name on the first page.
+  const TOOLS = {
+    search: {
+      about: "Finds screens, site preferences, promotions, coupons, products and more. Type “new promotion” to start one. It learns which letters you type for what, on this computer only. Ctrl+K takes the place of BM's app launcher.",
+      keys: [["Tab", "Search one kind, like attributes"], ["Ctrl D", "Keep a result as a favourite"], ["Shift Delete", "Forget a result"]],
+      open: "Open the search", more: searchOptions, icon: "i-scan", hint: "Go anywhere, find anything"
+    },
+    fields: {
+      about: "A search box at the top of long forms: products, categories, content, customers, site preferences, Page Designer components. Tick the fields you need and save them under a name, like a ticket number. Other fields are only hidden from view.",
+      icon: "i-field", hint: "In long forms"
+    },
+    logs: {
+      about: "The errors from all log files in one list, new ones first. Each job with its last run, its log, and the files that changed while it ran. And BM's folders: look into a file, download it, or drop new ones in.",
+      open: "Open the logs", icon: "i-logs", hint: "Errors, jobs and files", home: "Logs"
+    },
+    images: {
+      about: "All online products of the site you're on, as pictures. Find the ones with no image or a missing file, and download images of one product or all. Open a product to crop, replace, add or reorder its images, or drop new ones for many products into the image pool. Nothing changes in BM until you press Save there.",
+      open: "Open product images", icon: "i-image", hint: "Find and replace", home: "Images"
+    },
+    export: {
+      about: "Metadata: tick attributes or whole object types and download them as one XML file, with the groups they're in. Orders: the Orders list has a button that exports the whole list, the orders you ticked, or the one you have open. The orders stay as they are.",
+      open: "Open metadata export", icon: "i-export", hint: "Metadata and orders", home: "Export"
+    },
+    clocks: { about: "Click the instance name in BM's header for every time zone and a converter. Date fields and lists have your time under them.", open: "Open the time zones", more: clockOptions, icon: "i-clock", hint: "Dates in your time" },
+    preview: { about: "Text boxes that hold HTML, such as a content asset's body, get a Preview button. It uses the site's own stylesheet and images. Text boxes with JSON are checked too.", icon: "i-code", hint: "HTML as shoppers see it" },
+    privacy: { about: "Blurs customer data on the page while you share your screen or take a screenshot.", more: privacyOptions, icon: "i-hide", hint: "Hide customer data" }
   };
+  const keyText = L.keyText, keyOf = (id) => L.KEYS[id] ? keyText(id) : "";
 
-  /* ---------- the list ---------- */
-  function render() {
-    const s = P.settings, list = $("labsList");
-    if (!s || !list) return;
-    const c = P.cfg();
-    const n = Object.keys(s.labs || {}).filter((k) => s.labs[k]).length;
-    $("labsCount").textContent = String(n);
-    $("labsCount").classList.toggle("hidden", !n);
-    const focusedId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.lab : null;
-    list.replaceChildren();
-    privacySwitch = null;
-    L.EXPERIMENTS.forEach((x) => {
-      const on = !!(s.labs && s.labs[x.id]);
-      const id = "lab-on-" + x.id;
-      const sw = h("input", { type: "checkbox", id: id, role: "switch", "data-lab": x.id, "aria-describedby": id + "-sub" });
-      sw.checked = on;
-      sw.addEventListener("change", () => {
-        s.labs = Object.assign({}, s.labs);
-        s.labs[x.id] = sw.checked;
-        P.save(); render();
-      });
-      const row = h("div", { class: "lab" + (on ? " on" : "") }, [
-        h("div", { class: "list-row" }, [
-          h("div", { class: "lr-main" }, [
-            h("label", { for: id, class: "lr-title", text: x.name }),
-            h("span", { class: "lr-sub", id: id + "-sub", text: x.sub, title: x.sub })
-          ]),
-          h("label", { class: "switch small" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])
-        ])
-      ]);
-      if (on && c && OPTIONS[x.id]) row.appendChild(h("div", { class: "lab-opts" }, OPTIONS[x.id](c).filter(Boolean)));
-      list.appendChild(row);
+  /* ---------- the page with all tools ---------- */
+  const isOn = (id) => !!(P.settings.labs && P.settings.labs[id]);
+  function toggle(id, on) {
+    // Whoever switches this on is about to share their screen: blur at once.
+    if (id === "privacy" && on) setState({ privacy: true, peekUntil: 0 });
+    P.settings.labs = Object.assign({}, P.settings.labs, { [id]: on });
+    P.save(); render();
+  }
+  function switchFor(x, describedBy) {
+    const sw = h("input", { type: "checkbox", role: "switch", "aria-label": x.name, "data-key": "switch:" + x.id });
+    if (describedBy) sw.setAttribute("aria-describedby", describedBy);
+    sw.checked = isOn(x.id);
+    sw.addEventListener("change", () => toggle(x.id, sw.checked));
+    return h("label", { class: "switch" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })]);
+  }
+  // The blur can be paused while its tool is on. The list has to say so.
+  const subOf = (x) => x.id !== "privacy" || !isOn(x.id) ? TOOLS[x.id].hint : labsState.privacy ? "Blurring now" : "Ready, not blurring";
+  const chip = (id) => h("span", { class: "chip" }, [P.icon(id)]);
+  let opened = "";      // the tool that's unfolded
+  function unfolded(x) {
+    const t = TOOLS[x.id], c = P.cfg(), on = isOn(x.id), out = [h("p", { class: "hint", text: t.about })];
+    if (t.keys) out.push(h("dl", { class: "keys" }, [].concat(...t.keys.map(([k, what]) => [h("dt", {}, [h("kbd", { text: keyText(k) })]), h("dd", { text: what })]))));
+    if (t.open && c) {
+      const go = h("button", { type: "button", class: "btn small", text: t.open, "data-key": "go:" + x.id });
+      go.addEventListener("click", () => openTool(x.id));
+      out.push(h("div", {}, [go]));
+    }
+    return out.concat(on && c && t.more ? t.more(c) : []).filter(Boolean);
+  }
+  function toolRow(x) {
+    const id = "tool-sub-" + x.id, is = opened === x.id, on = isOn(x.id), key = keyOf(x.id);
+    const go = h("button", { type: "button", class: "row-main", "aria-expanded": is ? "true" : "false", "data-key": "tool:" + x.id }, [chip(TOOLS[x.id].icon),
+      h("span", { class: "row-text" }, [h("span", { class: "row-title", text: x.name }), h("span", { class: "row-sub", id: id, text: subOf(x) })]),
+      key ? h("kbd", { text: key, title: "On a BM page" }) : null]);
+    go.addEventListener("click", () => { opened = is ? "" : x.id; drawTools(); });
+    return h("div", { class: "row has-main" + (on ? "" : " off") + (is ? " open" : "") }, [go, switchFor(x, id), is ? h("div", { class: "row-more" }, unfolded(x)) : null]);
+  }
+  function drawTools() {
+    const list = $("toolList"), had = list.contains(document.activeElement) ? document.activeElement.dataset.key : "", none = !L.EXPERIMENTS.some((x) => isOn(x.id));
+    show("noTools", none);
+    $("fan").replaceChildren(...L.EXPERIMENTS.slice(0, 7).map((x) => chip(TOOLS[x.id].icon)));
+    list.replaceChildren(...L.EXPERIMENTS.map(toolRow));
+    if (had) P.focusKey(had);
+  }
+
+  /* ---------- the first page ----------
+     Like a phone's quick settings, and always the same places: a tool that's off
+     keeps its tile, drawn as an outline, and pressing that switches it on. */
+  function tile(o) {
+    const b = h("button", { type: "button", class: "tile" + (o.big ? " big" : "") + (o.off ? " ghost" : ""), title: o.title, "data-key": "tile:" + o.id }, [P.icon(o.icon),
+      h("span", { class: "tile-text" }, [h("span", { class: "tile-name", text: o.name }), o.news ? h("span", { class: "news", text: o.news }) : null, h("span", { class: "tile-sub", text: o.sub })]), o.off ? h("span", { class: "plus" }, [P.icon("i-plus")]) : null]);
+    b.addEventListener("click", o.press);
+    return b;
+  }
+  function searchPill() {
+    const off = !isOn("search");
+    const b = h("button", { type: "button", id: "searchBtn", class: "search" + (off ? " ghost" : ""), "data-key": "search", title: off ? "Switch the search on and open it" : "Open the search" },
+      [P.icon("i-scan"), h("span", { text: off ? "Search is off" : "Search Business Manager" }), off ? h("span", { class: "plus" }, [P.icon("i-plus")]) : h("kbd", { text: keyOf("search") })]);
+    b.addEventListener("click", () => openTool("search"));
+    return b;
+  }
+  // The blur's switch says whether something is blurred now, not whether the tool
+  // is ready: people share their screen on the strength of it.
+  function privacyCard() {
+    const on = isOn("privacy") && !!labsState.privacy;
+    const sw = h("input", { type: "checkbox", role: "switch", id: "blurNow", "aria-describedby": "blurSub", "data-key": "blur" });
+    sw.checked = on;
+    sw.addEventListener("change", () => { if (sw.checked) toggle("privacy", true); else { setState({ privacy: false, peekUntil: 0 }); render(); } });
+    return h("div", { class: "card quick" + (on ? " on" : "") }, [
+      h("label", { class: "quick-head", for: "blurNow" }, [P.icon("i-hide"), h("span", { class: "tile-text grow" }, [h("span", { class: "tile-name", text: "Privacy blur" }), h("span", { class: "tile-sub", id: "blurSub", text: on ? "Customer data is blurred" : "Off · " + keyOf("privacy") })]),
+        h("span", { class: "switch" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])]),
+      privacyChips("home")]);
+  }
+  function drawHome() {
+    const box = $("shade"), had = box.contains(document.activeElement) ? document.activeElement.dataset.key : "", smooth = P.settings.smoothNav !== false;
+    const tiles = L.EXPERIMENTS.filter((x) => TOOLS[x.id].home).map((x) => {
+      const t = TOOLS[x.id], off = !isOn(x.id), errors = x.id === "logs" && !off && newErrors;
+      return tile({ id: x.id, name: t.home, icon: t.icon, off, big: x.id === "logs", news: errors ? P.plural(errors, "new error", "new errors") : "",
+        sub: off ? "Off" : keyOf(x.id), title: off ? "Switch on: " + t.hint.toLowerCase() : t.open, press: () => openTool(x.id) });
     });
-    if (focusedId) { const b = list.querySelector('[data-lab="' + focusedId + '"]'); if (b) b.focus(); }
+    const sw = h("input", { type: "checkbox", role: "switch", id: "smooth", "data-key": "smooth" });
+    sw.checked = smooth;
+    sw.addEventListener("change", () => { P.settings.smoothNav = sw.checked; P.save(); });
+    const modes = h("div", { class: "modes", "data-modes": "", "data-at": "home", role: "group", "aria-label": "How BM looks" });
+    P.theme.modeButtons(modes);
+    box.replaceChildren(searchPill(), modes, privacyCard(), h("div", { class: "tiles" }, tiles),
+      h("label", { class: "plain", for: "smooth", title: "Fade between BM's screens instead of a white flash" }, [P.icon("i-fade"), h("span", { class: "grow", text: "Smooth page changes" }), h("span", { class: "switch" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])]));
+    P.theme.markModes();
+    if (had) P.focusKey(had);
+  }
+  // What the Logs tool counted on the last BM page (labs/logs.js).
+  let newErrors = 0;
+  function readNews() {
+    const key = "sfccLogsNew|" + P.host;
+    try { chrome.storage.session.get(key, (r) => { const n = r && r[key] && r[key].n || 0; if (n !== newErrors) { newErrors = n; render(); } }); } catch (e) {}
+  }
+  function render() {
+    if (!P.settings) return;
+    drawTools();
+    if (P.cfg()) drawHome();
   }
 
-  /* ---------- Fix > When BM changes ----------
+  /* ---------- When BM changes ----------
      The places in BM's pages our tools depend on (lib.js, BM_PARTS): how many
      are on the open screen, and a selector of your own for each. */
   const PARTS = "sfccThemerParts";
@@ -225,7 +302,7 @@
   }
   function drawParts() {
     const list = $("partsList");
-    if (!list || !$("partsWrap").open) return;
+    if (!list) return;
     const usePack = P.settings && P.settings.rulePack;
     list.replaceChildren(...L.BM_PARTS.map((p) => {
       const base = (usePack && packParts[p.id]) || p.s, mine = parts[p.id];
@@ -247,9 +324,9 @@
         saveParts(next);
       };
       input.addEventListener("change", keep);
-      const reset = mine ? h("button", { type: "button", class: "icon-btn", title: "Back to the original", "aria-label": "Reset " + p.name }, [P.icon("i-undo")]) : null;
+      const reset = mine ? h("button", { type: "button", class: "round small", title: "Back to the original", "aria-label": "Reset " + p.name }, [P.icon("i-undo")]) : null;
       if (reset) reset.addEventListener("click", () => { const next = Object.assign({}, parts); delete next[p.id]; saveParts(next); });
-      const el = h("div", { class: "part" + (mine ? " mine" : "") }, [
+      const el = h("div", { class: "card part" + (mine ? " mine" : "") }, [
         h("div", { class: "part-head" }, [h("span", { class: "part-name", text: p.name }), found]),
         h("div", { class: "part-edit" }, [input, reset].filter(Boolean)), msg]);
       el.show = (n) => {
@@ -262,8 +339,7 @@
       el.dataset.part = p.id;
       return el;
     }));
-    $("partsReset").classList.toggle("hidden", !Object.keys(parts).length);
-    $("partsReport").classList.toggle("hidden", !Object.keys(parts).length);
+    show("subFoot", !!Object.keys(parts).length);
     try {
       chrome.tabs.sendMessage(P.tabId, { sfccLabs: 1, id: "parts" }, { frameId: 0 }, (r) => {
         void chrome.runtime.lastError;
@@ -271,20 +347,36 @@
       });
     } catch (e) {}
   }
-  function wireParts() {
-    $("partsWrap").addEventListener("toggle", () => { if ($("partsWrap").open) readParts(); });
-    $("partsReset").addEventListener("click", () => {
-      const was = parts;
-      saveParts({});
-      P.toast("Back to the originals", () => saveParts(was));
-    });
-    $("partsReport").addEventListener("click", () => {
-      const body = "BM moved something, and this fixes it for me (SFCC BM Companion " + P.appVersion() + "):\n\n```json\n" +
-        JSON.stringify({ parts }, null, 2) + "\n```\n\nWhat stopped working, and on which screen:\n";
-      chrome.tabs.create({ url: P.NEW_ISSUE_URL + "?title=" + encodeURIComponent("BM changed: new selectors") + "&body=" + encodeURIComponent(body) });
+  P.pages.parts = {
+    title: () => "When BM changes",
+    draw({ body, foot }) {
+      body.append(h("p", { class: "hint", text: "Our tools look for these things in BM's pages. If a Salesforce release moves one, a tool stops working. Open that screen, then type the new CSS selector here. No need to wait for us." }),
+        h("div", { class: "parts", id: "partsList" }));
+      const share = h("button", { type: "button", class: "btn primary", text: "Share my changes", title: "Opens a GitHub issue with your changes filled in. No host, site or page text." });
+      share.addEventListener("click", () => {
+        const text = "BM moved something, and this fixes it for me (SFCC BM Companion " + P.appVersion() + "):\n\n```json\n" +
+          JSON.stringify({ parts }, null, 2) + "\n```\n\nWhat stopped working, and on which screen:\n";
+        chrome.tabs.create({ url: P.NEW_ISSUE_URL + "?title=" + encodeURIComponent("BM changed: new selectors") + "&body=" + encodeURIComponent(text) });
+      });
+      const reset = h("button", { type: "button", class: "btn", text: "Reset all" });
+      reset.addEventListener("click", () => {
+        const was = parts;
+        saveParts({});
+        P.toast("Back to the originals", () => saveParts(was));
+      });
+      foot.append(share, reset);
+      readParts();
+    }
+  };
+
+  function wire() {
+    if (P.host) readNews();
+    $("partsBtn").addEventListener("click", () => P.openPage("parts"));
+    $("usualBtn").addEventListener("click", () => {
+      P.settings.labs = Object.assign({}, P.settings.labs, { search: true, fields: true, logs: true });
+      P.save(); render();
     });
   }
-  wireParts();
 
-  window.SFCCPOPUP_LABS = { render };
+  P.tools = { render, wire };
 })();

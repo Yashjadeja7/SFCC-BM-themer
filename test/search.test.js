@@ -268,3 +268,51 @@ test("our own tools can be opened from the search", () => {
   eq(["logs", "impex", "webdav", "product images", "photos"].map(first), ["errors", "files", "files", "images", "images"]);
   eq(S.toolItems(undefined), []);
 });
+
+/* ---------- learning ---------- */
+const DAY = 864e5, item = (id) => ALL.find((x) => x.id === id);
+const open = (list, text, id, now, site) => S.learn(list, text, item(id), now, site);
+
+test("the letters you typed bring what you opened with them", () => {
+  const now = 1e12, prefs = "site-prefs_couponprefs";
+  assert.equal(first("cou", { now }), "menu:" + prefs);
+  const once = open([], "cou", "marketing_coupons", now);
+  eq(once.map((e) => [e.q, e.id, e.n]), [["cou", "marketing_coupons", 1]]);
+  for (const t of ["cou", "co", "Cou", "coup"]) assert.equal(first(t, { now, typed: once }), "menu:marketing_coupons", t);
+  assert.equal(first("coupons", { now, typed: open([], "coupons", prefs, now) }), "menu:marketing_coupons", "once doesn't beat the exact name");
+  let l = []; for (let i = 0; i < 4; i++) l = open(l, "coupons", prefs, now);
+  assert.equal(first("coupons", { now, typed: l }), "menu:" + prefs, "a habit does");
+  assert.notEqual(first("s", { now }), "promo:summer-sale");
+  assert.equal(first("s", { now, typed: open([], "s", "summer-sale", now) }), "promo:summer-sale", "also from another section");
+  assert.equal(first("jobs", { now, typed: l }), first("jobs", { now }), "other letters: as before");
+  assert.equal(first("cou", { now, typed: S.unlearn(once, item("marketing_coupons")) }), "menu:" + prefs, "forgotten");
+});
+
+test("a new habit wins from an old one", () => {
+  const now = 1e12, a = "site-prefs_couponprefs", b = "customers_groups";
+  let l = []; for (let i = 0; i < 5; i++) l = open(l, "cu", b, now - 200 * DAY);
+  l = open(open(l, "cu", b, now - 200 * DAY), "cu", "studio_code_deployment", now);
+  assert.ok(l.find((e) => e.id === b).n > 5);
+  const faded = S.learn(l, "cu", item(b), now);
+  assert.ok(faded.find((e) => e.id === b).n < 1.2, "old counts fade before the new one is added");
+  let many = []; for (let i = 0; i < 230; i++) many = S.learn(many, "word" + String.fromCharCode(97 + i % 26) + i, item(a), now + i);
+  assert.equal(many.length, 200, "and there's an end to it");
+  eq(S.normalizeTyped([{ q: "a", k: "menu", id: "x", t: "X", n: 1, at: 1, url: "https://x?csrf_token=1" }, { q: "", k: "menu" }, null]), [{ q: "a", at: 1, n: 1, k: "menu", id: "x", t: "X" }]);
+});
+
+test("nothing that could be about a person or an order is learned", () => {
+  const it = S.record("content", { id: "banner", name: { default: "Banner 10020030" } });
+  for (const t of ["jane@example.com", "banner 0004512345", "", "   "]) eq(S.learn([], t, it, 1), [], t);
+  assert.equal(S.learn([], "10020030", it, 1).length, 1, "its own number is fine");
+  eq(S.learn([], "new promotion Gift for Jane", item("new-promotion") || S.commandItems(MENU)[0], 1), [], "what you call something new");
+  // "New customer" has no field to fill in, and with only commands searched no "new" is needed.
+  const cmd = (id) => ({ k: "cmd", id, t: "New " + S.COMMANDS.find((c) => c.id === id).noun });
+  for (const [t, id] of [["new customer Jane Miller", "new-customer"], ["promotion Summer Sale", "new-promotion"], ["promo Jane", "new-promotion"]]) eq(S.learn([], t, cmd(id), 1), [], t);
+  for (const [t, id] of [["new cust", "new-customer"], ["promo", "new-promotion"], ["create a promotion", "new-promotion"]]) assert.equal(S.learn([], t, cmd(id), 1).length, 1, t);
+});
+
+test("only letters, in their order, when nothing else matches", () => {
+  assert.equal(first("cstgrp"), "menu:customers_groups");
+  assert.equal(first("cdply"), "menu:studio_code_deployment");
+  assert.equal(S.find(ALL, "xqzt", {}).flat.length, 0);
+});

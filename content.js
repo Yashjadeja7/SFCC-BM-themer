@@ -704,6 +704,36 @@
     return els.length;
   }
 
+  // The theme editor in the popup: outline the part of BM it's about to change.
+  // Boxes on top of the page, so nothing on the page itself is touched.
+  const PART_ID = "sfcc-themer-part";
+  let partTimer = null;
+  function showPart(key) {
+    clearTimeout(partTimer);
+    const old = document.getElementById(PART_ID);
+    if (old) old.remove();
+    const part = ENGINE.PARTS.find((p) => p.key === key);
+    if (!part) return 0;
+    const box = document.createElement("div"), taken = [];
+    box.id = PART_ID;
+    box.setAttribute("aria-hidden", "true");
+    box.style.cssText = "position:fixed;inset:0;z-index:2147483646;pointer-events:none;";
+    for (const el of document.querySelectorAll(part.at)) {
+      const r = el.getBoundingClientRect();
+      const x = Math.max(0, r.left), y = Math.max(0, r.top), w = Math.min(innerWidth, r.right) - x, ht = Math.min(innerHeight, r.bottom) - y;
+      if (w < 4 || ht < 4 || taken.some((t) => t.contains(el))) continue;
+      taken.push(el);
+      const b = document.createElement("div");
+      b.style.cssText = "position:fixed;box-sizing:border-box;border:3px solid #f59e0b;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.55);" +
+        "left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" + ht + "px;";
+      box.appendChild(b);
+      if (taken.length >= 60) break;
+    }
+    if (taken.length) document.documentElement.appendChild(box);
+    partTimer = setTimeout(() => box.remove(), 6000);   // the popup may close without a word
+    return taken.length;
+  }
+
   // Merge rules into this host's saved fixes (fixes live under their own storage
   // key so they never race with the popup's settings writes).
   function saveFixes(newRules) {
@@ -937,7 +967,7 @@
       saveBtn.disabled = true;
       saveFixes(rules).then((res) => {
         if (!res.ok) { note.textContent = "Couldn't save the fix."; saveBtn.disabled = false; return; }
-        note.textContent = "Saved for this domain. You can undo it from the extension popup.";
+        note.textContent = "Saved. You can undo it in the extension: Theme, Fix a page that's hard to read.";
         setTimeout(stopPicker, 1400);
       });
     });
@@ -970,6 +1000,7 @@
   function answer(msg, sendResponse) {
     if (!isActive()) { sendResponse({ ok: false, error: "inactive" }); return false; }
     if (!restyles()) { sendResponse({ ok: false, error: "original" }); return false; }
+    if (msg.type === "part") { sendResponse({ ok: true, n: showPart(msg.key) }); return false; }
     if (msg.type === "scan") { sendResponse(scanPage()); return false; }
     if (msg.type === "highlight") { sendResponse({ ok: true, n: highlight() }); return false; }
     if (msg.type === "pick") { startPicker(); sendResponse({ ok: true }); return false; }

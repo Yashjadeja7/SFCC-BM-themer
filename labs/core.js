@@ -1,6 +1,6 @@
 /* SFCC BM Companion — Labs runtime. Starts and stops the tools
    (labs/*.js) on Business Managers the user has added, never on storefront
-   pages. They are switched in the popup's Tools tab.
+   pages. They are switched in the popup.
 
    Each experiment registers { id, frames: "top" | "all", start(ctx), off() }
    and start returns { update(ctx), stop(), busy() } (all optional; busy: the
@@ -160,7 +160,7 @@
       if (on && !r) {
         const ac = new AbortController();
         let api = null;
-        try { api = m.start(makeCtx(m, ac.signal)) || {}; } catch (e) { console.warn("[BM Companion] " + m.id, e); }
+        try { api = m.start(makeCtx(m, ac.signal)) || {}; } catch (e) { console.warn("[SFCC BM Companion] " + m.id, e); }
         running[m.id] = { api: api || {}, ac };
       } else if (!on && r) {
         stop(m.id);
@@ -168,7 +168,7 @@
       } else if (!on && m.off) {
         try { m.off(); } catch (e) {}     // e.g. drop an early boot style
       } else if (on && r && r.api.update) {
-        try { r.api.update(makeCtx(m, r.ac.signal)); } catch (e) { console.warn("[BM Companion] " + m.id, e); }
+        try { r.api.update(makeCtx(m, r.ac.signal)); } catch (e) { console.warn("[SFCC BM Companion] " + m.id, e); }
       }
     }
     if (ui) {
@@ -212,6 +212,30 @@
     try { chrome.storage.local.set({ sfccThemerLabs: state }); } catch (e) {}
   }
 
+  /* ---------- shortcuts (KEYS in lib.js) ----------
+     Only while the tool is on: otherwise the key belongs to the page. */
+  const hasKey = (id) => !!settings && settings.enabled && !!settings.domains[host] && (id === "dark" || !!(settings.labs && settings.labs[id]));
+  function press(id) {
+    if (!hasKey(id)) return;
+    if (id === "dark") { flipDark(); return; }
+    const r = running[id];
+    if (r && r.api.ask) r.api.ask({ type: "toggle" });
+  }
+  // Dark mode on, and back to what it was. BM's own look is remembered for this
+  // tab only: anywhere else dark goes to light.
+  function flipDark() {
+    const OWN = "sfcc-was-own", d = settings.domains[host], dark = !d.original && isDark();
+    let own = false;
+    try { own = sessionStorage.getItem(OWN) === "1"; if (dark) sessionStorage.removeItem(OWN); else if (d.original) sessionStorage.setItem(OWN, "1"); } catch (e) {}
+    saveDomain((x) => { x.original = dark && own; x.theme.mode = dark ? "light" : "dark"; });
+  }
+  window.addEventListener("keydown", (e) => {
+    const id = L.keyFor(e);
+    if (!id || !alive() || !hasKey(id)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (isTop) press(id); else try { RT.sendMessage({ sfccKey: id }, () => void RT.lastError); } catch (x) {}    // a frame of BM: the page does it
+  }, true);
+
   // Corrected places in BM's pages: the user's own first, then the rule pack's.
   let mine = {}, pack = {};
   const useParts = () => L.setParts(mine, settings && settings.rulePack ? pack : {});
@@ -252,6 +276,7 @@
         reply({ ok: true, found: Object.fromEntries(L.BM_PARTS.map((p) => [p.id, count(msg.try && msg.try[p.id] || L.part(p.id))])) });
         return;
       }
+      if (msg.key) { if (isTop) press(msg.key); return; }
       const m = mods.find((x) => x.id === msg.id);
       const r = running[msg.id];
       if (!m || !r || !r.api.ask) { if (isTop) reply({ ok: false }); return; }

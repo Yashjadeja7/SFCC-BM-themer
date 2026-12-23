@@ -22,7 +22,7 @@
   const L = window.SFCCLABS;
   if (!L || !L.register || !L.impex || !L.api) return;
   const X = L.impex, DATA = "data/v99_9/", enc = encodeURIComponent, DAY = 864e5;
-  const PART = 150, EVERY = "*all", MOST = 1000, WAIT = 4 * 60e3, BIG = 150e6, FOLDER = "Impex/src/order/";
+  const PART = 150, EVERY = "*all", NONE = "*none", MOST = 1000, WAIT = 4 * 60e3, BIG = 150e6, FOLDER = "Impex/src/order/";
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const all = (d, s) => { try { return [...d.querySelectorAll(s)]; } catch (e) { return []; } };
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -78,6 +78,10 @@
     .ex-find svg { position: absolute; left: 9px; top: 8px; color: var(--mut); }
     .ex-find input { width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px 0 31px; }
     .ex select { height: 32px; max-width: 210px; }
+    .ex-side { display: flex; margin: 12px 12px 0; padding: 3px; border-radius: 17px; background: var(--bg2); }
+    .ex-side button { flex: 1; height: 28px; border: 0; border-radius: 14px; background: none; padding: 0; color: var(--mut); cursor: pointer; }
+    .ex-side button:hover { color: var(--fg); }
+    .ex-side [aria-pressed=true] { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.16); }
 
     .ex-types { background: var(--bg0); border-right: 1px solid var(--line); }
     .ex-types .ex-find { margin: 12px 12px 8px; }
@@ -89,9 +93,14 @@
     .ex-t:hover { background: var(--bg2); }
     .ex-t.on { background: var(--tint); }
     .ex-t.on button { font-weight: 600; }
-    .ex-t.wide { padding-left: 38px; }
+    .ex-t.wide { padding-left: 38px; margin-top: 4px; }
+    .ex-t.empty:not(.on) button { color: var(--mut); }
 
-    .ex-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 20px 10px; }
+    .ex-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; padding: 12px 20px; }
+    .ex-by { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; }
+    .ex-by select { height: 30px; border-radius: 15px; padding: 0 8px 0 10px; }
+    .ex-by select.on { background: var(--tint); border-color: var(--acc); font-weight: 600; }
+    .ex-by .ex-link { margin-left: 4px; }
     .ex-bar h3 { margin: 0 8px 0 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 60px; }
     .ex-bar .ex-find { flex: 1; min-width: 130px; }
     .ex-r { display: grid; grid-template-columns: 15px minmax(0, 5fr) minmax(0, 2fr) minmax(0, 4fr) 92px; gap: 14px; align-items: center; padding: 7px 20px; cursor: pointer; border-top: 1px solid var(--line); }
@@ -143,7 +152,7 @@
   /* ==================== metadata ==================== */
   function metadata(getCtx, signal, addStyle) {
     let box = null, els = {}, back = null, work = null, apps = {};
-    let types = [], data = new Map(), view = "", q = "", tq = "", grp = "", days = 0, shown = 0, rows = [], problem = "", making = false, scan = null, later = 0, stale = false;
+    let types = [], data = new Map(), view = "", q = "", tq = "", grp = "", kind = "", side = "", days = 0, shown = 0, rows = [], problem = "", making = false, scan = null, later = 0, stale = false;
     // What's ticked, by type. whole: everything it has when the file is made.
     const picked = new Map();
     const typeOf = (id) => types.find((t) => t.id === id);
@@ -226,12 +235,20 @@
     /* ---------- the list ---------- */
     const date = (at) => { if (!at) return ""; const d = new Date(at), now = new Date(); return d.toDateString() === now.toDateString() ? "Today" : d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" }); };
     function rowsNow() {
-      const words = q.toLowerCase().split(/\s+/).filter(Boolean), since = days ? Date.now() - days * DAY : 0;
-      const fits = (a) => a.at >= since && words.every((w) => (a.name + " " + a.id).toLowerCase().includes(w));
-      if (view === EVERY) return types.flatMap((t) => (known(t).list || []).filter(fits).map((a) => ({ t, a }))).sort((x, y) => y.a.at - x.a.at);
-      const t = typeOf(view), d = t && known(t), g = grp && d && (d.groups || []).find((x) => x.id === grp), ids = g && new Set(X.members(g).map((m) => m.id));
-      return t ? (d.list || []).filter((a) => fits(a) && (!ids || ids.has(a.id))).map((a) => ({ t, a })) : [];
+      const f = { q, kind, since: days ? Date.now() - days * DAY : 0 };
+      if (view === EVERY) return X.filter(inView(), Object.assign(f, { side })).sort((x, y) => y.a.at - x.a.at);
+      const t = typeOf(view), gs = t && known(t).groups || [], ids = (list) => new Set(list.flatMap(X.members).map((m) => m.id));
+      if (grp === NONE) f.not = ids(gs); else if (grp && gs.some((x) => x.id === grp)) f.ids = ids(gs.filter((x) => x.id === grp));
+      return X.filter(inView(), f);
     }
+    const inView = () => (view === EVERY ? types : types.filter((t) => t.id === view)).flatMap((t) => (known(t).list || []).map((a) => ({ t, a })));
+    // "all", "custom" or "system" object types, on the left and in the list of all.
+    function sideOf(v) {
+      side = v; const t = typeOf(view);
+      if (t && v && t.custom !== (v === "custom")) { go(EVERY); return; }
+      drawTypes(); drawList();
+    }
+    const clear = () => { q = els.find.value = grp = kind = ""; days = 0; drawList(); els.find.focus(); };
     function row({ t, a }) {
       const e = h("label", "ex-r" + (view === EVERY ? " two" : "")), c = h("input"), n = h("div"); c.type = "checkbox"; c.dataset.t = t.id; c.dataset.a = a.id;
       n.append(a.name || a.id); if (a.name && a.name !== a.id) n.append(h("small", "", a.id)); n.title = (a.name || a.id) + "\n" + a.id;
@@ -247,11 +264,17 @@
     }
     function drawList(stay) {
       const at = stay ? els.list.scrollTop : 0, t = typeOf(view), d = t && known(t), every = view === EVERY, f = focusKey();
-      els.name.textContent = every ? "All object types" : t ? t.id : "";
+      els.name.textContent = every ? "All " + (side ? side + " " : "") + "object types" : t ? t.id : "";
       els.bar.hidden = !every && !t;
       els.days.value = String(days);
+      const kinds = X.kinds(X.filter(inView(), { side: every ? side : "" }));
+      if (kind && !kinds.includes(kind)) kinds.push(kind);
+      els.kind.hidden = kinds.length < 2;
+      els.kind.replaceChildren(...["", ...kinds].map((k) => { const o = h("option", "", k || "Any kind"); o.value = k; o.selected = k === kind; return o; }));
+      [[els.group, grp], [els.kind, kind], [els.days, days]].forEach(([e, on]) => e.classList.toggle("on", !!on));
+      els.clear.hidden = !grp && !kind && !days;
       els.group.hidden = every || !d || !(d.groups || []).length;
-      if (!els.group.hidden) { els.group.replaceChildren(...[["", "All groups"], ...d.groups.map((g) => [g.id, X.first(g.display_name) || g.id])].map(([v, n]) => { const o = h("option", "", n); o.value = v; o.selected = v === grp; return o; })); }
+      if (!els.group.hidden) { els.group.replaceChildren(...[["", "All groups"], ...d.groups.map((g) => [g.id, X.first(g.display_name) || g.id]), [NONE, "In no group"]].map(([v, n]) => { const o = h("option", "", n); o.value = v; o.selected = v === grp; return o; })); }
       rows = rowsNow(); shown = 0; els.list.replaceChildren();
       const none = (text) => els.list.append(h("p", "ex-none", text));
       if (problem) { none(problem); return; }
@@ -261,23 +284,25 @@
       if (rows.length) {
         const head = h("label", "ex-r head" + (every ? " two" : "")), c = els.every = h("input"); c.type = "checkbox";
         c.addEventListener("change", () => { const on = c.checked, by = new Map(); rows.forEach((r) => by.set(r.t, (by.get(r.t) || []).concat(r.a.id))); by.forEach((ids, x) => set(x, ids, on)); marks(); });
-        head.append(c, h("div", "", (rows.length > 1 ? "All " : "") + many(rows.length, "attribute") + (q || grp || days ? " found" : "") + (every && reading ? " so far, " + scan.n + " of " + scan.of + " object types read" : "")), h("span", "", "Kind"), h("span", "", every ? "Object type" : "Group"), h("span", "", "Changed"));
+        head.append(c, h("div", "", (rows.length > 1 ? "All " : "") + many(rows.length, "attribute") + (q || grp || kind || days ? " found" : "") + (every && reading ? " so far, " + scan.n + " of " + scan.of + " object types read" : "")), h("span", "", "Kind"), h("span", "", every ? "Object type" : "Group"), h("span", "", "Changed"));
         els.list.append(head); els.list.append(...rows.slice(0, PART).map(row)); shown = PART;
         els.list.scrollTop = at; more();
-      } else none(every && reading ? "Reading " + scan.of + " object types… " + scan.n + " done" : reading ? "Reading…" : every ? "No attribute fits." : (d && d.list || []).length ? "No attribute fits." : t && !t.custom ? "Only BM's own attributes here. Every BM has them, so there's nothing to take along" + ((d.groups || []).length ? " but the groups: tick " + t.id + " on the left." : ".") : "No attributes yet.");
+      } else if (!reading && (q || grp || kind || days)) { none("No attribute fits."); els.list.lastChild.append(h("br"), button("Clear the filters", "ex-link", clear)); }
+      else none(every && reading ? "Reading " + scan.of + " object types… " + scan.n + " done" : reading ? "Reading…" : every ? side === "custom" && !types.some((x) => x.custom) ? "This BM has no custom object types." : "No attributes of your own yet." : t && !t.custom ? "Only BM's own attributes here. Every BM has them, so there's nothing to take along" + ((d.groups || []).length ? " but the groups: tick " + t.id + " on the left." : ".") : "No attributes yet.");
       marks(true); focusOn(f);
     }
     function drawTypes() {
       const f = focusKey(), w = tq.toLowerCase(), out = [];
       const line = (t) => {
-        const e = h("div", "ex-t" + (view === t.id ? " on" : "")), c = h("input"), b = button("", "", () => go(t.id)); c.type = "checkbox"; c.dataset.whole = t.id; c.dataset.k = "w:" + t.id; c.ariaLabel = "All of " + t.id; c.title = "Everything your team added to " + t.id;
+        const e = h("div", "ex-t" + (view === t.id ? " on" : "")), c = h("input"), b = button("", "", () => go(t.id)); e.dataset.type = t.id; c.type = "checkbox"; c.dataset.whole = t.id; c.dataset.k = "w:" + t.id; c.ariaLabel = "All of " + t.id; c.title = "Everything your team added to " + t.id;
         c.addEventListener("change", () => tickType(t, c.checked));
         b.append(h("span", "", t.id), h("span")); b.dataset.k = "t:" + t.id; b.title = t.id; b.dataset.n = t.id; if (view === t.id) b.setAttribute("aria-current", "true");
         e.append(c, b); return e;
       };
-      if (types.length && !w) { const e = h("div", "ex-t wide" + (view === EVERY ? " on" : "")), b = button("", "", () => go(EVERY)); b.append(h("span", "", "All object types")); b.dataset.k = "t:" + EVERY; b.title = "The attributes of all object types, last changed first"; e.append(b); out.push(e); }
-      [["Custom object types", true], ["System object types", false]].forEach(([name, custom]) => { const l = types.filter((t) => t.custom === custom && t.id.toLowerCase().includes(w)); if (l.length) out.push(h("h3", "", name), ...l.map(line)); });
-      if (types.length && !out.length) out.push(h("p", "ex-none", "No object type fits."));
+      if (types.length && !w) { const e = h("div", "ex-t wide" + (view === EVERY ? " on" : "")), b = button("", "", () => go(EVERY)); b.append(h("span", "", "All" + (side ? " of these" : " object types"))); b.dataset.k = "t:" + EVERY; b.title = "The attributes of all " + (side ? side + " " : "") + "object types, last changed first"; e.append(b); out.push(e); }
+      [["Custom object types", true], ["System object types", false]].forEach(([name, custom]) => { if (side && custom !== (side === "custom")) return; const l = types.filter((t) => t.custom === custom && t.id.toLowerCase().includes(w)); if (l.length) out.push(...(side ? [] : [h("h3", "", name)]), ...l.map(line)); });
+      if (types.length && !out.some((e) => e.dataset.type)) out.push(h("p", "ex-none", w ? "No object type fits." : "None on this BM."));
+      all(els.side, "button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === side)));
       els.types.replaceChildren(...out); marks(true); focusOn(f);
     }
     // The ticks, wherever they show.
@@ -288,12 +313,13 @@
         const p = picked.get(c.dataset.whole), t = typeOf(c.dataset.whole), n = p ? p.ids.size : 0, d = known(t);
         c.checked = !!p && (p.whole || !!d.list && n > 0 && n === d.list.length); c.indeterminate = !!p && !c.checked;
         c.nextSibling.lastChild.textContent = n ? String(n) : "";
+        c.parentNode.classList.toggle("empty", !!d.list && !d.list.length);
       });
       if (els.every && rows.length) { const n = rows.filter((r) => pickOf(r.t.id).ids.has(r.a.id)).length; els.every.checked = n === rows.length; els.every.indeterminate = n > 0 && n < rows.length; }
       if (!quiet) drawFile();
     }
     function go(id) {
-      view = id; grp = ""; q = els.find.value = ""; days = 0;
+      view = id; grp = kind = ""; q = els.find.value = ""; days = 0;
       if (id === EVERY) scanAll();
       drawTypes(); drawList();
       const mine = box, t = typeOf(id);
@@ -381,12 +407,17 @@
       const top = h("div", "ex-top"), main = h("div", "ex-main"), left = h("nav", "ex-types"), mid = h("section"), right = h("aside", "ex-file");
       top.append(h("h2", "", "Export metadata"), cross("Close (Esc)", close));
       const [tf, ti] = finder("Find an object type", (v) => { tq = v; drawTypes(); }), [af, ai] = finder("Find by name or ID", (v) => { q = v; drawList(); });
-      left.ariaLabel = "Object types"; els = { types: h("div", "ex-scroll"), list: h("div", "ex-scroll"), file: h("div", "ex-scroll"), typeFind: ti, find: ai, name: h("h3"), bar: h("div", "ex-bar"), group: h("select"), days: h("select"), say: h("p"), end: h("div", "ex-end") };
-      left.append(tf, els.types);
+      left.ariaLabel = "Object types"; els = { types: h("div", "ex-scroll"), list: h("div", "ex-scroll"), file: h("div", "ex-scroll"), typeFind: ti, find: ai, name: h("h3"), bar: h("div", "ex-bar"), group: h("select"), kind: h("select"), days: h("select"), side: h("div", "ex-side"), say: h("p"), end: h("div", "ex-end") };
+      els.side.setAttribute("role", "group"); els.side.ariaLabel = "Which object types";
+      [["", "All"], ["system", "System"], ["custom", "Custom"]].forEach(([v, n]) => { const b = button(n, "", () => sideOf(v)); b.dataset.v = v; b.dataset.k = "s:" + v; els.side.append(b); });
+      els.kind.ariaLabel = "Kind of value"; els.kind.addEventListener("change", () => { kind = els.kind.value; drawList(); });
+      els.clear = button("Clear", "ex-link", clear);
+      left.append(els.side, tf, els.types);
       els.group.ariaLabel = "Group"; els.group.addEventListener("change", () => { grp = els.group.value; drawList(); });
-      els.days.ariaLabel = "Changed"; [[0, "Changed any time"], [1, "Changed in the last day"], [7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"], [365, "Last 12 months"]].forEach(([v, n]) => { const o = h("option", "", n); o.value = v; els.days.append(o); });
+      els.days.ariaLabel = "Changed"; [[0, "Changed any time"], [1, "Changed in the last day"], [7, "Changed in 7 days"], [30, "Changed in 30 days"], [90, "Changed in 90 days"], [365, "Changed in 12 months"]].forEach(([v, n]) => { const o = h("option", "", n); o.value = v; els.days.append(o); });
       els.days.addEventListener("change", () => { days = +els.days.value; drawList(); });
-      els.bar.append(els.name, af, els.group, els.days); els.list.addEventListener("scroll", more, { passive: true });
+      const by = h("div", "ex-by"); by.append(els.group, els.kind, els.days, els.clear);
+      els.bar.append(els.name, af, by); els.list.addEventListener("scroll", more, { passive: true });
       mid.append(els.bar, els.list);
       els.say.setAttribute("role", "status");
       els.get = button("Download XML", "btn primary", () => run("file")); els.copy = button("Copy", "btn", () => run("copy")); els.get.dataset.k = "get"; els.copy.dataset.k = "copy";
@@ -408,7 +439,7 @@
     }
     async function open() {
       if (box) return;
-      back = document.activeElement; work = new AbortController(); apps = L.bases(); types = []; data = new Map(); scan = null; view = q = tq = grp = problem = ""; days = 0;
+      back = document.activeElement; work = new AbortController(); apps = L.bases(); types = []; data = new Map(); scan = null; view = q = tq = grp = kind = side = problem = ""; days = 0;
       build(); drawList(); drawFile(); els.typeFind.focus();
       const mine = box;
       try {
@@ -424,7 +455,7 @@
       getCtx().ui.dock.style.visibility = "";
       if (back && back.isConnected && back.focus) try { back.focus({ preventScroll: true }); } catch (e) {}
     }
-    return { open, close };
+    return { open, close, shown: () => !!box };
   }
 
   /* ==================== orders ==================== */
@@ -565,16 +596,20 @@
       const M = metadata(now, ctx.signal, addStyle), O = orders(now, ctx.signal, addStyle);
       ctx.ready(() => {
         if (/ObjectType|CustomizationImpex/.test(L.bmPath(location.pathname).screen)) {
-          chip = button("Export metadata", "chip", M.open); chip.title = "Only the attributes and object types you choose, with their groups";
+          chip = button("Export metadata", "chip", M.open); chip.title = "Only the attributes and object types you choose, with their groups (" + L.keyText("export") + ")";
           ctx.ui.dock.append(chip);
         }
         O.start();
       });
-      L.tools.export = { open: M.open, items: [{ id: "metadata", t: "Export metadata", w: "attribute group definition system custom object type xml meta import impex" }] };
+      L.tools.export = { open: M.open, items: [{ id: "metadata", t: "Export metadata", s: L.keyText("export"), w: "attribute group definition system custom object type xml meta import impex" }] };
       return {
         update(c) { ctx = c; },
         stop() { M.close(); O.stop(); if (chip) chip.remove(); if (style) style.remove(); delete L.tools.export; },
-        ask(msg) { if (msg.type === "open") { M.open(); return { ok: true }; } return { ok: false }; }
+        ask(msg) {
+          if (msg.type === "toggle" && M.shown()) { M.close(); return { ok: true }; }
+          if (msg.type === "open" || msg.type === "toggle") { M.open(); return { ok: true }; }
+          return { ok: false };
+        }
       };
     }
   });

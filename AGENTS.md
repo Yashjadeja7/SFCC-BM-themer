@@ -43,7 +43,7 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 - Logic without a page goes in a file of its own with tests (`labs/lib.js`,
   `labs/search-lib.js`, `labs/logs-lib.js`, `labs/images-lib.js`,
   `labs/export-lib.js`). Run `node --test`.
-- Read BM's folders with `L.dav`, not with a `fetch` of your own: signed out,
+- Read and write BM's folders with `L.dav`, not with a `fetch` of your own: signed out,
   they answer 401 with `Basic`, and the browser would show a password box.
   `L.dav` first asks whether you're still signed in. Not from `background.js`
   either: BM answers an extension's own requests with a 403.
@@ -53,16 +53,22 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
   known word once (`fitsOf`), not with every item: keep it that way, and time it
   with a few thousand items after changing `score`.
 - Nothing is saved in BM without the user pressing Save. In forms we fill in and
-  they press BM's button. *Product images* is the only tool that writes to BM
-  (all through `commit` in `labs/images.js`): changes wait in the page until its own Save,
-  it checks first that nobody else changed the list, and it can undo. Keep it so,
-  and try it on a made-up product or with the user's explicit OK.
+  they press BM's button. Two tools write to BM themselves: *Product images* (all
+  through `commit` in `labs/images.js`) and *Files* (`send` and `undo` in
+  `labs/files.js`, with `L.dav.write` and `L.dav.remove`). Changes wait in the page
+  until their own Save or Upload button, they check first that nobody else changed
+  it meanwhile, and they can undo. Files never go to the log folders (`ROOTS` in
+  `labs/logs-lib.js`). Keep it so, and try them on a made-up product or file, with
+  the user's explicit OK.
 - *Export* changes nothing in BM, but its order export makes BM write a file with
   customer data into Impex. Only from the user's click, only the orders that were
   chosen (`X.chosen`), and never with the box that updates the export status and
   the inventory. A real run needs the user's OK.
 - A metadata file must hold a group or a list of values whole or not at all: an
   import replaces it with what's in the file.
+- The search learns from what's picked (`learn` in `labs/search-lib.js`). What it
+  stores goes through `letters`: nothing with an "@", no long numbers, no names
+  typed for a new record. Keep that filter in front of anything new it stores.
 - Don't copy code from other extensions.
 - Words in the interface are plain and about the user's task. Badges only for
   what's out of the ordinary.
@@ -71,6 +77,21 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 
 - A word that should find something in the search: one line in `SAME` (general)
   or `ALSO` (a menu entry) in `labs/search-lib.js`.
+- A new tool: one entry in `EXPERIMENTS` in `labs/lib.js`, its shortcut in `KEYS` there,
+  its id in `LAB_IDS` in `shared.js`, and its icon and a few words about it in
+  `TOOLS` in `popup-labs.js`. `home` there gives it a tile on *Home*: only for
+  what people open every day. *Home* has to fit without scrolling.
+- The popup has four pages side by side in `#pager` (*Home*, *Theme*, *Tools*, *Settings*).
+  *Home* looks like a phone's notification shade; the others each have a shape that suits
+  what's on them, on purpose: don't make them all the same cards. The comment at the top of
+  `popup.css` says which is which. Its colours come from the BM's theme (`popupColors` in
+  `shared.js`): use the variables, never a colour of your own (the colour picker is the
+  exception). The name is always *SFCC BM Companion*, in full.
+- The logo is `icons/icon.svg` (`icon-small.svg` for 16 pixels). After changing it, draw the
+  PNGs again; `icon128.png` has 16 pixels of room around it, as the store wants.
+- A new built-in theme: one line in `PRESETS` in `shared.js`, for light and dark.
+  `test/themes.test.js` checks that it's readable. Never reuse an old id
+  (`OLD_PRESETS`): people's BMs still point at them.
 - A new command: one entry in `COMMANDS` there. Check on a real BM that the
   form's required fields can be typed in, not only that it opens.
 - A new kind of record: `KINDS`, `RECORD` and `address` there, then `LISTS`

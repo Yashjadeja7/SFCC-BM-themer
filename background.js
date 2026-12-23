@@ -34,12 +34,16 @@ const openSearch = (tabId) => chrome.tabs.sendMessage(tabId, { sfccLabs: 1, id: 
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (sender.id === chrome.runtime.id && msg && msg.sfccSearch === "open" && sender.tab) openSearch(sender.tab.id);
 });
+// The same for the shortcuts of the other tools (labs/core.js).
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (sender.id === chrome.runtime.id && msg && typeof msg.sfccKey === "string" && sender.tab) chrome.tabs.sendMessage(sender.tab.id, { sfccLabs: 1, key: msg.sfccKey }, { frameId: 0 }).catch(() => {});
+});
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === "open-search" && tab && tab.id) openSearch(tab.id);
 });
 
 // Tools › Privacy blur: the keyboard shortcut (chrome://extensions/shortcuts).
-// Does nothing unless the experiment is on in the popup's Tools tab.
+// Does nothing unless the experiment is on in the popup.
 chrome.commands.onCommand.addListener((command) => {
   if (command !== "toggle-privacy") return;
   chrome.storage.local.get(["sfccThemer", "sfccThemerLabs"], (r) => {

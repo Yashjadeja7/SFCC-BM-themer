@@ -155,7 +155,8 @@
       const lists = {};           // kind -> { items, at, more, loading }
       const live = {};            // kind -> { q, all, total, count }: the last question
       const found = {};           // kind -> { site, items }: what the answers brought, newest first
-      const RECENT = "sfccThemerRecent", FAVS = "sfccThemerFavs";
+      const RECENT = "sfccThemerRecent", FAVS = "sfccThemerFavs", TYPED = "sfccThemerTyped";
+      let habits = [];            // which letters were typed for what: S.learn
 
       /* ---------- the page's own data ---------- */
       const json = (part) => { try { return JSON.parse(document.querySelector(L.part(part)).textContent); } catch (e) { return null; } };
@@ -286,13 +287,13 @@
         const add = (it) => { const key = it.k + "|" + it.id + "|" + (it.g || ""); if (!seen.has(key)) { seen.add(key); out.push(it); } };
         Object.values(lists).forEach((l) => { if (l.site === site) l.items.forEach(add); });
         Object.values(found).forEach((l) => { if (l.site === site) l.items.forEach(add); });
-        favs.concat(recent).forEach((x) => { if (!OWN[x.k] && here(x)) add(x); });
+        favs.concat(recent, habits).forEach((x) => { if (!OWN[x.k] && here(x)) add(x); });
         return pool = out;
       }
+      // As they are now, and only what's in this user's menu and on this site.
+      const offered = (l) => l.filter(here).map((r) => OWN[r.k] ? fixed.find((x) => x.k === r.k && x.id === r.id) : r).filter(Boolean);
       function start() {                         // nothing typed yet
-        // As they are now, and only what's in this user's menu and on this site.
-        const usable = (l) => l.filter(here).map((r) => OWN[r.k] ? fixed.find((x) => x.k === r.k && x.id === r.id) : r).filter(Boolean);
-        const mine = usable(favs), known = usable(recent).filter((r) => !isFav(r)).slice(0, mine.length ? 4 : 6);
+        const mine = offered(favs), known = offered(recent).filter((r) => !isFav(r)).slice(0, mine.length ? 4 : 6);
         const cmds = fixed.filter((x) => x.k === "cmd" && !isFav(x)).slice(0, known.length || mine.length ? 4 : 6);
         const out = [];
         if (mine.length) out.push({ key: "favs", name: "Favourites", items: mine, total: mine.length });
@@ -309,7 +310,7 @@
       function render() {
         if (!box) return;
         const q = input.value, was = flat[sel];
-        view = q.trim() || scope ? S.find(everything(), q, { scope, app: ctx.place.app, recent, favs, per: scope ? limit : 0 }).sections : start();
+        view = q.trim() || scope ? S.find(everything(), q, { scope, app: ctx.place.app, recent, favs, typed: habits.filter(here), per: scope ? limit : 0 }).sections : start();
         named = scope ? "" : S.tabScope(q, Math.max(0, ...view.map((s) => s.fit || 0)));
         const on = scope + "|" + q;
         if (q.trim() && shown.on === on) view = S.settle(view, shown.keys);
@@ -423,12 +424,13 @@
         const a = S.address(it);
         return a && bases[a.app] ? bases[a.app] + a.path : "";
       }
+      const opensTab = (it) => it.k === "menu" && !!(menu.find((m) => m.id === it.id) || {}).ext;
       async function open(newTab, chosen) {
-        const it = chosen || flat[sel];
+        const it = chosen || flat[sel], typed = box ? input.value : "";
         if (!it) return;
         if (it.k === "tool") {                             // ours, on this page
           const t = L.tools[it.g];
-          recent = S.remember(recent, it, Date.now(), site); saveRecent();
+          keepOpened(it, typed);
           close();
           if (t) t.open(it.id);
           return;
@@ -438,15 +440,16 @@
         // What to do on arrival: show the preference, find the attribute, press
         // New, put the text in the form.
         const c = it.k === "cmd" && S.COMMANDS.find((x) => x.id === it.id);
-        const then = it.k === "pref" ? { do: "pref", id: it.id } : it.k === "field" ? { do: "type", type: it.g, id: it.id } : c ? { do: "new", id: c.id, text: S.commandText(input.value, c.id, scope === "cmd"), path: new URL(url, location.href).pathname } : null;
-        if (it.k !== "cmd") { recent = S.remember(recent, it, Date.now(), site); saveRecent(); }
-        if (it.k !== "cmd" && it.k !== "site" && (input.value.trim() || scope)) mem.set(LAST, { at: Date.now(), q: input.value, scope }); else mem.drop(LAST);
+        const then = it.k === "pref" ? { do: "pref", id: it.id } : it.k === "field" ? { do: "type", type: it.g, id: it.id } : c ? { do: "new", id: c.id, text: S.commandText(typed, c.id, scope === "cmd"), path: new URL(url, location.href).pathname } : null;
+        keepOpened(it, typed);
+        if (it.k !== "cmd" && it.k !== "site" && (typed.trim() || scope)) mem.set(LAST, { at: Date.now(), q: typed, scope }); else mem.drop(LAST);
         if (then) await leave(then);
         close();
-        if (newTab || (it.k === "menu" && (menu.find((m) => m.id === it.id) || {}).ext)) window.open(url, "_blank", "noopener");
+        if (newTab || opensTab(it)) window.open(url, "_blank", "noopener");
         else location.assign(url);
       }
-      const readRecent = (then) => { try { chrome.storage.local.get([RECENT, FAVS], (r) => {
+      const readRecent = (then) => { try { chrome.storage.local.get([RECENT, FAVS, TYPED], (r) => {
+        habits = S.normalizeTyped(r && r[TYPED] && r[TYPED][ctx.host]);
         recent = S.normalizeRecent(r && r[RECENT] && r[RECENT][ctx.host]); favs = S.normalizeFavs(r && r[FAVS] && r[FAVS][ctx.host]);
         pool = null; if (then) then();
       }); } catch (e) {} };
@@ -464,7 +467,20 @@
         }); } catch (e) {}
       }
       readRecent();                                        // there when the search opens
-      const saveRecent = () => { try { chrome.storage.local.get(RECENT, (r) => { const all = Object.assign({}, r && r[RECENT]); all[ctx.host] = recent; chrome.storage.local.set({ [RECENT]: all }); }); } catch (e) {} };
+      // What was opened, and the letters it took. Read again first: another tab
+      // may have added to them.
+      const change = (fn) => { try { chrome.storage.local.get([RECENT, TYPED], (r) => {
+        const all = Object.assign({}, r && r[RECENT]), known = Object.assign({}, r && r[TYPED]);
+        const now = fn(S.normalizeRecent(all[ctx.host]), S.normalizeTyped(known[ctx.host]));
+        recent = all[ctx.host] = now[0]; habits = known[ctx.host] = now[1]; pool = null;
+        chrome.storage.local.set({ [RECENT]: all, [TYPED]: known });
+        if (box) render();
+      }); } catch (e) {} };
+      const keepOpened = (it, text) => { const at = Date.now(), on = site; change((l, t) => [it.k === "cmd" ? l : S.remember(l, it, at, on), S.learn(t, text, it, at, on)]); };
+      function forget(it) {
+        change((l, t) => [l.filter((x) => !same(x, it)), S.unlearn(t, it)]);
+        note = { text: "Forgotten. It no longer goes first." };
+      }
       // The search you opened something from is back for two minutes, selected:
       // press Down for the next result, or just type a new one.
       const LAST = "sfccSearchLast|" + ctx.host;
@@ -645,6 +661,7 @@
         else if (e.key === "Enter") enter(e.ctrlKey || e.metaKey);
         else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "c" || e.key === "C") && input.selectionStart === input.selectionEnd && copyable(flat[sel])) copy(flat[sel].id);
         else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "d" || e.key === "D")) { if (flat[sel]) favour(flat[sel]); }
+        else if (e.key === "Delete" && e.shiftKey && input.selectionStart === input.value.length) { if (flat[sel]) forget(flat[sel]); }
         else if (e.key === "Tab") {
           const it = flat[sel];
           if (e.shiftKey) { if (scope) narrow("", true); }
@@ -697,7 +714,10 @@
       return {
         update(c) { ctx = Object.assign(ctx, { dcfg: c.dcfg, settings: c.settings, dark: c.dark }); },
         stop() { close(); if (style) style.remove(); },
-        ask(msg) { if (msg.type === "open") { show_(); return { ok: true }; } return { ok: false }; }
+        ask(msg) {
+          if (msg.type === "open") { show_(); return { ok: true }; }
+          return { ok: false };
+        }
       };
     }
   });

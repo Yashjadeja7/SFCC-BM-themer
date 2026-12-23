@@ -148,3 +148,47 @@ test("sizes, durations, filter", () => {
   assert.ok(G.has("cart ref", ["Cart-Show", "", "RefArch"]));
   assert.ok(!G.has("cart plp", ["Cart-Show"]));
 });
+
+const file = (path, size, when, dir) => ({ path, name: path.split("/").pop(), dir: !!dir, size: size || 0, at: when || 0 });
+
+test("a folder's contents, without the folder itself", () => {
+  const l = [file("Impex/src", 0, 0, true), file("Impex/src/a.xml", 1), file("Impex/src/feeds", 0, 0, true)];
+  eq(G.inside(l, "Impex/src/").map((f) => f.path), ["Impex/src/a.xml", "Impex/src/feeds"]);
+});
+
+test("where files may be uploaded", () => {
+  ["Impex/", "Impex/src/feeds/", "Cartridges/version1/", "Realmdata/"].forEach((d) => assert.equal(G.writable(d), true, d));
+  ["Logs/", "Logs/jobs/", "Securitylogs/", "", "Elsewhere/", "LogsX/"].forEach((d) => assert.equal(G.writable(d), false, d));
+});
+
+test("the path to a folder, and as the script API has it", () => {
+  eq(G.crumbs("Realmdata/x/"), [{ name: "Realm data", path: "Realmdata/" }, { name: "x", path: "Realmdata/x/" }]);
+  assert.equal(G.apiPath("Impex/src/Impex/a.xml"), "IMPEX/src/Impex/a.xml");
+  assert.equal(G.apiPath("Logs/a.log"), "Logs/a.log");
+});
+
+test("folders come first, however the files are sorted", () => {
+  const l = [file("a10.xml", 5, 1), file("a9.xml", 9, 3), file("zoo", 0, 2, true), file("bar", 0, 9, true)], by = (k, up) => G.sorted(l, k, up).map((f) => f.name);
+  eq(by("name", true), ["bar", "zoo", "a9.xml", "a10.xml"]);
+  eq(by("name", false), ["zoo", "bar", "a10.xml", "a9.xml"]);
+  eq(by("at", false), ["bar", "zoo", "a9.xml", "a10.xml"]);
+  eq(by("size", false), ["bar", "zoo", "a9.xml", "a10.xml"]);
+  eq(by("size", true), ["bar", "zoo", "a10.xml", "a9.xml"]);
+});
+
+test("an upload says what it replaces", () => {
+  const there = [file("Impex/src/a.xml", 10, 5), file("Impex/src/feeds", 0, 5, true)];
+  const p = G.plan([{ name: "a.xml", file: 1 }, { name: "b.xml", file: 2 }, { name: "a.xml", file: 3 }, { name: "feeds", file: 4 }, { name: "../up.xml", file: 5 }, { name: "..", file: 6 }, { name: "x\\y", file: 7 }], there);
+  eq(p.map((x) => [x.name, x.file, x.old && x.old.size]), [["a.xml", 3, 10], ["b.xml", 2, null]]);
+});
+
+test("a file that changed meanwhile isn't the same file", () => {
+  const a = file("a", 1, 2);
+  assert.ok(G.sameFile(a, file("a", 1, 2)) && G.sameFile(null, null) && G.sameFile(undefined, null));
+  assert.ok(!G.sameFile(a, file("a", 2, 2)) && !G.sameFile(a, file("a", 1, 3)) && !G.sameFile(a, null) && !G.sameFile(null, a));
+});
+
+test("what's too big to keep for undoing", () => {
+  const it = (name, size) => ({ name, old: size == null ? null : file(name, size) });
+  eq(G.tooBig([it("new"), it("a", 40), it("b", 70), it("c", 60), it("d", 1)], 100), ["b", "d"]);
+});

@@ -3,6 +3,53 @@
 All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **BM's folders as folders.** *Logs, jobs and files* shows Impex, Temp, Static, Cartridges
+  and what else you may see as a folder tree. Look into a file, download it with one click,
+  or drop files on a folder to upload them. You see the list first, with the files that
+  would replace one marked, and nothing is sent before you press *Upload*. If someone changed
+  one of them meanwhile, it asks again, and *Undo* puts back what was there.
+- **The search learns what you mean.** Pick a result after typing a few letters, and it comes
+  first the next time you type them. What you stop using fades. It stays on your computer;
+  Shift+Delete on a result forgets it.
+- **Shortcuts for the tools**, shown next to their names: Alt+Shift+I (Product images),
+  Alt+Shift+E (Export), Alt+Shift+H (Clocks) and Alt+Shift+D (dark mode) are new. They
+  work inside BM's frames too.
+- **Filters in Export**: only system or only custom object types, the kind of value, and
+  attributes that are in no group.
+- **A theme editor that shows what you're changing.** Press a part of a small BM (header,
+  page, cards, icon rail, menu, buttons), then a colour. The part is outlined on the BM page
+  while you point at it. Any other colour works too, picked or typed as a code. Themes save
+  themselves, with Undo.
+- **A theme you make in light fits dark too**, and the other way round: the other one is made
+  from it, and you can change it.
+- **Delete any theme**, built-in ones too, with Undo. *Bring back* restores the built-in ones.
+
+### Changed
+- **A new popup** with four pages you swipe between: *Home*, *Theme*, *Tools* and *Settings*.
+  *Home* has the search, the look, *Logs*, *Images* and *Export*. *Privacy blur* has what it
+  hides right on it. In a tab of its own all four are side by side.
+- **A new logo**: a B made of two switches.
+- **Find a field looks better**: a small pill that grows when you use it, and a list that shows what's
+  in each field.
+- **The popup takes its colours from the BM you're in**, light or dark, so you see at a
+  glance which one it is. It grows with Chrome's font size.
+- **New built-in themes.** Twelve, each made for light and for dark and checked for
+  readable text: Classic, Ink, Harbor, Lagoon, Pine, Saffron, Ember, Cherry, Berry, Iris,
+  Nord and Solarized. They replace the 20 old ones. If a Business Manager uses an old
+  one, it keeps its look, and that theme is now in your list as your own.
+- **Privacy blur starts when you switch it on.** Before, that only made it ready, and
+  nothing was blurred until you pressed Alt+Shift+B. Its switch in the popup now shows
+  whether something is being blurred.
+- **Light, Dark or Auto is yours.** Picking a theme no longer changes it, and changing it
+  no longer turns your theme into a "custom look".
+
+### Removed
+- **Tab names.** BM's tabs have BM's own titles again.
+- The large preview at the top of the popup: the BM page behind it shows the real thing.
+
 ## [3.1.0] — 2026-12-23
 
 **From a theme to a companion.** This began as a dark mode. Now one search takes
