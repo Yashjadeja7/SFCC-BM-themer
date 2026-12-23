@@ -136,7 +136,21 @@
   }
   function renderPrivacy() { if (privacySwitch) privacySwitch.checked = !!labsState.privacy; }
 
+  function searchOptions() {
+    const go = h("button", { type: "button", class: "btn", id: "labSearchOpen", text: "Open search" });
+    go.addEventListener("click", () => askPage({ id: "search", type: "open" }, (ok) => { if (ok) window.close(); else P.toast("Couldn't reach the page. Reload it and try again."); }));
+    const clear = h("button", { type: "button", class: "btn", id: "labSearchClear", text: "Forget recent items" });
+    // The items you opened, and in memory: the last search and what was found.
+    clear.addEventListener("click", () => { try {
+      chrome.storage.session.get(null, (r) => { const keys = Object.keys(r || {}).filter((k) => k.startsWith("sfccSearch")); if (keys.length) chrome.storage.session.remove(keys); });
+      chrome.storage.local.remove("sfccThemerRecent", () => P.toast("Recent items forgotten"));
+    } catch (e) {} });
+    return [h("div", { class: "lab-hint", text: "Press Ctrl+K (Cmd+K on a Mac) on any BM screen. Finds screens, site preferences, promotions, coupons, products and more. Type \"new promotion\" to start one. Type \"pref:\" or press Tab to search one kind. Ctrl+D keeps a result as a favourite. It takes this shortcut over from BM's app launcher." }),
+      h("div", { class: "lab-chips" }, [go, clear])];
+  }
+
   const OPTIONS = {
+    search: searchOptions,
     clocks: clockOptions,
     tabs: tabOptions,
     fields: () => [h("div", { class: "lab-hint", text: "A search box at the top of long forms: products, categories, content, customers, site preferences, Page Designer components. Tick the fields you need, then Save them under a name, like a ticket number. Other fields are only hidden from view. Alt+Shift+F jumps to the box." })],

@@ -3,7 +3,7 @@
 _Last updated: 2026-12-22_
 
 SFCC BM Companion (called SFCC BM Themer up to version 2.4.1) is a browser
-extension that adds a field search, colour themes and other tools to the
+extension that adds a search, a field finder, colour themes and other tools to the
 Salesforce Commerce Cloud Business Manager (BM). It does not collect, sell or
 share any personal data, and it has no analytics, tracking or advertising.
 
@@ -38,10 +38,31 @@ Everything stays on your computer:
 
 ### Tools
 
-*Find a field* is on by default; the others store and do nothing until you turn
-them on. All of them are in the popup's *Tools* tab and work only on the BMs
+*Search everything* and *Find a field* are on by default; the others store and
+do nothing until you turn them on. All of them are in the popup's *Tools* tab and work only on the BMs
 you've added.
 
+- **Search everything**: nothing is requested until you open the search. Then
+  it asks the BM you're signed in to, through the API BM's own screens use and
+  with your session, for the names and IDs of site preferences, attributes,
+  promotions, campaigns, coupons, customer groups, source code groups, stores,
+  catalogs and jobs. What you type is sent to that BM, and nowhere else, to
+  find products, categories, content assets and pages. It doesn't look for
+  customers or orders, and it only reads.
+  These lists, and the products, categories, content assets and pages your
+  searches found (up to 300 of each: name, ID and catalog), are kept in the browser's memory
+  (`chrome.storage.session`) and are gone when you close the browser. BM's short-lived access token stays in
+  the open page and is never stored. The results you open (up to 40 for each
+  BM: name, ID and where it is) are stored on your computer so they can be
+  offered again; *Forget recent items* in the popup removes them, and what the
+  search keeps in memory. Results you mark as a favourite (up to 30 for each
+  BM: name, ID, where it is and which site it's on) are stored the same way
+  until you unmark them. What you
+  type isn't written to disk. Two things are kept in that same memory: the
+  search you last opened a result from, which is offered again for two minutes,
+  and the text after a command ("new promotion Summer Sale"), which is used
+  within 30 seconds or not at all. Ctrl+C on a result puts its ID on your
+  clipboard; the clipboard is never read.
 - **Find a field**: the box reads the form on your screen to
   search it. It stores the searches you keep with Enter, the names or IDs of the
   fields you pick, and the sets you save under a name. They are matched against
@@ -73,7 +94,8 @@ you've added.
 
 These are kept in `chrome.storage.local` (keys `sfccThemer` and
 `sfccThemerLabs`). CSS selectors you type under *Fix → When BM changes* are
-kept there too (`sfccThemerParts`).
+kept there too (`sfccThemerParts`), and so are the results you open in the
+search (`sfccThemerRecent`) and your favourites there (`sfccThemerFavs`).
 
 The extension never sends the content of BM pages, your
 login, customer or order data, or your browsing history. The page check
@@ -113,9 +135,9 @@ is posted only if you submit it there.
 - Access to `*.demandware.net` and `*.commercecloud.salesforce.com`: to apply
   the theme and the tools to Business Manager pages. The extension only changes the BM
   domains you add in the popup.
-- Keyboard shortcut (Alt+Shift+B, changeable at `chrome://extensions/shortcuts`):
-  turns Privacy blur on or off. It's not a permission and does nothing unless
-  that tool is on.
+- Keyboard shortcuts (changeable at `chrome://extensions/shortcuts`):
+  Alt+Shift+B turns Privacy blur on or off, and you can set one that opens the
+  search. They're not permissions and do nothing unless that tool is on.
 
 ## Changes and contact
 

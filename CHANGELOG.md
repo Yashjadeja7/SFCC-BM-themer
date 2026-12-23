@@ -5,6 +5,33 @@ All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This proj
 
 ## [Unreleased]
 
+### Added
+- **Search everything** (on by default): Ctrl+K (⌘K on a Mac) opens one search
+  in the middle of any BM screen, for Merchant Tools and Administration
+  together. It finds menu entries, site preferences, promotions, campaigns,
+  coupons, products, categories, content assets, Page Designer pages, customer
+  groups, source code groups, stores, catalogs, jobs, attributes and sites.
+  The application you're in comes first.
+  - **Commands**: type "create new promotion" or "new coupon" and Enter opens
+    BM's empty form. What you type after it ("create new promotion Summer
+    Sale") is put in the ID and name fields. Nothing is saved for you.
+  - **One kind only**: "pref: wishlist", or Tab on a result.
+  - Typing slips and other words for the same thing ("voucher", "discount")
+    still find it. No AI: the word list is in `labs/search-lib.js`.
+  - **Favourites**: Ctrl+D (⌘D) or the star keeps any result, a screen, a
+    preference, a coupon, a command, at the top when you open the search.
+  - Open a result, press Ctrl+K again, and the same search is back for two
+    minutes, to go on with the next one.
+  - Ctrl+C copies the ID of the chosen result, Ctrl+Enter opens it in a new tab.
+  - Enter right after pasting an ID waits for BM's answer and then opens it.
+  - Results that come late go below what's already there, so Enter never hits
+    something that just moved in.
+  - Fast on a large BM: what was read or found stays in memory between pages,
+    and each key takes a few milliseconds with thousands of records.
+  - BM decides what you may see; a list you have no access to is left out.
+  - It takes the place of BM's own Ctrl+K (the app launcher), which still
+    opens from its button.
+
 ## [3.0.0] — 2026-12-22
 
 **SFCC BM Themer is now SFCC BM Companion.** It does more than themes. Your

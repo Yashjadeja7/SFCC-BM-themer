@@ -42,10 +42,12 @@
       "js": [
         "shared.js",
         "labs/lib.js",
+        "labs/search-lib.js",
         "content.js",
         "labs/core.js",
         "labs/clocks.js",
         "labs/tabs.js",
+        "labs/search.js",
         "labs/fields.js",
         "labs/privacy.js",
         "labs/preview.js"
@@ -60,6 +62,9 @@
         "default": "Alt+Shift+B"
       },
       "description": "Turn Privacy blur on or off"
+    },
+    "open-search": {
+      "description": "Search everything (Ctrl+K also works on a BM page)"
     }
   }
 }

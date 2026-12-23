@@ -189,7 +189,7 @@
     seedTheme: Object.assign({}, DEFAULT_THEME), // starting look for a newly added domain
     rulePack: false,                       // opt-in: download the project's rule pack
     smoothNav: true,                       // fade between BM pages + loading bar
-    labs: { fields: true }                 // tool id -> on (Tools tab); see LAB_DEFAULT_ON
+    labs: { search: true, fields: true }   // tool id -> on (Tools tab); see LAB_DEFAULT_ON
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -282,8 +282,8 @@
   }
 
   /* ---------- Labs settings ---------- */
-  const LAB_IDS = ["clocks", "tabs", "fields", "preview", "privacy"];
-  const LAB_DEFAULT_ON = ["fields"];       // on until switched off
+  const LAB_IDS = ["search", "clocks", "tabs", "fields", "preview", "privacy"];
+  const LAB_DEFAULT_ON = ["search", "fields"];       // on until switched off
   function normalizeLabs(l) {
     const out = {};
     l = l && typeof l === "object" ? l : {};

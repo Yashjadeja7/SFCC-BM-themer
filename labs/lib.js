@@ -7,6 +7,7 @@
 
   /* ---------- the experiments ---------- */
   const EXPERIMENTS = [
+    { id: "search", name: "Search everything", sub: "Ctrl+K: go anywhere, find anything" },
     { id: "fields", name: "Find a field", sub: "Search BM's long forms" },
     { id: "clocks", name: "Clocks", sub: "What BM's dates mean in your time" },
     { id: "tabs", name: "Tab names", sub: "Name each tab after its screen" },
@@ -28,9 +29,12 @@
     { id: "designer.row", name: "Page Designer: one setting", on: "a selected component", s: ".slds-form-element__row" },
     { id: "designer.label", name: "Page Designer: a setting's name", on: "a selected component", s: "label, legend, .slds-form-element__label" },
     { id: "header.instance", name: "Header: the instance's name and time", on: "any screen", s: ".cc-instance" },
+    { id: "menu.data", name: "Menu: the list of every screen", on: "any screen", s: "#bm-navigation-entries" },
+    { id: "page.state", name: "Page: the site and the list of sites", on: "any screen", s: "#bmApplicationStateJSON" },
     { id: "menu.site", name: "Menu: the site picker", on: "a Merchant Tools screen", s: "#siteselect_select" },
     { id: "zone.site", name: "Site settings: the time zone list", on: "a site's settings", s: "select[name=ChannelForm_SiteTimeZone]" },
     { id: "zone.instance", name: "Global preferences: the instance's time zone", on: "Instance Time Zone", s: "select[name=FormUpdateInstanceTimeZone_InstanceTimeZone]" },
+    { id: "app.new", name: "Coupons, customer groups: the New button", on: "the list of coupons", s: ".screenActions button.slds-button_brand" },
     { id: "page.breadcrumb", name: "Classic screens: the breadcrumb", on: "a content asset", s: "td.breadcrumb" }
   ];
   let changedParts = {};
@@ -203,7 +207,7 @@
        10/31/2026 7:00:00 pm to 11/30/2026 6:00:00 pm       campaigns, promotions
        10/31/2026 7:00 pm - 11/30/2026 6:00 pm              a campaign's experiences
        12/22/2026 3:17:02 am                                jobs
-       12/17/26 3:17:05 am US/Central                       orders (names its zone)
+       12/17/26 4:05:09 am US/Central                       orders (names its zone)
      Dates without a time are left alone: a day can't be converted. */
   const DATE_SRC = "(?:(\\d{4})-(\\d{2})-(\\d{2})|(\\d{1,2})([/.])(\\d{1,2})\\5(\\d{4}|\\d{2}))";
   const TIME_SRC = "(\\d{1,2}):(\\d{2})(?::\\d{2}(?:\\.\\d+)?)?(?:\\s*([AaPp])\\.?[Mm]\\b\\.?)?";
@@ -318,7 +322,7 @@
   // Find a field: every word has to be in the label, or all of it in the value.
   // One or two letters only count at the start of a word ("id" isn't "Width").
   // BM doesn't put attribute IDs in the page, but an ID is mostly the name
-  // written together: "c_badgeType1" finds "Badge Type 1".
+  // written together: "c_stickerType1" finds "Sticker Type 1".
   function matchField(label, value, query) {
     const q = String(query || "").trim().toLowerCase();
     if (!q) return true;
