@@ -9,6 +9,9 @@
   const EXPERIMENTS = [
     { id: "search", name: "Search everything", sub: "Ctrl+K: go anywhere, find anything" },
     { id: "fields", name: "Find a field", sub: "Search BM's long forms" },
+    { id: "logs", name: "Logs, jobs and files", sub: "Ctrl+J: new errors, job runs, Impex" },
+    { id: "images", name: "Product images", sub: "Find missing ones; edit, replace and download" },
+    { id: "export", name: "Export", sub: "Only the metadata you pick; orders in one click" },
     { id: "clocks", name: "Clocks", sub: "What BM's dates mean in your time" },
     { id: "tabs", name: "Tab names", sub: "Name each tab after its screen" },
     { id: "preview", name: "Quick preview", sub: "See HTML with your site's own styles" },
@@ -35,7 +38,14 @@
     { id: "zone.site", name: "Site settings: the time zone list", on: "a site's settings", s: "select[name=ChannelForm_SiteTimeZone]" },
     { id: "zone.instance", name: "Global preferences: the instance's time zone", on: "Instance Time Zone", s: "select[name=FormUpdateInstanceTimeZone_InstanceTimeZone]" },
     { id: "app.new", name: "Coupons, customer groups: the New button", on: "the list of coupons", s: ".screenActions button.slds-button_brand" },
-    { id: "page.breadcrumb", name: "Classic screens: the breadcrumb", on: "a content asset", s: "td.breadcrumb" }
+    { id: "page.breadcrumb", name: "Classic screens: the breadcrumb", on: "a content asset", s: "td.breadcrumb" },
+    { id: "types.link", name: "Object types: the link to a type", on: "System Object Types", s: 'a.table_detail_link[href*="ObjectTypeDefinitionUUID"]' },
+    { id: "type.title", name: "Object type or order: its heading", on: "an object type", s: "td.table_title" },
+    { id: "groups.id", name: "Attribute grouping: a group's ID", on: "an object type's Attribute Grouping", s: 'input[type=text][name$="_ID"]' },
+    { id: "orders.box", name: "Orders: an order's checkbox", on: "Orders, after a search", s: "input[name=SelectedOrderUUID]" },
+    { id: "orders.number", name: "Orders: an order's number", on: "Orders, after a search", s: "a.table_detail_link" },
+    { id: "orders.count", name: "Orders: how many were found", on: "Orders, after a search", s: "td.pagecursortxt" },
+    { id: "orders.pick", name: "Order export: an order's checkbox", on: "Order export, Select Orders", s: "input[name=SelectedObjectUUID]" }
   ];
   let changedParts = {};
   function setParts(mine, pack) {

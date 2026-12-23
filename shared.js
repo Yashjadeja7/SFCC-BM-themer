@@ -282,7 +282,7 @@
   }
 
   /* ---------- Labs settings ---------- */
-  const LAB_IDS = ["search", "clocks", "tabs", "fields", "preview", "privacy"];
+  const LAB_IDS = ["search", "clocks", "tabs", "fields", "preview", "privacy", "logs", "images", "export"];
   const LAB_DEFAULT_ON = ["search", "fields"];       // on until switched off
   function normalizeLabs(l) {
     const out = {};
@@ -746,6 +746,7 @@ ${GO}{animation-play-state:running!important;}
         --slds-g-color-brand-base-100:${bg2}${B};
         --p-slds-grid-bg:${bg2}${B};
         --sds-c-button-neutral-color-border:${border}${B};
+        --sds-c-card-color-border:${border}${B};
         /* hover/active surfaces SLDS leaves light (#f3f3f3 listbox options, #cde8fe
            focused menu items, #fafaf9 neutral buttons) — under light text they read
            as white-on-white */
@@ -774,7 +775,7 @@ ${GO}{animation-play-state:running!important;}
       /* hover/stripes only on rows that hold data, not legacy layout rows that wrap
          a whole nested table */
       ccbm .slds-table tbody tr:hover,ccbm tr:hover:not(:has(table)){background-color:${bg3}${B};}
-      ccbm .slds-table_striped tbody tr:nth-of-type(even),ccbm tr:nth-of-type(even):not(:has(table)){background-color:${shade(bg2, 2)}${B};}
+      ccbm .slds-table_striped tbody tr:nth-of-type(even):not(:hover),ccbm tr:nth-of-type(even):not(:hover,:has(table)){background-color:${shade(bg2, 2)}${B};}
       ccbm h1,ccbm h2,ccbm h3,ccbm h4,ccbm h5,ccbm label,ccbm legend,ccbm .slds-form-element__label,
       ccbm .slds-text-heading_large,ccbm .slds-text-heading_medium,ccbm .slds-text-heading_small,
       ccbm .slds-page-header__title{color:${fg}${B};}
@@ -880,6 +881,8 @@ ${GO}{animation-play-state:running!important;}
       /* overview screens (Orders, …): SFCC forces #181818 !important on the title */
       ccbm .dwClassic .overview_title.overview_title{color:${fg}${B};}
       ccbm .overview_title_description,ccbm .overview_title_description :not(a){color:${fgMut}${B};}
+      /* their tiles stand on a white block */
+      ccbm .slds-region{background-color:transparent${B};}
       ccbm .dwClassic .switch_link:is(:link,:visited){background-color:${bg3}${B};}
       /* legacy pager ("Show 50 | 100", page numbers) */
       ccbm .dwClassic button.pagecursorbtn,ccbm button.pagecursorbtn{background-color:${bg2}${B};border-color:${border}${B};}
@@ -908,6 +911,9 @@ ${GO}{animation-play-state:running!important;}
       .page-structure-tree .component-wrapper{background-color:transparent${B};}
       /* app-screen grids whose header cells have a fill of their own (site preferences) */
       ccbm .dw-grid table th{background-color:transparent${B};}
+      /* …and BM draws a light line above and below the row under the mouse. The
+         row's own hover colour says it already. */
+      ccbm .dw-grid table tbody tr:is(:hover,:focus) > :is(td,th){box-shadow:none${B};}
       /* Page Designer (Angular) list screen */
       ccbm .list-screen__content{background-color:${bg}${B};}
       ccbm .results-v2__grid-container{border-color:${border}${B};}

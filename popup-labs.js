@@ -149,8 +149,18 @@
       h("div", { class: "lab-chips" }, [go, clear])];
   }
 
+  // A tool that opens on the page: what it's for, and a button.
+  const openable = (id, text, label) => () => {
+    const go = h("button", { type: "button", class: "btn", text: label });
+    go.addEventListener("click", () => askPage({ id, type: "open" }, (ok) => { if (ok) window.close(); else P.toast("Couldn't reach the page. Reload it and try again."); }));
+    return [h("div", { class: "lab-hint", text }), h("div", { class: "lab-chips" }, [go])];
+  };
+
   const OPTIONS = {
     search: searchOptions,
+    logs: openable("logs", "Press Ctrl+J (Cmd+J on a Mac) on any BM screen. Errors from all log files in one list, new ones first. Each job with its last run, its log and the Impex files that changed while it ran. It only reads.", "Open logs"),
+    images: openable("images", "All online products of the site you're on, as pictures. Find the ones with no image or a missing file. Download the images of one product or of all of them. Open a product to crop, replace, add or reorder its images, or drop new ones for many products into the image pool. Nothing changes in BM until you press Save there.", "Open product images"),
+    export: openable("export", "Metadata: tick attributes or whole object types and download them as one XML file, with the attribute groups they're in. Orders: on Merchant Tools, Ordering, Orders there's a button that exports the whole list, the orders you ticked or the one you have open. The orders stay as they are.", "Open metadata export"),
     clocks: clockOptions,
     tabs: tabOptions,
     fields: () => [h("div", { class: "lab-hint", text: "A search box at the top of long forms: products, categories, content, customers, site preferences, Page Designer components. Tick the fields you need, then Save them under a name, like a ticket number. Other fields are only hidden from view. Alt+Shift+F jumps to the box." })],

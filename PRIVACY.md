@@ -1,6 +1,6 @@
 # Privacy policy: SFCC BM Companion
 
-_Last updated: 2026-12-22_
+_Last updated: 2026-12-23_
 
 SFCC BM Companion (called SFCC BM Themer up to version 2.4.1) is a browser
 extension that adds a search, a field finder, colour themes and other tools to the
@@ -70,6 +70,39 @@ you've added.
   and orders, a search that isn't part of a field's name (it could be someone's
   name or email) is kept for that page only and never stored. Elsewhere a
   search is stored as you typed it. What you type without Enter isn't stored.
+- **Logs, jobs and files**: reads the log files, the job logs and the files in
+  Impex of the BM you're signed in to, over BM's own WebDAV folders, and the
+  list of job runs from its API, with your session. It only lists and reads.
+  The errors are read when you open the drawer, every ten seconds while it's
+  open (not in a hidden tab, and not after five minutes without a mouse or
+  key), and once when a BM page opens, at most every two minutes, to count new
+  ones. Logs can hold customer data: what's read stays in the open page and is
+  never stored or sent. Details of the request and the shopper's session are
+  hidden until you ask for them and are left out of *Copy*, together with email
+  addresses and long numbers; other text in an error is copied as BM wrote it,
+  so read it before you share it. Stored on your computer: the time of the newest
+  error you saw on each BM, and the drawer's height. In the browser's memory: how
+  many new errors there were. In the tab's `sessionStorage`
+  (`sfccThemer.logs`): which list was open, so the drawer is there on the next page.
+- **Product images**: when you open it, it asks that BM for the online products
+  of your site (ID, name and image addresses) and whether the first image of
+  each is there. Images load from where your catalog keeps them. When you open a
+  product, it reads that product's page in BM to learn where BM's image manager
+  saves. It does the same for each product you save images to from the image
+  pool. Pictures you add, edit or put in the pool stay in the open page. Only when you press *Save
+  to BM* (or *Undo* after it) are they uploaded to that BM, into your
+  catalog's image folder, and the product's image list is saved, with your session
+  and your rights. They go nowhere else. Nothing is stored by the extension.
+  Downloads are put together in the page and saved to your computer. *Copy IDs*
+  puts product IDs on your clipboard.
+- **Export**: for metadata it reads the object types, attributes and attribute
+  groups from the BM you're signed in to, when you open it and again when you
+  download or copy. It changes nothing there. For orders it runs BM's own order
+  export for the orders you chose, only when you press the button: BM writes an
+  XML file into its folder `Impex/src/order`, and the extension saves a copy to
+  your computer. That file holds customer data. The copy in BM stays until you or
+  BM's clean-up remove it. The orders' export status and the inventory aren't
+  changed. Nothing is stored by the extension or sent anywhere else.
 - **Clocks**: the time zones of the instance and of the sites you work on, with
   each site's ID and name, are kept with that BM's settings. To find them, the
   extension opens BM's own *Instance Time Zone*, *Manage Sites* and site

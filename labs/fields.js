@@ -32,8 +32,7 @@
     .ff svg { width: 15px; height: 15px; flex: none; }
     .ff button { border: 0; border-radius: 6px; padding: 4px 8px; background: transparent; color: var(--fg); font: inherit; cursor: pointer; white-space: nowrap; }
     .ff button:hover { background: var(--bg2); }
-    .ff button[aria-pressed=true], .ff .ff-main { background: var(--acc); color: #fff; }
-    .wrap.dark .ff button[aria-pressed=true], .wrap.dark .ff .ff-main { color: #0d1b2a; }
+    .ff button[aria-pressed=true], .ff .ff-main { background: var(--acc); color: var(--on); }
     .ff .ff-main:hover { filter: brightness(1.08); }
     .ff .ff-link { padding: 3px 6px; color: var(--acc); }
     .ff-row { display: flex; align-items: center; gap: 7px; }
@@ -61,7 +60,7 @@
     .ff-opt mark { background: transparent; color: var(--acc); font-weight: 600; }
     .ff-tick { width: 15px; height: 15px; flex: none; box-sizing: border-box; border: 1.5px solid var(--mut); border-radius: 4px; display: grid; place-items: center; }
     [aria-selected=true] > .ff-tick { background: var(--acc); border-color: var(--acc); }
-    [aria-selected=true] > .ff-tick::after { content: ""; width: 4px; height: 7px; margin-top: -2px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    [aria-selected=true] > .ff-tick::after { content: ""; width: 4px; height: 7px; margin-top: -2px; border: solid var(--on); border-width: 0 2px 2px 0; transform: rotate(45deg); }
     .ff-sep { height: 1px; background: var(--line); margin: 5px 8px; }
   `;
   const ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3.6 3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';

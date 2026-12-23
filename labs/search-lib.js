@@ -17,6 +17,7 @@
   // slips and the words in SAME are understood without being listed here.
   const KINDS = [
     { k: "cmd", name: "Commands", one: "command", as: ["command", "commands", "new", "create"] },
+    { k: "tool", name: "Tools", one: "tool", as: ["tool", "tools"] },
     { k: "menu", name: "Menu", one: "menu", as: ["menu", "screen", "module"] },
     { k: "pref", name: "Site preferences", one: "site preference", as: ["pref", "prefs", "prf", "preference", "preferences", "site preferences", "custom preferences"] },
     { k: "promo", name: "Promotions", one: "promotion", as: ["promo", "promos", "promotion", "promotions"] },
@@ -405,7 +406,7 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
       sec.total++;
       if (sec.items.length < per) sec.items.push(h.it);
     }
-    const rank = (s) => s.k === "cmd" ? (Q.verb ? -2 : 1.5) : s.k === "menu" ? (s.app === o.app ? 0 : 1) : 2 + ORDER[s.k];
+    const rank = (s) => s.k === "cmd" ? (Q.verb ? -2 : 1.5) : s.k === "menu" ? (s.app === o.app ? 0 : 1) : s.k === "tool" ? 1.2 : 2 + ORDER[s.k];
     const sections = [...by.values()].sort((a, b) => rank(a) - rank(b));
     // An exact name or ID, wherever it is, beats the usual order.
     if (sections.length > 1) {
@@ -449,6 +450,8 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return COMMANDS.filter((c) => menu.some((m) => m.id === c.menu))
       .map((c, n) => ({ k: "cmd", n, id: c.id, t: "New " + c.noun, noun: c.noun, s: "", into: c.into, w: "create add make " + (c.w || "") }));
   }
+  // Our own tools that open on the page: { logs: { items: [{ id, t, w }] }, … }.
+  const toolItems = (tools) => Object.entries(tools || {}).flatMap(([g, x]) => x.items.map((i) => ({ k: "tool", id: i.id, g, t: i.t, s: "", w: i.w || "" })));
   // BM's API gives names per language.
   function text(v) {
     if (v && typeof v === "object") v = v.default || Object.values(v).find((x) => typeof x === "string") || "";
@@ -542,5 +545,5 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return before.map((k) => sections.find((s) => s.key === k)).filter(Boolean).concat(sections.filter((s) => !before.includes(s.key)));
   }
 
-  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, settle };
+  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, settle };
 })(typeof window !== "undefined" ? window : this);

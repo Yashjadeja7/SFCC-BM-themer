@@ -16,55 +16,11 @@
 (function () {
   "use strict";
   const L = window.SFCCLABS;
-  if (!L || !L.register || !L.search) return;
-  const S = L.search;
+  if (!L || !L.register || !L.search || !L.api) return;
+  const S = L.search, api = L.api, signedIn = L.signedIn, mem = L.mem;
   const isKey = (e) => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K" || e.code === "KeyK");
   // Text editors use Ctrl+K for links.
   const inEditor = () => { const a = document.activeElement; return !!(a && a.isContentEditable); };
-
-  /* ---------- memory that ends with the browser ---------- */
-  const mem = {
-    get: (key) => new Promise((ok) => { try { chrome.storage.session.get(key, (r) => { void chrome.runtime.lastError; ok(r && r[key]); }); } catch (e) { ok(undefined); } }),
-    all: (keys) => new Promise((ok) => { try { chrome.storage.session.get(keys, (r) => { void chrome.runtime.lastError; ok(r || {}); }); } catch (e) { ok({}); } }),
-    set: (key, v) => { try { chrome.storage.session.set({ [key]: v }, () => void chrome.runtime.lastError); } catch (e) {} },
-    drop: (key) => { try { chrome.storage.session.remove(key, () => void chrome.runtime.lastError); } catch (e) {} }
-  };
-
-  /* ---------- BM's API ---------- */
-  // The same sign-in BM's screens do (lwccomponents/ecom-request-decorator.js):
-  // the session cookie buys a short-lived token. BM's client ID is read from
-  // that file, so a release that changes it doesn't break this. The token stays
-  // in this variable and is never stored.
-  let token = "", tokenEnd = 0, asking = null;
-  async function signIn(signal) {
-    const any = document.querySelector('script[src*="/on/demandware.static/Sites-Site/-/default/"], link[href*="/on/demandware.static/Sites-Site/-/default/"]');
-    const dir = any && /^.*?\/on\/demandware\.static\/Sites-Site\/-\/default\/[^/]+\//.exec(any.src || any.href);
-    if (!dir || new URL(dir[0]).origin !== location.origin) throw new Error("no BM files");
-    const js = await (await fetch(dir[0] + "lwccomponents/ecom-request-decorator.js", { signal })).text();
-    const id = /client_id['"]\s*,\s*['"]([\w-]{20,60})['"]/.exec(js);
-    if (!id) throw new Error("no client");
-    const r = await fetch("/dw/oauth2/access_token", { method: "POST", signal, body: new URLSearchParams({ client_id: id[1], grant_type: "urn:demandware:params:oauth:grant-type:client-id:dwsid:dwsecuretoken" }) });
-    if (!r.ok) throw Object.assign(new Error("sign-in"), { status: r.status });
-    const j = await r.json();
-    token = j.access_token; tokenEnd = Date.now() + (j.expires_in - 30) * 1000;
-  }
-  const signedIn = () => token && Date.now() < tokenEnd ? Promise.resolve() : (asking = asking || signIn().finally(() => { asking = null; }));
-  let busy = 0; const line = [];
-  const turn = () => new Promise((go) => { if (busy < 6) { busy++; go(); } else line.push(go); });
-  const done = () => { const n = line.shift(); if (n) n(); else busy--; };
-  async function api(path, body, signal) {
-    await turn();
-    try {
-      for (let again = false; ; again = true) {
-        await signedIn();
-        const r = await fetch("/s/-/dw/" + path, { signal, method: body ? "POST" : "GET",
-          headers: Object.assign({ Authorization: "Bearer " + token }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
-        if (r.status === 401 && !again) { token = ""; continue; }
-        if (!r.ok) throw Object.assign(new Error("api"), { status: r.status });
-        return await r.json();
-      }
-    } finally { done(); }
-  }
 
   /* ---------- what is read, and how ---------- */
   const DATA = "data/v99_9/", MIN = 60e3;
@@ -104,7 +60,7 @@
     promo: "M19 5 5 19M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", campaign: "M4 10v4l12 5V5zM16 9.5a3 3 0 0 1 0 5M7 15v4h3", coupon: "M4 7h16v3.5a1.5 1.5 0 0 0 0 3V17H4v-3.5a1.5 1.5 0 0 0 0-3zM14 7v10",
     product: "M12 3 4.5 7v10L12 21l7.5-4V7zM4.5 7 12 11l7.5-4M12 11v10", category: "M4 6h6l2 2h8v11H4z", catalog: "M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12",
     content: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", page: "M4 5h16v14H4zM4 9h16M10 9v10", group: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 2.5-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M18 14.5c2 .7 3 2.3 3 4.5",
-    source: "M9 7 4 12l5 5M15 7l5 5-5 5", store: "M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6", job: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2", field: "M4 6h16v5H4zM4 15h10M4 19h7"
+    source: "M9 7 4 12l5 5M15 7l5 5-5 5", store: "M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6", tool: "M4 17l5-5-5-5M12 19h8", job: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2", field: "M4 6h16v5H4zM4 15h10M4 19h7"
   };
   const STAR = "m12 4 2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z";
   const NS = "http://www.w3.org/2000/svg";
@@ -120,8 +76,8 @@
   // (the tint is strong enough for 4.5:1 over a white or a black screen).
   const STYLE = `
     .sp { position: absolute; inset: 0; pointer-events: auto; background: rgba(8,10,14,.22); animation: sp-in .12s ease-out; }
-    .sp { --glass: rgba(250,251,253,.74); --edge: rgba(255,255,255,.9); --lit: #fff; --rim: rgba(15,20,30,.14); --sel: rgba(11,107,203,.14); --hair: rgba(15,20,30,.1); --mut: #4a525d; }
-    .wrap.dark .sp { --glass: rgba(30,33,40,.7); --edge: rgba(255,255,255,.2); --lit: rgba(255,255,255,.62); --rim: rgba(255,255,255,.12); --sel: rgba(106,174,240,.2); --hair: rgba(255,255,255,.1); --mut: #b4bbc5; }
+    .sp { --glass: rgba(250,251,253,.74); --edge: rgba(255,255,255,.9); --lit: #fff; --rim: rgba(15,20,30,.14); --sel: var(--tint); --hair: rgba(15,20,30,.1); --mut: #4a525d; }
+    .wrap.dark .sp { --glass: rgba(30,33,40,.7); --edge: rgba(255,255,255,.2); --lit: rgba(255,255,255,.62); --rim: rgba(255,255,255,.12); --sel: var(--tint); --hair: rgba(255,255,255,.1); --mut: #b4bbc5; }
     .sp-box { position: absolute; left: 50%; top: min(17vh, 170px); width: min(680px, calc(100vw - 32px)); transform: translateX(-50%); overflow: hidden;
       display: flex; flex-direction: column; max-height: min(560px, calc(100vh - min(17vh, 170px) - 24px)); border-radius: 22px; color: var(--fg); font-size: 14px;
       background: var(--glass); -webkit-backdrop-filter: blur(28px) saturate(1.9); backdrop-filter: blur(28px) saturate(1.9);
@@ -215,7 +171,7 @@
           if (app && !bases[app] && u.origin === location.origin) bases[app] = u.pathname.replace(/[^/]+$/, "");
         });
         site = st.siteId || ctx.place.site || "";
-        fixed = menu.concat(S.commandItems(menu), S.siteItems(st.availableSites, site)); pool = null;
+        fixed = menu.concat(S.commandItems(menu), S.toolItems(L.tools), S.siteItems(st.availableSites, site)); pool = null;
       }
       // The classic look has no such list: take the links of its menu.
       const fromLinks = () => [...document.querySelectorAll('a[href*="SelectedMenuItem="]')].map((a) => {
@@ -320,7 +276,7 @@
       }
 
       /* ---------- results ---------- */
-      const OWN = { menu: 1, cmd: 1, site: 1 };                  // these are in `fixed`
+      const OWN = { menu: 1, cmd: 1, site: 1, tool: 1 };                  // these are in `fixed`
       const here = (x) => !x.site || x.site === site;
       // How many there are, also of those BM has and we didn't read.
       const totalOf = (s) => { const l = live[s.k], q = input.value.trim(); return l && l.site === site && l.q === q && !l.all ? Math.max(s.total, l.total) : s.total; };
@@ -429,7 +385,7 @@
         r.append(star);
         return r;
       }
-      const copyable = (it) => !!it && !/^(menu|cmd)$/.test(it.k);
+      const copyable = (it) => !!it && !/^(menu|cmd|tool)$/.test(it.k);
       let lit = null;
       function choose(i, scroll) {
         sel = i;
@@ -470,6 +426,13 @@
       async function open(newTab, chosen) {
         const it = chosen || flat[sel];
         if (!it) return;
+        if (it.k === "tool") {                             // ours, on this page
+          const t = L.tools[it.g];
+          recent = S.remember(recent, it, Date.now(), site); saveRecent();
+          close();
+          if (t) t.open(it.id);
+          return;
+        }
         const url = target(it);
         if (!url) { note = { bad: true, text: it.k === "field" ? "Attributes are under Administration, which isn't in your menu." : "You don't have the screen for this in your menu." }; say(); return; }
         // What to do on arrival: show the preference, find the attribute, press
