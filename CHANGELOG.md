@@ -15,7 +15,9 @@ All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This proj
   - **Commands**: type "create new promotion" or "new coupon" and Enter opens
     BM's empty form. What you type after it ("create new promotion Summer
     Sale") is put in the ID and name fields. Nothing is saved for you.
-  - **One kind only**: "pref: wishlist", or Tab on a result.
+  - **One kind only**: "pref: wishlist", or Tab on a result. Type the kind itself
+    and press Tab to list all of it: "attributes", "coupons". A typing slip
+    ("aatributes") or another word for it ("vouchers", "settings") will do.
   - Typing slips and other words for the same thing ("voucher", "discount")
     still find it. No AI: the word list is in `labs/search-lib.js`.
   - **Favourites**: Ctrl+D (⌘D) or the star keeps any result, a screen, a

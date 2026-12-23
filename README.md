@@ -27,7 +27,8 @@ Press **Ctrl+K** (⌘K on a Mac) on any BM screen.
 - **Do things.** Type *create new promotion Summer Sale* or *new coupon SUMMER20* and Enter
   opens the form with the ID and name filled in. Saving is up to you.
 - **Search one kind.** *pref: wishlist* looks only in site preferences. Or press Tab on a
-  result to stay with its kind.
+  result to stay with its kind. Type *attributes* and press Tab to list all of them, from A
+  to Z; *aatributes* and *properties* work too.
 - **Spelling doesn't have to be right.** *prefrences* and *voucher* find what you meant. There's
   no AI in it: the word list is in [`labs/search-lib.js`](labs/search-lib.js), one line for each
   meaning, and additions are welcome.

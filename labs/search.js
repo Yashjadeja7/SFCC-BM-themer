@@ -192,8 +192,10 @@
       }
 
       let box = null, input, list, status, scopeEl, hints, style = null, back = null;
+      const FIRST = 60;          // rows of one kind; more come when you scroll to them
+      let named = "", limit = FIRST;      // named: the kind that was typed ("attributes"), for Tab
       let scope = "", sel = -1, moved = false, view = [], flat = [], recent = [], favs = [], shown = { on: "", keys: [] };
-      let menu = [], urls = {}, bases = {}, site = "", fixed = [], failed = "", note = null, want = null, down = null, pool = null, frame = 0, drawn = "";
+      let menu = [], urls = {}, bases = {}, site = "", fixed = [], failed = "", note = null, want = null, down = null, pool = null, frame = 0, drawn = { key: "", end: "", n: 0 };
       const lists = {};           // kind -> { items, at, more, loading }
       const live = {};            // kind -> { q, all, total, count }: the last question
       const found = {};           // kind -> { site, items }: what the answers brought, newest first
@@ -345,11 +347,14 @@
       const same = S.sameItem;
       const isFav = (it) => favs.some((f) => here(f) && same(f, it));
       const reading = () => LISTS.filter((s) => lists[s.k] && lists[s.k].loading && (!scope || s.k === scope));
+      // Kinds of which not all are read: BM has to be asked for the others.
+      const partial = (k) => LIVE.some((s) => s.k === k) || !!(lists[k] && lists[k].more);
       const pending = () => !failed && !!(timer || waiting || reading().length);
       function render() {
         if (!box) return;
         const q = input.value, was = flat[sel];
-        view = q.trim() || scope ? S.find(everything(), q, { scope, app: ctx.place.app, recent, favs }).sections : start();
+        view = q.trim() || scope ? S.find(everything(), q, { scope, app: ctx.place.app, recent, favs, per: scope ? limit : 0 }).sections : start();
+        named = scope ? "" : S.tabScope(q, Math.max(0, ...view.map((s) => s.fit || 0)));
         const on = scope + "|" + q;
         if (q.trim() && shown.on === on) view = S.settle(view, shown.keys);
         shown = { on, keys: view.map((s) => s.key) };
@@ -362,13 +367,30 @@
         if (want && (sure() || !pending())) { const w = want; want = null; if (flat.length) { open(w.newTab); return; } }
         draw(q);
       }
+      // Only one kind, and there's more of it than is shown: show more.
+      function grow() {
+        if (!box || !scope || !view.some((s) => s.items.length < s.total)) return false;
+        limit += 100; render();
+        return true;
+      }
+      // The line under a list of one kind, when that isn't all of it.
+      function rest(s, q) {
+        if (!scope || s.items.length < s.total) return "";
+        if (!q.trim()) return partial(scope) ? "There are more in BM. Type to search them all." : "";
+        return totalOf(s) > s.total ? "The first " + s.total + " of " + totalOf(s) + ". Type more to narrow it down." : "";
+      }
       function draw(q) {
         let n = 0;
-        const empty = flat.length || !(q.trim() || scope) ? "" : pending() ? "Looking in BM…" : scope ? "No " + S.kind(scope).one + (q.trim() ? " matches “" + q.trim() + "”." : " to show.") : "Nothing in BM matches “" + q.trim() + "”.";
-        // The same as what's there: leave it alone.
-        const now = JSON.stringify([q, scope, empty, view.map((s) => [s.key, totalOf(s), s.items.map((x) => [x.k, x.id, x.g, x.t, x.s, x.off, isFav(x)])])]);
-        if (now !== drawn) {
-          drawn = now;
+        const empty = flat.length || !(q.trim() || scope) ? "" : pending() ? "Looking in BM…" : scope && !q.trim() && partial(scope) ? "Type to search " + S.kind(scope).name.toLowerCase() + "." : scope ? "No " + S.kind(scope).one + (q.trim() ? " matches “" + q.trim() + "”." : " to show.") : "Nothing in BM matches “" + q.trim() + "”.";
+        // The same as what's there: leave it alone. The same and more of it, in
+        // a list of one kind: put the new rows under it.
+        const under = (s) => { const m = rest(s, q); return m ? [h("div", "sp-more", m)] : []; };
+        const key = JSON.stringify([q, scope, empty, view.map((s) => [s.key, totalOf(s), view.length > 1 ? s.items.length : 0]), flat.map((x) => [x.k, x.id, x.g, x.t, x.s, x.off, isFav(x)])]);
+        const was = drawn, end = view.map((s) => rest(s, q)).join();
+        drawn = { key, end, n: flat.length };
+        if (scope && view.length === 1 && !was.end && was.n && key.startsWith(was.key.slice(0, -2) + ",")) {
+          list.firstChild.append(...flat.slice(was.n).map((it, i) => row(it, was.n + i, q)), ...under(view[0]));
+        } else if (key !== was.key || end !== was.end) {
           const scroll = list.scrollTop;
           list.replaceChildren(...view.map((s) => {
             const g = h("div", s.key === "favs" ? "sp-favs" : ""), total = totalOf(s); g.setAttribute("role", "group"); g.setAttribute("aria-label", s.name);
@@ -376,10 +398,10 @@
             if (!scope && s.k && total > s.items.length) {
               const more = h("button", "", "All " + total); more.type = "button"; more.tabIndex = -1; more.dataset.k = s.k;
               head.append(more);
-            }
+            } else if (scope && !(partial(scope) && !q.trim())) head.append(h("span", "", String(total)));
             g.append(head);
             s.items.forEach((it) => g.append(row(it, n++, q)));
-            if (scope && total > s.items.length) g.append(h("div", "sp-more", "The first " + s.items.length + " of " + total + ". Type more to narrow it down."));
+            g.append(...under(s));
             return g;
           }), ...(empty ? [h("div", "sp-none", empty)] : []));
           list.scrollTop = scroll;
@@ -416,14 +438,16 @@
         lit = r;
         if (r) { r.setAttribute("aria-selected", "true"); input.setAttribute("aria-activedescendant", r.id); if (scroll) { if (i === 0) list.scrollTop = 0; else r.scrollIntoView({ block: "nearest" }); } }
         else input.removeAttribute("aria-activedescendant");
-        hints.tab.hidden = !!scope || !it;
-        if (it) hints.tab.lastChild.data = " Only " + S.kind(it.k).name.toLowerCase();
+        // A kind that was typed counts for more than the row you're on.
+        const k = named || (it ? it.k : "");
+        hints.tab.hidden = !!scope || !k;
+        if (k) hints.tab.lastChild.data = (named && !partial(k) ? " All " : " Only ") + S.kind(k).name.toLowerCase();
         hints.copy.hidden = !copyable(it);
         hints.tabbed.hidden = hints.fav.hidden = !it;
         if (it) hints.fav.lastChild.data = isFav(it) ? " Unfavourite" : " Favourite";
       }
       function narrow(k, keep) {
-        scope = k; moved = false; sel = -1; want = null;
+        scope = k; moved = false; sel = -1; want = null; limit = FIRST;
         if (!keep) input.value = "";
         scopeEl.replaceChildren();
         scopeEl.hidden = !k;
@@ -453,7 +477,7 @@
         const c = it.k === "cmd" && S.COMMANDS.find((x) => x.id === it.id);
         const then = it.k === "pref" ? { do: "pref", id: it.id } : it.k === "field" ? { do: "type", type: it.g, id: it.id } : c ? { do: "new", id: c.id, text: S.commandText(input.value, c.id, scope === "cmd"), path: new URL(url, location.href).pathname } : null;
         if (it.k !== "cmd") { recent = S.remember(recent, it, Date.now(), site); saveRecent(); }
-        if (it.k !== "cmd" && it.k !== "site" && input.value.trim()) mem.set(LAST, { at: Date.now(), q: input.value, scope }); else mem.drop(LAST);
+        if (it.k !== "cmd" && it.k !== "site" && (input.value.trim() || scope)) mem.set(LAST, { at: Date.now(), q: input.value, scope }); else mem.drop(LAST);
         if (then) await leave(then);
         close();
         if (newTab || (it.k === "menu" && (menu.find((m) => m.id === it.id) || {}).ext)) window.open(url, "_blank", "noopener");
@@ -621,6 +645,7 @@
         // A mouse that only lies where the box opens doesn't choose anything.
         let mouse = "";
         list.addEventListener("mousemove", (e) => { const at = e.clientX + "," + e.clientY, still = !mouse || mouse === at; mouse = at; if (still) return; const i = rowAt(e); if (i >= 0 && i !== sel) { moved = true; choose(i, false); } });
+        list.addEventListener("scroll", () => { if (list.scrollHeight - list.scrollTop - list.clientHeight < 400) grow(); }, { passive: true });
         list.addEventListener("mousedown", (e) => { const i = rowAt(e); down = i >= 0 ? flat[i] : null; });
         list.addEventListener("click", (e) => {
           const more = e.target.closest && e.target.closest("button[data-k]");
@@ -634,7 +659,7 @@
         box.addEventListener("mousedown", (e) => { if (e.target === box) { e.preventDefault(); close(); } else if (e.target !== input) e.preventDefault(); });
         input.addEventListener("input", () => {
           const s = !scope && S.readScope(input.value);
-          moved = false; note = want = null;
+          moved = false; note = want = null; limit = FIRST;
           if (s) { input.value = s.rest; narrow(s.k, true); return; }
           list.scrollTop = 0;
           askLive(); render();
@@ -647,8 +672,8 @@
         if (e.isComposing) return;
         // On to the results: Ctrl+C is about them now, not about selected text.
         const leaveText = () => { if (input.selectionStart !== input.selectionEnd) input.setSelectionRange(input.value.length, input.value.length); };
-        const step = (d) => { want = null; leaveText(); if (flat.length) { moved = true; choose((sel + d + flat.length) % flat.length, true); } };
-        const jump = (d) => { want = null; leaveText(); if (flat.length) { moved = true; choose(Math.max(0, Math.min(flat.length - 1, sel + d)), true); } };
+        const step = (d) => { want = null; leaveText(); if (sel + d >= flat.length) grow(); if (flat.length) { moved = true; choose((sel + d + flat.length) % flat.length, true); } };
+        const jump = (d) => { want = null; leaveText(); if (sel + d >= flat.length) grow(); if (flat.length) { moved = true; choose(Math.max(0, Math.min(flat.length - 1, sel + d)), true); } };
         if (e.key === "Escape") close();
         else if (e.key === "ArrowDown") step(1);
         else if (e.key === "ArrowUp") step(-1);
@@ -658,9 +683,9 @@
         else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "c" || e.key === "C") && input.selectionStart === input.selectionEnd && copyable(flat[sel])) copy(flat[sel].id);
         else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "d" || e.key === "D")) { if (flat[sel]) favour(flat[sel]); }
         else if (e.key === "Tab") {
-          const typed = S.tabScope(input.value), it = flat[sel];
+          const it = flat[sel];
           if (e.shiftKey) { if (scope) narrow("", true); }
-          else if (typed && !scope) narrow(typed);
+          else if (named) narrow(named);                     // empty when there's a scope
           else if (it && !scope) narrow(it.k, true);
         } else if (e.key === "Backspace" && scope && !input.value) narrow("", true);
         else return;
@@ -680,7 +705,7 @@
       function show_() {
         if (box) { input.select(); input.focus(); return; }
         back = document.activeElement;
-        failed = ""; note = want = down = lit = null; drawn = ""; shown = { on: "", keys: [] }; scope = ""; sel = -1; moved = false;
+        failed = ""; note = want = down = lit = null; drawn = { key: "", end: "", n: 0 }; named = ""; limit = FIRST; shown = { on: "", keys: [] }; scope = ""; sel = -1; moved = false;
         readPage();
         build(); render();
         input.focus();

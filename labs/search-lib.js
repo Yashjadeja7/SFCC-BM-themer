@@ -13,7 +13,8 @@
 
   /* ---------- what can be found ---------- */
   // In the order sections are shown. `as`: what people type before a colon,
-  // or before Tab, to search only this ("pref: acmepay").
+  // or before Tab, to search only this ("pref: acmepay"). Plurals, typing
+  // slips and the words in SAME are understood without being listed here.
   const KINDS = [
     { k: "cmd", name: "Commands", one: "command", as: ["command", "commands", "new", "create"] },
     { k: "menu", name: "Menu", one: "menu", as: ["menu", "screen", "module"] },
@@ -21,16 +22,16 @@
     { k: "promo", name: "Promotions", one: "promotion", as: ["promo", "promos", "promotion", "promotions"] },
     { k: "campaign", name: "Campaigns", one: "campaign", as: ["campaign", "campaigns", "cmp"] },
     { k: "coupon", name: "Coupons", one: "coupon", as: ["coupon", "coupons"] },
-    { k: "product", name: "Products", one: "product", as: ["product", "products", "sku", "prd"] },
+    { k: "product", name: "Products", one: "product", as: ["product", "products", "sku", "prd", "item"] },
     { k: "category", name: "Categories", one: "category", as: ["category", "categories", "cat"] },
     { k: "content", name: "Content assets", one: "content asset", as: ["content", "asset", "assets", "content assets"] },
     { k: "page", name: "Page Designer pages", one: "page", as: ["page", "pages", "page designer", "pd"] },
-    { k: "group", name: "Customer groups", one: "customer group", as: ["group", "groups", "customer groups"] },
-    { k: "source", name: "Source code groups", one: "source code group", as: ["source", "source codes"] },
-    { k: "store", name: "Stores", one: "store", as: ["store", "stores"] },
+    { k: "group", name: "Customer groups", one: "customer group", as: ["group", "groups", "customer groups", "customer segments"] },
+    { k: "source", name: "Source code groups", one: "source code group", as: ["source", "source codes", "source code groups"] },
+    { k: "store", name: "Stores", one: "store", as: ["store", "stores", "shop"] },
     { k: "catalog", name: "Catalogs", one: "catalog", as: ["catalog", "catalogs"] },
-    { k: "job", name: "Jobs", one: "job", as: ["job", "jobs"] },
-    { k: "field", name: "Attributes", one: "attribute", as: ["field", "fields", "attribute", "attributes", "attr"] },
+    { k: "job", name: "Jobs", one: "job", as: ["job", "jobs", "schedule"] },
+    { k: "field", name: "Attributes", one: "attribute", as: ["field", "fields", "attribute", "attributes", "attr", "custom attributes", "object attributes", "attribute definitions"] },
     { k: "site", name: "Sites", one: "site", as: ["site", "sites", "switch"] }
   ];
   const kind = (k) => KINDS.find((x) => x.k === k);
@@ -173,6 +174,12 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
   const GROUPS = new Map();
   SAME.forEach((l) => l.forEach((x) => { const k = stem(x); GROUPS.set(k, (GROUPS.get(k) || []).concat(l)); }));
   const alike = (w) => { const k = stem(w); return (GROUPS.get(k) || []).filter((x) => stem(x) !== k); };
+  // The same for a word that's in no line as typed, but nearly: "vouchr".
+  const alikeNear = (w) => {
+    const k = stem(w);
+    if (k.length < 5 || GROUPS.has(k)) return [];
+    return [...new Set([...GROUPS.keys()].filter((x) => near(k, x)).flatMap((x) => GROUPS.get(x)))];
+  };
 
   // How well a typed word fits one word: 0-1.
   function fitWord(q, w, qs, ws) {
@@ -200,7 +207,7 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     let f = FITS.get(q);
     if (f) FITS.delete(q); else f = [];
     FITS.set(q, f);                                       // last used goes last
-    if (FITS.size > 60) FITS.delete(FITS.keys().next().value);
+    if (FITS.size > 120) FITS.delete(FITS.keys().next().value);
     if (f.length < WORD.length) { const qs = stem(q); for (let n = f.length; n < WORD.length; n++) f.push(fitWord(q, WORD[n], qs, STEM[n])); }
     return f;
   }
@@ -209,22 +216,47 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
   /* ---------- what was typed ---------- */
   const FILLER = new Set(["a", "an", "the", "to", "go", "open", "show", "find", "me", "my", "please", "in", "of", "for", "with"]);
   const VERBS = new Set(["new", "create", "add", "make"]);
-  const aliasOf = (s) => { const a = s.trim().toLowerCase().replace(/\s+/g, " "); return KINDS.find((x) => x.as.includes(a)); };
+  // Which kind of thing the whole text names: by one of its names, the start
+  // of one ("attrib"), another word for it ("voucher") or with a typing slip
+  // ("aatributes"). -> { k, sure }, or null. Not sure: a slip could also be a
+  // word of its own. Short words aren't stretched: "size" isn't Sites. In a
+  // name of more words they are: "source code grups".
+  const EVERY = new Set(["all", "every", "only", "just"]);
+  const NAMES = KINDS.map((x) => ({ k: x.k, as: x.as.concat(x.name).map((a) => words(a).map(stem)) }));
+  function sameName(q, n, min) {
+    if (q === n) return 4;
+    if (alike(q).some((a) => stem(a) === n)) return 3;
+    if (q.length > 4 && n.startsWith(q)) return 2;
+    if (q.length > min && n.length > 3 && (near(q, n) || alikeNear(q).some((a) => stem(a) === n))) return 1;
+    return 0;
+  }
+  function kindNamed(text) {
+    const all = words(text), some = all.filter((w) => !FILLER.has(w) && !EVERY.has(w)), q = (some.length ? some : all).map(stem);
+    if (!q.length || q.length > 3) return null;
+    let k = "", best = 0;
+    for (const x of NAMES) for (const a of x.as) {
+      if (a.length !== q.length) continue;
+      const s = Math.min(...q.map((w, i) => sameName(w, a[i], q.length > 1 ? 3 : 4)));
+      if (s > best) { best = s; k = x.k; }
+    }
+    return k ? { k, sure: best > 1 } : null;
+  }
   // "pref: acmepay" searches one kind.
   function readScope(text) {
-    const m = /^\s*([\p{L} ]{2,20}):\s*(.*)$/u.exec(String(text || ""));
-    const x = m && aliasOf(m[1]);
+    const m = /^\s*([\p{L} ]{2,30}):\s*(.*)$/u.exec(String(text || ""));
+    const x = m && kindNamed(m[1]);
     return x ? { k: x.k, rest: m[2] } : null;
   }
-  // What Tab narrows to: the kind just typed ("pref"), keeping nothing.
-  function tabScope(text) { const x = aliasOf(String(text || "")); return x ? x.k : ""; }
+  // What Tab narrows to: the kind just typed ("pref"), keeping nothing. fit:
+  // how well the best result fits. When the word itself is found in BM, it
+  // isn't a slip for something else.
+  function tabScope(text, fit) { const x = kindNamed(text); return x && (x.sure || !(fit >= 0.75)) ? x.k : ""; }
 
+  const meant = (text) => { const ws = words(text), q = ws.filter((w) => !FILLER.has(w)); return q.length ? q : ws; };
   function readQuery(text) {
-    const ws = words(text);
-    let q = ws.filter((w) => !FILLER.has(w));
-    if (!q.length) q = ws;
+    const q = meant(text);
     const verb = q.length > 0 && VERBS.has(q[0]);
-    return { raw: joined(text), q, also: q.map(alike), verb, rest: verb ? q.filter((w) => !VERBS.has(w)) : q };
+    return { raw: joined(text), q, also: q.map(alike), maybe: q.map(alikeNear), verb, rest: verb ? q.filter((w) => !VERBS.has(w)) : q };
   }
 
   /* ---------- ranking ---------- */
@@ -243,10 +275,11 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
   // Menu IDs ("prod-cat_products") are BM's own business; don't match on them.
   const OWN_ID = { menu: 1, cmd: 1 };
   // Q.fits: per typed word, how well it fits each known word; Q.near: the same
-  // for the other words for it.
+  // for the other words for it; Q.far: for those of a word it nearly is.
   function look(Q) {
     Q.fits = Q.q.map(fitsOf);
     Q.near = Q.also ? Q.also.map((l) => l.map(fitsOf)) : null;
+    Q.far = Q.maybe ? Q.maybe.map((l) => l.map(fitsOf)) : null;
     Q.stem = stem(Q.raw);
     return Q;
   }
@@ -265,6 +298,7 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
       if (s < 0.85 && p.w.length) s = Math.max(s, 0.82 * bestOf(f, p.w));
       if (s < 0.5 && p.s.length) s = Math.max(s, 0.5 * bestOf(f, p.s));
       if (s < 0.6 && Q.near) for (const a of Q.near[i]) s = Math.max(s, 0.62 * bestOf(a, p.t));
+      if (s < 0.4 && Q.far) for (const a of Q.far[i]) s = Math.max(s, 0.4 * bestOf(a, p.t));
       if (!s) { sum = 0; break; }
       sum += s;
     }
@@ -285,7 +319,7 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     if (!Q.verb) { const s = score(it, Q); return s ? s - 0.25 : 0; }
     if (!Q.rest.length) return 0.9 - 0.001 * (it.n || 0);    // most used first, as listed
     const noun = words(it.noun), also = words(it.w);
-    const first = Math.max(fit(Q.rest[0], noun), 0.85 * fit(Q.rest[0], also), ...alike(Q.rest[0]).map((a) => 0.7 * fit(a, noun)));
+    const first = Math.max(fit(Q.rest[0], noun), 0.85 * fit(Q.rest[0], also), ...alike(Q.rest[0]).concat(alikeNear(Q.rest[0])).map((a) => 0.7 * fit(a, noun)));
     if (first < 0.4) return 0;
     const hit = noun.filter((n) => Q.rest.some((r) => fit(r, [n]) > 0.4)).length;
     return 1.2 + 0.4 * first + 0.3 * hit / noun.length + 0.05 * hit;
@@ -326,18 +360,23 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return Math.min(0.16, 0.06 + 0.02 * (r.n || 1)) * Math.pow(0.5, days / 14);
   }
 
-  // items: everything known. o: { scope, app, recent, favs, now, per }.
+  // All of a kind, with nothing typed, goes from A to Z, except where the order
+  // says something: BM's menu, most used first, last found first.
+  const AS_IS = { menu: 1, cmd: 1, product: 1, category: 1, content: 1, page: 1 };
+  const ABC = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+  // items: everything known. o: { scope, app, recent, favs, now, per }; per: how
+  // many of a kind, 5 or, when only one kind is searched, 60.
   // -> { flat, sections: [{ key, name, items, total, k, fit }] }, best section first
   // within a fixed order: where you are now, commands, the rest of the menu,
   // then records. The single best match goes on top when it clearly wins.
   function find(items, text, o) {
     o = o || {};
-    const Q = readQuery(text), now = o.now || Date.now(), per = o.scope ? 60 : o.per || 5;
+    const Q = readQuery(text), now = o.now || Date.now(), per = o.per || (o.scope ? 60 : 5);
     if (o.scope === "cmd" && !Q.verb && Q.q.length) { Q.verb = true; Q.rest = Q.q; }
     const pool = o.scope ? items.filter((it) => it.k === o.scope) : items;
     if (!Q.q.length) {
       if (!o.scope) return { sections: [], flat: [] };
-      const list = pool.slice(0, per);
+      const list = (AS_IS[o.scope] ? pool : pool.slice().sort((a, b) => ABC.compare(a.t, b.t))).slice(0, per);
       return pack(list.length ? [{ key: o.scope, k: o.scope, name: kind(o.scope).name, items: list, total: pool.length }] : []);
     }
     const hits = [], recent = o.recent && o.recent.length ? new Map(o.recent.map((x) => [keyOf(x), x])) : null;
@@ -381,7 +420,7 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
   function marks(title, text) {
     const low = strip(title).toLowerCase(), out = [];
     if (low.length !== String(title).length) return out;
-    readQuery(text).q.forEach((w) => {
+    meant(text).forEach((w) => {
       let i = low.search(new RegExp("(?<![\\p{L}\\p{N}])" + w, "u"));
       if (i < 0) i = low.indexOf(w);
       if (i >= 0 && w.length > 1) out.push([i, i + w.length]);

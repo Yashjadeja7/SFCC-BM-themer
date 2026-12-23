@@ -132,6 +132,47 @@ test("one kind at a time", () => {
   assert.equal(S.find(ALL, "", {}).flat.length, 0);
 });
 
+test("a kind can be named with a typing slip, another word or its start", () => {
+  const named = (l, k) => l.forEach((q) => assert.equal(S.tabScope(q), k, q));
+  named(["attributes", "aatributes", "atribute", "attrib", "all attributes", "custom atributes", "properties"], "field");
+  named(["voucher", "vouchers", "vouchr", "cupons"], "coupon");
+  named(["discounts", "promtions", "offers"], "promo");
+  named(["settings", "prefrences", "site prefernces"], "pref");
+  named(["segments", "customer gruops"], "group");
+  named(["source code grups"], "source");
+  named(["size", "sale", "summer", "price", "customer", "country", "create new promotion", "job import", "the", ""], "");
+  S.KINDS.forEach((x) => x.as.concat(x.name).forEach((n) => assert.equal(S.tabScope(n, 1), x.k, n)));
+  eq(S.readScope("aatributes: color"), { k: "field", rest: "color" });
+  eq(S.readScope("voucher: summer"), { k: "coupon", rest: "summer" });
+  assert.equal(S.readScope("size: L"), null);
+});
+
+test("a word that's found in BM isn't a slip for a kind", () => {
+  const stone = [S.record("product", { id: "p1", name: { default: "Stone Washed Tee" } })];
+  const tab = (list, q) => S.tabScope(q, Math.max(0, ...S.find(list, q, {}).sections.map((s) => s.fit)));
+  assert.equal(tab([], "stone"), "store");
+  assert.equal(tab(stone, "stone"), "", "Tab stays with the kind of the result");
+  assert.equal(tab(ALL, "promotions"), "promo", "the name itself always counts");
+});
+
+test("another word for it can have a typing slip too", () => {
+  const list = [S.record("campaign", { campaign_id: "c1", description: { default: "x" } }), S.record("promo", { id: "p1", name: { default: "Coupon days" } })];
+  eq(S.find(list, "vouchr", {}).flat.map((x) => x.id), ["p1"]);
+  assert.equal(first("new discuont"), "cmd:new-promotion");
+  assert.ok(S.find(list, "vouchr", {}).sections[0].fit < 0.75, "a guess");
+});
+
+test("all of a kind, from A to Z, as many as asked for", () => {
+  const many = S.fieldItems("Product", "Product", Array.from({ length: 150 }, (_, i) => ({ id: "f" + (150 - i), display_name: { default: "Field " + (150 - i) } })));
+  const get = (per) => S.find(many, "", { scope: "field", per }).sections[0];
+  assert.equal(get().items.length, 60);
+  assert.equal(get().total, 150);
+  eq(get().items.slice(0, 3).map((x) => x.t), ["Field 1", "Field 2", "Field 3"]);
+  assert.equal(get(240).items.length, 150);
+  eq(get(120).items.slice(0, 60).map((x) => x.id), get().items.map((x) => x.id), "more goes below what was there");
+  eq(S.find(ALL, "", { scope: "menu" }).flat.slice(0, 2).map((x) => x.t), ["Promotions", "Campaigns"], "BM's menu keeps its order");
+});
+
 test("what you use often moves up, but doesn't beat an exact name", () => {
   const now = 1e12, recent = S.remember(S.remember([], ALL.find((x) => x.id === "site-prefs_couponprefs"), now), ALL.find((x) => x.id === "site-prefs_couponprefs"), now);
   eq(recent.map((r) => [r.id, r.n]), [["site-prefs_couponprefs", 2]]);
