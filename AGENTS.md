@@ -42,7 +42,7 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 - BM decides what a user may see. A 403 means leave it out, not work around it.
 - Logic without a page goes in a file of its own with tests (`labs/lib.js`,
   `labs/search-lib.js`, `labs/logs-lib.js`, `labs/images-lib.js`,
-  `labs/export-lib.js`). Run `node --test`.
+  `labs/export-lib.js`, `labs/tree-lib.js`, `labs/pages-lib.js`). Run `node --test`.
 - Read and write BM's folders with `L.dav`, not with a `fetch` of your own: signed out,
   they answer 401 with `Basic`, and the browser would show a password box.
   `L.dav` first asks whether you're still signed in. Not from `background.js`
@@ -53,13 +53,18 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
   known word once (`fitsOf`), not with every item: keep it that way, and time it
   with a few thousand items after changing `score`.
 - Nothing is saved in BM without the user pressing Save. In forms we fill in and
-  they press BM's button. Two tools write to BM themselves: *Product images* (all
-  through `commit` in `labs/images.js`) and *Files* (`send` and `undo` in
-  `labs/files.js`, with `L.dav.write` and `L.dav.remove`). Changes wait in the page
+  they press BM's button. Three tools write to BM themselves: *Product images* (all
+  through `commit` in `labs/images.js`), *Files* (`send` and `undo` in
+  `labs/files.js`, with `L.dav.write` and `L.dav.remove`) and *Category map* (all through
+  `save` in `labs/tree.js`, with `L.send`). Changes wait in the page
   until their own Save or Upload button, they check first that nobody else changed
   it meanwhile, and they can undo. Files never go to the log folders (`ROOTS` in
-  `labs/logs-lib.js`). Keep it so, and try them on a made-up product or file, with
+  `labs/logs-lib.js`). Keep it so, and try them on a made-up product, category or file, with
   the user's explicit OK.
+- *Category map* keeps two states, what BM has and what the user made of it. What to save
+  is their difference (`steps` in `labs/tree-lib.js`) and Undo is the same the other way
+  round. Don't add a second way to write. A product is added to its new category before
+  it leaves the old one, so stopping halfway never loses it.
 - *Export* changes nothing in BM, but its order export makes BM write a file with
   customer data into Impex. Only from the user's click, only the orders that were
   chosen (`X.chosen`), and never with the box that updates the export status and

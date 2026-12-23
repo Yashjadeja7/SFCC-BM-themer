@@ -60,8 +60,8 @@ Where things live:
 
 - Keep each pull request to one change, and describe how you tested it (BM screen, light or
   dark mode, which theme).
-- Test on a **sandbox or development** instance. Two tools can change things there (*Product
-  images* and *Files*), so please don't test against production.
+- Test on a **sandbox or development** instance. Three tools can change things there (*Product
+  images*, *Files* and *Category map*), so please don't test against production.
 - Match the existing style: plain JavaScript, no frameworks, 2-space indentation.
 - New colours should come from the theme (`fg`, `bg2`, `linkColor`, ...) rather than fixed
   values, so every preset keeps working.

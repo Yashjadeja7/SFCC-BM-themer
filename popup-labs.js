@@ -169,6 +169,14 @@
       about: "All online products of the site you're on, as pictures. Find the ones with no image or a missing file, and download images of one product or all. Open a product to crop, replace, add or reorder its images, or drop new ones for many products into the image pool. Nothing changes in BM until you press Save there.",
       open: "Open product images", icon: "i-image", hint: "Find and replace", home: "Images"
     },
+    tree: {
+      about: "A catalog's categories as a map. Press one to see its products, press a product to see every category it's in. Drag categories and products to where they belong, paste a list of IDs, and find what's empty, hidden or in no category at all. Nothing changes in BM until you press Save there, and Undo puts it back.",
+      open: "Open the category map", icon: "i-tree", hint: "Categories and products"
+    },
+    pages: {
+      about: "Your Page Designer pages with what's on them, so you recognise them. Find those that nobody sees any more, copies, and pages nothing leads to; search the text on them, and see where a picture is used. It reads a library export from Impex or from your computer, and changes nothing.",
+      open: "Open the pages", icon: "i-pages", hint: "See what's on them"
+    },
     export: {
       about: "Metadata: tick attributes or whole object types and download them as one XML file, with the groups they're in. Orders: the Orders list has a button that exports the whole list, the orders you ticked, or the one you have open. The orders stay as they are.",
       open: "Open metadata export", icon: "i-export", hint: "Metadata and orders", home: "Export"

@@ -3,6 +3,22 @@
 All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Two new tools for merchandising, both off until you turn them on (popup, *Tools*). They
+haven't been used on many BMs yet, so try them on a sandbox first.
+
+### Added
+- **Category map** (Alt+Shift+C): a catalog's categories as a map, with their products as
+  pictures. Drag categories and products to where they belong, paste a list of IDs, start a
+  new category, and find what's offline, hidden by a parent, empty or in no category at all.
+  Nothing changes in BM before you press *Save to BM*. It stops if somebody else changed the
+  same categories meanwhile, and *Undo* puts everything back.
+- **Pages** (Alt+Shift+P): every Page Designer page as a small picture of what's on it, read
+  from a library export. Search the words on the pages; find those that are offline, over,
+  copies, empty or not linked; see where a picture, content block or content asset is used.
+  It only reads.
+
 ## [3.2.1] — 2026-12-23
 
 ### Fixed

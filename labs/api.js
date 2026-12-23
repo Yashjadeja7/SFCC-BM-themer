@@ -1,14 +1,16 @@
 /* Tools: how they read from the BM you're signed in to. Used by Search
-   everything, Logs, jobs and files, and Product images.
+   everything, Logs, jobs and files, Product images and the Category map.
 
      L.api(path, body, signal)   the API BM's own screens use (/s/-/dw/…)
+     L.send(method, path, body)  the same, to change something there: only for
+                                 the Save and Undo buttons in labs/tree.js
      L.dav.list / .read / .blob  BM's folders (Logs, Impex, …) over WebDAV
      L.dav.write / .remove       the only two that change something there: for
                                  the Upload and Undo buttons in labs/files.js
      L.bases()                   where BM's two applications are, for links
      L.mem                       chrome.storage.session, gone with the browser
 
-   The rest only reads: lists and searches from the API, PROPFIND and GET from
+   The others only read: lists and searches from the API, PROPFIND and GET from
    the folders. BM decides what each user may see, and where they may write. */
 (function () {
   "use strict";
@@ -59,19 +61,36 @@
   // A token lives on after you sign out. This asks whether you still are.
   const stillIn = () => Date.now() - seen < 8000 ? Promise.resolve() : again();
   const apiTurn = queue(6);
-  const api = (path, body, signal) => apiTurn(async () => {
+  const ask = (method, path, body, signal, more) => apiTurn(async () => {
     for (let tries = 0; ; tries++) {
       await signedIn();
       const mine = token;
-      const r = await fetch("/s/-/dw/" + path, { signal, method: body ? "POST" : "GET",
-        headers: Object.assign({ Authorization: "Bearer " + mine }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
+      const r = await fetch("/s/-/dw/" + path, { signal, method,
+        headers: Object.assign({ Authorization: "Bearer " + mine }, body ? { "Content-Type": "application/json" } : {}, more), body: body ? JSON.stringify(body) : undefined });
       // One of BM's servers can stop accepting a token the others still take.
       // Get a new one, unless another request already did.
       if (r.status === 401 && tries < 2) { if (token === mine) token = ""; continue; }
-      if (!r.ok) throw Object.assign(new Error("api"), { status: r.status });
-      return await r.json();
+      return r;
     }
   });
+  const api = async (path, body, signal) => {
+    const r = await ask(body ? "POST" : "GET", path, body, signal);
+    if (!r.ok) throw Object.assign(new Error("api"), { status: r.status });
+    return await r.json();
+  };
+  // fault: BM's name for what's wrong ("CategoryNotFoundException"), said: its text.
+  async function send(method, path, body) {
+    let r = await ask(method, path, body), f = r.ok ? null : await faultOf(r);
+    // Some things may only be changed by who says which version they have seen.
+    if (f && (r.status === 409 || r.status === 412) && /match|state|precondition/i.test(f.type)) {
+      const now = await ask("GET", path), doc = now.ok ? await now.json() : {}, tag = now.headers.get("etag");
+      if (tag || doc._resource_state) { r = await ask(method, path, body && doc._resource_state ? Object.assign({}, body, { _resource_state: doc._resource_state }) : body, null, tag ? { "If-Match": tag } : null); f = r.ok ? null : await faultOf(r); }
+    }
+    if (f) throw Object.assign(new Error("api"), { status: r.status, fault: f.type, said: f.message });
+    const t = await r.text();
+    try { return t ? JSON.parse(t) : null; } catch (e) { return null; }
+  }
+  async function faultOf(r) { let f = null; try { f = (await r.json()).fault; } catch (e) {} return { type: String(f && f.type || ""), message: String(f && f.message || "").slice(0, 300) }; }
 
   /* ---------- BM's folders ---------- */
   // Paths are relative to /Sites/: "Logs/", "Impex/src/feed.xml".
@@ -137,5 +156,5 @@
   }
 
   // Tools that can be opened from the search: id -> { items: [{ id, t, w }], open(id) }.
-  Object.assign(L, { api, queue, signedIn, mem, dav, bases, siteId, tools: {} });
+  Object.assign(L, { api, send, queue, signedIn, mem, dav, bases, siteId, tools: {} });
 })();

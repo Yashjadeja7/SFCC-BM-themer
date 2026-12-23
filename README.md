@@ -118,6 +118,21 @@ name:
 
   ![Products with no image or a missing file stand out](store/screenshot-5-images.png)
 
+- **Category map** (new, still being tried out): a catalog's categories drawn as a map. Press
+  one to see its products as pictures; press a product and every category it's in lights up.
+  Drag a category to another place, and products to another category or into another order,
+  paste a list of product IDs, or start a new category. It also shows which categories are
+  offline, hidden by an offline parent or empty, and which online products are in no category
+  at all. Everything waits until you press *Save to BM*, which first looks whether somebody
+  else changed the same categories, and *Undo* puts it back. If BM doesn't let you save there,
+  the same changes can be downloaded as a file for BM's catalog import.
+- **Pages** (new, still being tried out): your Page Designer pages as small pictures of what's
+  on them, so you recognise them without opening each one. Search the words on them, and find
+  those that are offline, over, nearly the same as another one, empty, or not linked from
+  anywhere. A picture, content block or content asset shows which pages it's on. It reads the
+  newest library export in Impex, or a file from your computer, and changes nothing. *Download
+  as list* gives you a list to tidy up with your team.
+
 - **Export**: two things BM only exports with a detour.
   *Metadata*: tick the attributes you need, across object types, or a whole system or custom
   object type, and get one XML file for BM's import. The last changed ones are on top. The
@@ -146,6 +161,8 @@ name:
 | Ctrl+J | Logs, jobs and files |
 | Alt+Shift+F | Find a field |
 | Alt+Shift+I | Product images |
+| Alt+Shift+C | Category map |
+| Alt+Shift+P | Pages |
 | Alt+Shift+E | Export |
 | Alt+Shift+H | Clocks |
 | Alt+Shift+B | Privacy blur on or off |
@@ -222,7 +239,7 @@ never raw CSS, so a rule can't load anything or change other properties.
 
 Everything runs locally. Settings are stored in `chrome.storage.local`, and a copy of the
 current domain's theme CSS is cached in that BM site's `localStorage` so the first frame is
-already themed. The search, the logs, the images, the export and Clocks talk to the BM you're signed in to, and nothing else. The only
+already themed. The search, the logs, the images, the category map, the pages, the export and Clocks talk to the BM you're signed in to, and nothing else. The only
 other network request is the optional rule-update download (off by default), which sends nothing. Full details in [PRIVACY.md](PRIVACY.md).
 
 ## Contributing

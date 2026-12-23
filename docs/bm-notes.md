@@ -120,6 +120,58 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
 - With two app servers, one can start refusing a token the other still takes
   (`InvalidAccessTokenException` on every second call). A new token works. Seen
 
+### Categories and what's in them
+
+From the Data API's own description (`data-api.json` in Salesforce's npm package
+`@salesforce/b2c-tooling-sdk` 2.20.0). Docs; none of it tried on a BM yet, and
+whether BM's client may write here is Unverified. *Category map* depends on it.
+
+- `category_search` queries `id`, `name`, `description`, `creation_date`, `online`
+  and `catalog_id`, and gives `parent_category_id` and `position` (a number with
+  decimals, may be missing). SFRA's "show in menu" is the custom `c_showInMenu`:
+  selecting it on a BM without SFRA may be an error, so be ready to ask without.
+- `GET|PUT|PATCH|DELETE catalogs/<catalog>/categories/<id>`; `?levels=1` gives its
+  subcategories. Whether a new `position` moves the others along isn't said, so we
+  number all siblings 1, 2, 3 in that order, which is right either way.
+- Its products: `POST …/categories/<id>/category_product_assignment_search`
+  (`product_id`, `position`), and `PUT|PATCH|DELETE …/categories/<id>/products/<product>`.
+  Here `position` is a rank: setting it moves the others along, `null` takes it away.
+- `product_search` with `expand: ["categories"]` gives `assigned_categories` and
+  `primary_category_id`. Only products that are in the category themselves are found
+  with `category_id`, not those of its subcategories.
+- A product taken out of its primary category probably loses that mark, also when
+  it's added again. Unverified
+- Some changes want an `If-Match` with the `ETag` of what you read:
+  409 `IfMatchRequiredException`, 412 `InvalidIfMatchException`. `L.send` does that.
+- A `PATCH` on a locked catalog or category: `ResourceLockedException`. Docs
+
+## Content libraries and Page Designer
+
+Page Designer's pages and components are content assets, but BM's list of content
+assets doesn't show them. No BM screen or report says where a page, picture or
+asset is used, or which pages are left over. Docs
+
+An export of the library (*Merchant Tools, Content, Import & Export*) has it all.
+From `library.xsd` in the same package (Docs); `test/pages.test.js` has the shape:
+
+- Everything is a `<content content-id="…">`. `<type>` tells which kind: `page.…`,
+  `component.…`, `fragment.…` (a content block), none for a content asset.
+- `<content-links>` say what's inside, with a region (the last part of the link's
+  `type`) and a `<position>`. A component is in one place only, a content block can
+  be in many. Pages have no links to them.
+- `<data xml:lang>` is a component's settings as JSON. Images are
+  `{"image":{"path":"/images/a.jpg"}}`; links in text `$url('Page-Show','cid','about-us')$`.
+- `<config>` is JSON too: `visibility` is a list of rules with `schedule`
+  (`valid_from`, `valid_to`), `customer_group_ids`, `locale_ids` and
+  `campaign_qualifier`.
+- `<content-object-assignments>` are the categories or products a page is for,
+  `<aspect-type>` a page that BM fills in for each category or product.
+- `library-id` is missing for a site's own (private) library. Its static files are
+  then probably at `/on/demandware.static/-/Sites-<site>-Library/default/…`. Unverified
+- `GET libraries/<library>/content/<id>` has `creation_date` and `last_modified`.
+  Whether it answers for pages, and to BM's client, is Unverified.
+- Who made a page isn't in the export or the API. Docs
+
 ## Folders (WebDAV)
 
 `/on/demandware.servlet/webdav/Sites/<folder>/` opens with the BM session. Seen (26.10)

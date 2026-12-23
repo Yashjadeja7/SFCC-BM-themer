@@ -107,6 +107,21 @@ you've added.
   and your rights. They go nowhere else. Nothing is stored by the extension.
   Downloads are put together in the page and saved to your computer. *Copy IDs*
   puts product IDs on your clipboard.
+- **Category map**: when you open it, it asks that BM for its catalogs and the
+  categories of the one you look at, and for the products of the categories you
+  open: ID, name, first image, whether it's online and which categories it's in.
+  What you change waits in the open page. Only when you press *Save to BM* (or
+  *Undo* after it) are the changed categories and product assignments sent to
+  that BM, with your session and your rights, and nowhere else. *Import file*
+  saves the same changes to your computer. Nothing is stored by the extension.
+- **Pages**: when you open it, it looks in that BM's folder `Impex/src` for the
+  newest export of a content library and reads it, or it reads the file you
+  choose from your computer. It also asks that BM for the names of your Page
+  Designer pages, when one was last changed and, when you ask which pictures
+  aren't used or missing, for the list of files in the library's folder. It
+  reads all this in the open page and only shows it: nothing is changed, stored
+  or sent anywhere. Pictures load from that BM's own static files; those on other
+  servers aren't loaded. *Download as list* saves a list to your computer.
 - **Export**: for metadata it reads the object types, attributes and attribute
   groups from the BM you're signed in to, when you open it and again when you
   download or copy. It changes nothing there. For orders it runs BM's own order

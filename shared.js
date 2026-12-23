@@ -344,7 +344,7 @@
   }
 
   /* ---------- Labs settings ---------- */
-  const LAB_IDS = ["search", "clocks", "fields", "preview", "privacy", "logs", "images", "export"];
+  const LAB_IDS = ["search", "clocks", "fields", "preview", "privacy", "logs", "images", "tree", "pages", "export"];
   const LAB_DEFAULT_ON = ["search", "fields"];       // on until switched off
   function normalizeLabs(l) {
     const out = {};
