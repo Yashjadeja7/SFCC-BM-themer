@@ -342,9 +342,15 @@ token. Seen (26.10) unless noted:
 - *Configure Export* has "Export Selected Orders" chosen
   (`ExportSearchResult=false`) and the box that sets the export status to EXPORTED
   and updates the inventory (`OrderExportForm_UpdateExportStatus`) empty. The file
-  goes to `Impex/src/order/`. The last step, `export`, hasn't been run by us:
-  Unverified. The rest: Seen (26.10)
+  goes to `Impex/src/order/` under the name you gave, with `.xml` in it, and was
+  finished within 2 s for one order. The order's history gets no entry. Tried with one
+  order, not with hundreds. Seen (26.10)
+- Opening an order's page changes the order: one that's *New* becomes *Open*, with
+  "Order status changed to OPEN" in its history under your name. The lists don't do
+  that. Seen (26.10). Reading the page with a `fetch` probably does it too: Unverified
 - The export leaves out orders with the status Created or Failed. Docs
+- An exported file can be deleted from `Impex/src/order/` with a WebDAV `DELETE` from
+  a BM page, with the user's own sign-in (204). Our tools don't do that. Seen (26.10)
 - These classic forms have no `csrf_token` field. BM's script puts it in
   (`new CSRFInjector('csrf_token', '…')`). In a page read with `DOMParser` the fields
   of such a form aren't its `elements`: the form is empty, they come after it. Seen (26.10)

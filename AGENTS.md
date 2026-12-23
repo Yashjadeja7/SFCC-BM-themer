@@ -28,7 +28,8 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 ## In a live BM
 
 - Look, don't change: never save, submit, delete, run a job, clear a cache or
-  replicate. Opening an empty form is fine. Leave customers and orders alone.
+  replicate. Opening an empty form is fine. Leave customers and orders alone:
+  even opening a *New* order's page sets it to *Open*, and a `fetch` of it may too.
 - Changing the site changes it for the user's whole session. Ask first.
 - Don't keep a session alive: BM's idle logout is a security control.
 
