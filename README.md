@@ -37,6 +37,10 @@ Press **Ctrl+K** (⌘K on a Mac) on any BM screen.
 - **It learns what you mean.** Pick a result a few times after typing the same letters and it
   comes first for them, after one letter if that's enough. What you stop using fades. This stays
   on your computer; Shift+Delete on a result forgets it.
+- **Your own words, if you want.** Two switches in the search's settings (the sliders next to what
+  you type), both off at first. *Learn my own words*: when *nightly* finds nothing and you then
+  open Jobs, it asks whether to remember *nightly* for it. *Share between my BMs*: what it learned
+  about menu screens, commands and tools on one BM counts on your others too.
 - **Go through results.** Open one, press Ctrl+K again, and the same search is back for two
   minutes. Ctrl+Enter opens a result in a new tab, Ctrl+C copies its ID.
 
@@ -118,13 +122,18 @@ name:
 
   ![Products with no image or a missing file stand out](store/screenshot-5-images.png)
 
-- **Export**: two things BM only exports with a detour.
+- **Export**: three things BM only exports with a detour.
   *Metadata*: tick the attributes you need, across object types, or a whole system or custom
   object type, and get one XML file for BM's import. The last changed ones are on top. The
   attribute groups they're in come along complete, because an import replaces a group with what's
   in the file. If a group lists attributes that aren't in your file, it says so and adds them
   with a click. Show only system or only custom object types, and filter by group, by kind of
   value or by when it changed. Open it from an object type's page, *Import & Export* or Ctrl+K.
+  *Products*: tick products, or paste a list of IDs, and get one ZIP with their data and their
+  image files, laid out for BM's *Site Import & Export*. Variations, and the products in sets and
+  bundles, come along if you want. BM's own catalog export writes the data. Switch on *Categories*
+  and the ZIP also says which of the site's categories they're in; the other BM needs to have
+  those already. Prices and stock aren't in it.
   *Orders*: a button above the list on the *Orders* screen exports everything you searched for, or
   the orders you ticked, as BM's order XML, and an order's own page has one too. BM's own
   export writes the file, without changing the orders' export status or the inventory.
@@ -137,8 +146,8 @@ name:
   JSON in text boxes is checked.
 - **Privacy blur**: hides customer data and keys while you share your screen.
   It goes by BM's labels ("Phone:", "Email"), and you can click any value to
-  blur or show it. What it hides (names, email and phone, addresses, passwords) is set right on
-  its tile.
+  blur or show it. What it hides (names, email and phone, addresses, passwords) is set under
+  *Tools* in the popup.
 
 | Shortcut | |
 | --- | --- |
@@ -183,7 +192,7 @@ Open a Business Manager tab, click the toolbar icon, and choose **Tools and a th
 
 | Where | What it does |
 | --- | --- |
-| **Home** | The search, *BM's own* look, *Light*, *Dark* or *Auto*, *Privacy blur* with what it hides, *Logs*, *Images*, *Export* and *Smooth page changes*. A tool that's off is an outline; press it to use it. |
+| **Home** | The search, *BM's own* look, *Light*, *Dark* or *Auto*, *Logs*, *Images*, *Export* and *Smooth page changes*. A tool that's off is an outline; press it to use it. |
 | **Theme** | The look and the themes. The pencil and the bin next to the theme you're using edit and delete it; *New* makes one. *Fix a page that's hard to read* has *Scan page*, *Pick element* and *Auto-fix contrast* (off by default). *Share* gives you your own themes as a code. |
 | **Tools** | Every tool with its switch, and its shortcut if it has one. Press one for what it does and its options. *Search everything* and *Find a field* are on, the others are off until you open them or switch them on. |
 | **Settings** | A switch that turns everything off at once, your Business Managers, *When BM changes* with *Rule updates* (off by default), and *Open in a tab*, where all four pages are side by side. |

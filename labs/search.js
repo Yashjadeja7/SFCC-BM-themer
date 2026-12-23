@@ -62,6 +62,7 @@
     content: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", page: "M4 5h16v14H4zM4 9h16M10 9v10", group: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 2.5-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M18 14.5c2 .7 3 2.3 3 4.5",
     source: "M9 7 4 12l5 5M15 7l5 5-5 5", store: "M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6", tool: "M4 17l5-5-5-5M12 19h8", job: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2", field: "M4 6h16v5H4zM4 15h10M4 19h7"
   };
+  const GEAR = "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4";
   const STAR = "m12 4 2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z";
   const NS = "http://www.w3.org/2000/svg";
   function icon(d, cls) {
@@ -125,8 +126,28 @@
     .sp-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sp-keys { display: flex; gap: 14px; flex: none; }
     .sp kbd { font: inherit; font-weight: 600; color: var(--fg); }
+    .sp-gear { display: flex; flex: none; border: 0; border-radius: 9px; margin-right: -6px; padding: 6px; background: none; color: var(--mut); cursor: pointer; }
+    .sp-gear:hover { background: var(--sel); color: var(--fg); } .sp-gear svg { width: 18px; height: 18px; }
+    /* The search's own settings, in its place. */
+    .sp-top h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
+    .sp-done { border: 0; border-radius: 9px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: var(--sel); cursor: pointer; }
+    .sp-set { overflow-y: auto; padding: 16px 18px 18px; border-top: 1px solid var(--hair); }
+    .sp-sw { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; cursor: pointer; }
+    .sp-sw + .sp-sw { margin-top: 16px; } .sp-sw b { font-weight: 600; } .sp-sw small { grid-row: 2; margin-top: 3px; font-size: 12.5px; line-height: 18px; color: var(--mut); }
+    .sp-sw input { grid-row: 1 / 3; grid-column: 2; appearance: none; position: relative; width: 38px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 11px; background: var(--mut); cursor: pointer; transition: background .12s; }
+    .sp-sw input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); transition: transform .12s; }
+    .sp-sw input:checked { background: var(--acc); } .sp-sw input:checked::after { transform: translateX(16px); background: var(--on); }
+    .sp-set h3 { margin: 18px 0 4px; font-size: 12px; font-weight: 600; color: var(--mut); }
+    .sp-set p { margin: 0; font-size: 12.5px; color: var(--mut); }
+    .sp-w { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; align-items: center; column-gap: 14px; min-height: 34px; }
+    .sp-w > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sp-w > span + span { color: var(--mut); }
+    .sp-w button { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 12.5px; color: var(--mut); cursor: pointer; } .sp-w button:hover { color: var(--fg); text-decoration: underline; }
+    /* After you got there: keep that word? */
+    .sp-ask { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); box-sizing: border-box; max-width: min(620px, calc(100vw - 32px)); pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 16px;
+      border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--fg); box-shadow: var(--shadow); font-size: 13px; animation: sp-in .16s ease-out; }
+    .sp-ask > span { min-width: 0; margin-right: 6px; overflow-wrap: anywhere; } .sp-ask .btn { flex: none; border-radius: 9px; }
     @media (max-width: 620px) { .sp-keys { display: none; } .sp-top input { font-size: 18px; } }
-    @media (prefers-reduced-motion: reduce) { .sp, .sp-box { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .sp, .sp-box, .sp-ask { animation: none; } .sp-sw input, .sp-sw input::after { transition: none; } }
     @media (prefers-reduced-transparency: reduce) { .sp-box { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
   `;
   const MARK = "data-sfcc-found";
@@ -155,8 +176,16 @@
       const lists = {};           // kind -> { items, at, more, loading }
       const live = {};            // kind -> { q, all, total, count }: the last question
       const found = {};           // kind -> { site, items }: what the answers brought, newest first
-      const RECENT = "sfccThemerRecent", FAVS = "sfccThemerFavs", TYPED = "sfccThemerTyped";
+      const RECENT = "sfccThemerRecent", FAVS = "sfccThemerFavs", TYPED = "sfccThemerTyped", WORDS = "sfccThemerWords";
       let habits = [];            // which letters were typed for what: S.learn
+      // The user's own words (S.teach), off until they switch it on. miss: what
+      // found nothing since the search was opened.
+      let own = [], miss = "", setup = false, setEl, gear, tops, card = null;
+      const learnsWords = () => !!(ctx.state && ctx.state.searchWords === true);
+      // What the search learned on the user's other BMs, read along when they
+      // switch that on. theirs: what of it is in the menu here.
+      let others = { typed: [], words: [] }, theirs = others;
+      const shares = () => !!(ctx.state && ctx.state.searchShare === true);
 
       /* ---------- the page's own data ---------- */
       const json = (part) => { try { return JSON.parse(document.querySelector(L.part(part)).textContent); } catch (e) { return null; } };
@@ -287,7 +316,9 @@
         const add = (it) => { const key = it.k + "|" + it.id + "|" + (it.g || ""); if (!seen.has(key)) { seen.add(key); out.push(it); } };
         Object.values(lists).forEach((l) => { if (l.site === site) l.items.forEach(add); });
         Object.values(found).forEach((l) => { if (l.site === site) l.items.forEach(add); });
-        favs.concat(recent, habits).forEach((x) => { if (!OWN[x.k] && here(x)) add(x); });
+        favs.concat(recent, habits, learnsWords() ? own : []).forEach((x) => { if (!OWN[x.k] && here(x)) add(x); });
+        const known = new Set(shares() ? fixed.map((x) => x.k + "|" + x.id) : []), inMenu = (l) => l.filter((x) => known.has(x.k + "|" + x.id));
+        theirs = { typed: inMenu(others.typed), words: inMenu(others.words) };
         return pool = out;
       }
       // As they are now, and only what's in this user's menu and on this site.
@@ -309,13 +340,14 @@
       const pending = () => !failed && !!(timer || waiting || reading().length);
       function render() {
         if (!box) return;
-        const q = input.value, was = flat[sel];
-        view = q.trim() || scope ? S.find(everything(), q, { scope, app: ctx.place.app, recent, favs, typed: habits.filter(here), per: scope ? limit : 0 }).sections : start();
+        const q = input.value, was = flat[sel], items = everything();
+        view = q.trim() || scope ? S.find(items, q, { scope, app: ctx.place.app, recent, favs, typed: habits.filter(here).concat(theirs.typed), words: learnsWords() ? own.filter(here).concat(theirs.words) : [], per: scope ? limit : 0 }).sections : start();
         named = scope ? "" : S.tabScope(q, Math.max(0, ...view.map((s) => s.fit || 0)));
         const on = scope + "|" + q;
         if (q.trim() && shown.on === on) view = S.settle(view, shown.keys);
         shown = { on, keys: view.map((s) => s.key) };
         flat = view.flatMap((s) => s.items);
+        if (learnsWords() && q.trim() && !scope && !flat.length && !failed && !pending()) miss = S.missed(miss, q);
         // Answers arrive while you look: what you chose stays chosen.
         const at = moved ? flat.findIndex((x) => same(x, was)) : -1;
         sel = at >= 0 ? at : flat.length ? 0 : -1;
@@ -338,7 +370,7 @@
       }
       function draw(q) {
         let n = 0;
-        const empty = flat.length || !(q.trim() || scope) ? "" : pending() ? "Looking in BM…" : scope && !q.trim() && partial(scope) ? "Type to search " + S.kind(scope).name.toLowerCase() + "." : scope ? "No " + S.kind(scope).one + (q.trim() ? " matches “" + q.trim() + "”." : " to show.") : "Nothing in BM matches “" + q.trim() + "”.";
+        const empty = flat.length || !(q.trim() || scope) ? "" : pending() ? "Looking in BM…" : scope && !q.trim() && partial(scope) ? "Type to search " + S.kind(scope).name.toLowerCase() + "." : scope ? "No " + S.kind(scope).one + (q.trim() ? " matches “" + q.trim() + "”." : " to show.") : "Nothing in BM matches “" + q.trim() + "”." + (miss && miss === S.missed("", q) ? " Open it by another name, and you can keep this word for it." : "");
         // The same as what's there: leave it alone. The same and more of it, in
         // a list of one kind: put the new rows under it.
         const under = (s) => { const m = rest(s, q); return m ? [h("div", "sp-more", m)] : []; };
@@ -428,11 +460,13 @@
       async function open(newTab, chosen) {
         const it = chosen || flat[sel], typed = box ? input.value : "";
         if (!it) return;
+        const word = learnsWords() ? S.toTeach(miss, typed, it) : "", away = !opensTab(it);
         if (it.k === "tool") {                             // ours, on this page
           const t = L.tools[it.g];
           keepOpened(it, typed);
           close();
           if (t) t.open(it.id);
+          if (word) askWord(word, it, site);
           return;
         }
         const url = target(it);
@@ -443,12 +477,17 @@
         const then = it.k === "pref" ? { do: "pref", id: it.id } : it.k === "field" ? { do: "type", type: it.g, id: it.id } : c ? { do: "new", id: c.id, text: S.commandText(typed, c.id, scope === "cmd"), path: new URL(url, location.href).pathname } : null;
         keepOpened(it, typed);
         if (it.k !== "cmd" && it.k !== "site" && (typed.trim() || scope)) mem.set(LAST, { at: Date.now(), q: typed, scope }); else mem.drop(LAST);
-        if (then) await leave(then);
+        // The page it leads to asks. Another program's page can't, so then this one does.
+        if (word && away) mem.set(ASK, { at: Date.now(), word, site, it: bare(it) });
+        if (then) await leave(then); else if (word) await new Promise((ok) => setTimeout(ok, 40));
         close();
         if (newTab || opensTab(it)) window.open(url, "_blank", "noopener");
         else location.assign(url);
+        if (word && !away) askWord(word, it, site);
       }
-      const readRecent = (then) => { try { chrome.storage.local.get([RECENT, FAVS, TYPED], (r) => {
+      const readRecent = (then) => { try { chrome.storage.local.get([RECENT, FAVS, TYPED, WORDS], (r) => {
+        own = S.normalizeWords(r && r[WORDS] && r[WORDS][ctx.host]);
+        others = { typed: S.fromOthers(r && r[TYPED], ctx.host, S.normalizeTyped), words: S.fromOthers(r && r[WORDS], ctx.host, S.normalizeWords) };
         habits = S.normalizeTyped(r && r[TYPED] && r[TYPED][ctx.host]);
         recent = S.normalizeRecent(r && r[RECENT] && r[RECENT][ctx.host]); favs = S.normalizeFavs(r && r[FAVS] && r[FAVS][ctx.host]);
         pool = null; if (then) then();
@@ -479,14 +518,105 @@
       const keepOpened = (it, text) => { const at = Date.now(), on = site; change((l, t) => [it.k === "cmd" ? l : S.remember(l, it, at, on), S.learn(t, text, it, at, on)]); };
       function forget(it) {
         change((l, t) => [l.filter((x) => !same(x, it)), S.unlearn(t, it)]);
+        if (own.concat(theirs.words).some((e) => same(e, it))) dropWords(it, (l) => l.filter((e) => !same(e, it)));
+        // Shared: what the other BMs know of it would still put it first.
+        if (shares() && S.common(it)) try { chrome.storage.local.get(TYPED, (r) => {
+          const all = Object.assign({}, r && r[TYPED]);
+          Object.keys(all).forEach((x) => { all[x] = S.unlearn(S.normalizeTyped(all[x]), it); });
+          others.typed = S.fromOthers(all, ctx.host, S.normalizeTyped); pool = null;
+          chrome.storage.local.set({ [TYPED]: all });
+          if (box) render();
+        }); } catch (e) {}
         note = { text: "Forgotten. It no longer goes first." };
+      }
+
+      /* ---------- the user's own words ---------- */
+      const saveWords = (fn, everywhere) => { try { chrome.storage.local.get(WORDS, (r) => {
+        const all = Object.assign({}, r && r[WORDS]);
+        (everywhere ? Object.keys(all) : [ctx.host]).forEach((x) => { all[x] = fn(S.normalizeWords(all[x])); });
+        own = S.normalizeWords(all[ctx.host]); others.words = S.fromOthers(all, ctx.host, S.normalizeWords); pool = null;
+        chrome.storage.local.set({ [WORDS]: all });
+        if (box) { render(); if (setup) drawSetup(); }
+      }); } catch (e) {} };
+      // Shared words are gone everywhere, or they'd come right back.
+      const dropWords = (it, fn) => saveWords(fn, shares() && S.common(it));
+      const ASK = "sfccSearchAsk|" + ctx.host;
+      // "Remember “nightly” for Jobs?" Nothing is kept without a yes, and it goes
+      // by itself after 15 seconds in view.
+      function askWord(word, it, on) {
+        const ui = ctx.ui; style = style || ui.css(STYLE);
+        if (card) card.remove();
+        const c = card = h("div", "sp-ask"), text = h("span"), yes = h("button", "btn primary", "Remember"), no = h("button", "btn", "No");
+        let left = 15;
+        const tick = setInterval(() => { if (!document.hidden && !c.matches(":hover, :focus-within") && --left <= 0) end(); }, 1000);
+        const end = () => { clearInterval(tick); signal.removeEventListener("abort", end); c.remove(); if (card === c) card = null; };
+        signal.addEventListener("abort", end);
+        c.setAttribute("role", "status"); yes.type = no.type = "button";
+        text.append("Remember “" + word + "” for ", h("b", "", it.t), "?");
+        no.addEventListener("click", end);
+        yes.addEventListener("click", () => {
+          saveWords((l) => S.teach(l, word, it, Date.now(), on));
+          text.replaceChildren("“" + word + "” now finds ", h("b", "", it.t), "."); yes.remove(); no.remove(); left = 3;
+        });
+        c.append(text, yes, no);
+        ui.layer.append(c);
+      }
+      // Some screens are reached through others, which go on by themselves: only
+      // a page that stays asks.
+      async function askHere() {
+        await new Promise((ok) => setTimeout(ok, 1200));
+        const a = signal.aborted ? null : await mem.get(ASK);
+        if (!a || signal.aborted) return;
+        mem.drop(ASK);
+        if (learnsWords() && Date.now() - a.at < 30e3) askWord(a.word, a.it, a.site);
+      }
+      function setUp(on) {
+        setup = on;
+        tops[0].hidden = list.hidden = status.parentNode.hidden = on;
+        tops[1].hidden = setEl.hidden = !on;
+        if (on) { drawSetup(); setEl.querySelector("input").focus(); } else { render(); input.focus(); }
+      }
+      // One switch. A change shows at once; ctx has it only after storage answers.
+      function toggle(key, name, text) {
+        const r = h("label", "sp-sw"), i = h("input"), about = h("small", "", text);
+        about.id = "sp-" + key; i.type = "checkbox"; i.checked = !!(ctx.state && ctx.state[key] === true); i.dataset.key = key;
+        [["role", "switch"], ["aria-label", name], ["aria-describedby", about.id]].forEach(([k, v]) => i.setAttribute(k, v));
+        i.addEventListener("change", () => {
+          const now = { [key]: i.checked };
+          ctx.setState(now); ctx.state = Object.assign({}, ctx.state, now);
+          miss = ""; pool = null; everything(); drawSetup();
+        });
+        r.append(h("b", "", name), about, i);
+        return r;
+      }
+      function drawSetup() {
+        const on = learnsWords(), at = ctx.ui.root.activeElement, held = setEl.contains(at) ? at.dataset.key || "searchWords" : "";
+        const rows = own.concat(theirs.words.filter((e, i, l) => !own.some((o) => S.sameWord(o, e)) && l.findIndex((o) => S.sameWord(o, e)) === i)).map((e) => {
+          const r = h("div", "sp-w"), off = h("button", "", "Remove"), what = h("span", "", e.t); off.type = "button"; off.setAttribute("aria-label", "Remove “" + e.q + "” for " + e.t);
+          if (e.site || !own.includes(e)) what.append(" · " + (own.includes(e) ? e.site : "from another BM"));
+          off.addEventListener("click", () => dropWords(e, (l) => S.unteach(l, e)));
+          r.append(h("span", "", "“" + e.q + "”"), what, off);
+          return r;
+        });
+        setEl.replaceChildren(
+          toggle("searchWords", "Learn my own words", "When a word finds nothing and you then open something by another name, you’re asked whether to remember the word for it. Your words stay on this computer."),
+          toggle("searchShare", "Share between my BMs", "What the search learns on one BM also counts on your others: for menu screens, commands and tools. Products, promotions and other records stay with their own BM."),
+          ...(on || rows.length ? [h("h3", "", "Your words")] : []), ...(rows.length ? rows : on ? [h("p", "", "None yet.")] : []), ...(rows.length && !on ? [h("p", "", "Not used while Learn my own words is off.")] : []));
+        if (held) setEl.querySelector('[data-key="' + held + '"]').focus();
+      }
+      function setupKey(e) {
+        if (e.key === "Escape") { e.preventDefault(); setUp(false); return; }
+        if (e.key !== "Tab") return;
+        // Tab stays in the box, which is on top of the page.
+        const all = [...box.querySelectorAll(".sp-set input, .sp-set button, .sp-done")], at = all.indexOf(ctx.ui.root.activeElement);
+        e.preventDefault(); all[(at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
       }
       // The search you opened something from is back for two minutes, selected:
       // press Down for the next result, or just type a new one.
       const LAST = "sfccSearchLast|" + ctx.host;
       async function again() {
         const l = await mem.get(LAST);
-        if (!l || Date.now() - l.at > 2 * MIN || !box || input.value || scope || moved) return;
+        if (!l || Date.now() - l.at > 2 * MIN || !box || setup || input.value || scope || moved) return;
         input.value = l.q;
         if (l.scope) narrow(l.scope, true); else { askLive(); render(); }
         input.select();
@@ -610,7 +740,12 @@
         scopeEl.addEventListener("click", () => narrow("", true));
         input = h("input"); input.type = "text"; input.placeholder = "Search Business Manager"; input.spellcheck = false; input.autocomplete = "off"; input.maxLength = 100;
         [["role", "combobox"], ["aria-expanded", "true"], ["aria-controls", "sp-list"], ["aria-autocomplete", "list"], ["aria-label", "Search Business Manager"]].forEach(([k, v]) => input.setAttribute(k, v));
-        top.append(icon("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4", "sp-lens"), scopeEl, input);
+        gear = h("button", "sp-gear"); gear.type = "button"; gear.title = "Search settings"; gear.setAttribute("aria-label", "Search settings"); gear.append(icon(GEAR, ""));
+        gear.addEventListener("click", () => setUp(true));
+        top.append(icon("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4", "sp-lens"), scopeEl, input, gear);
+        const top2 = h("div", "sp-top"), done = h("button", "sp-done", "Done"); done.type = "button"; done.addEventListener("click", () => setUp(false));
+        top2.append(h("h2", "", "Search settings"), done); top2.hidden = true; tops = [top, top2];
+        setEl = h("div", "sp-set"); setEl.hidden = true;
         list = h("div", "sp-list"); list.id = "sp-list"; list.setAttribute("role", "listbox"); list.setAttribute("aria-label", "Results");
         const foot = h("div", "sp-foot"), keys = h("div", "sp-keys");
         status = h("span"); status.setAttribute("role", "status");
@@ -633,7 +768,7 @@
           else if (down) open(e.ctrlKey || e.metaKey, down);
         });
         list.addEventListener("auxclick", (e) => { if (e.button === 1 && down) open(true, down); });
-        b.append(top, list, foot);
+        b.append(top, top2, list, setEl, foot);
         box.append(b);
         box.addEventListener("mousedown", (e) => { if (e.target === box) { e.preventDefault(); close(); } else if (e.target !== input) e.preventDefault(); });
         input.addEventListener("input", () => {
@@ -644,7 +779,7 @@
           askLive(); render();
         });
         // BM's and other extensions' shortcuts stay out of it.
-        ["keydown", "keyup", "keypress"].forEach((t) => box.addEventListener(t, (e) => { if (t === "keydown") key(e); e.stopPropagation(); }));
+        ["keydown", "keyup", "keypress"].forEach((t) => box.addEventListener(t, (e) => { if (t === "keydown") (setup ? setupKey : key)(e); e.stopPropagation(); }));
         ui.layer.append(box);
       }
       function key(e) {
@@ -685,11 +820,11 @@
       function show_() {
         if (box) { input.select(); input.focus(); return; }
         back = document.activeElement;
-        failed = ""; note = want = down = lit = null; drawn = { key: "", end: "", n: 0 }; named = ""; limit = FIRST; shown = { on: "", keys: [] }; scope = ""; sel = -1; moved = false;
+        failed = ""; note = want = down = lit = null; drawn = { key: "", end: "", n: 0 }; named = ""; limit = FIRST; shown = { on: "", keys: [] }; scope = ""; sel = -1; moved = false; miss = ""; setup = false;
         readPage();
         build(); render();
         input.focus();
-        requestAnimationFrame(() => { if (box) input.focus(); });
+        requestAnimationFrame(() => { if (box && !setup) input.focus(); });
         readRecent(render);
         fillLists();
         again();
@@ -710,10 +845,12 @@
         if (box) close(); else show_();
       }, { capture: true, signal });
       ctx.ready(arrive);
+      ctx.ready(askHere);
+      L.tools.search = { open: () => { show_(); setUp(true); }, items: [{ id: "settings", t: "Search settings", w: "options learn teach remember my own words synonyms" }] };
 
       return {
-        update(c) { ctx = Object.assign(ctx, { dcfg: c.dcfg, settings: c.settings, dark: c.dark }); },
-        stop() { close(); if (style) style.remove(); },
+        update(c) { ctx = Object.assign(ctx, { dcfg: c.dcfg, settings: c.settings, dark: c.dark, state: c.state }); },
+        stop() { close(); if (style) style.remove(); delete L.tools.search; },
         ask(msg) {
           if (msg.type === "open") { show_(); return { ok: true }; }
           return { ok: false };

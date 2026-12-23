@@ -11,7 +11,7 @@
     { id: "fields", name: "Find a field", sub: "Search BM's long forms" },
     { id: "logs", name: "Logs, jobs and files", sub: "New errors, job runs, BM's folders" },
     { id: "images", name: "Product images", sub: "Find missing ones; edit, replace and download" },
-    { id: "export", name: "Export", sub: "Only the metadata you pick; orders in one click" },
+    { id: "export", name: "Export", sub: "Only the metadata, products and orders you pick" },
     { id: "clocks", name: "Clocks", sub: "What BM's dates mean in your time" },
     { id: "preview", name: "Quick preview", sub: "See HTML with your site's own styles" },
     { id: "privacy", name: "Privacy blur", sub: "Hide customer data while you share your screen" }
@@ -59,7 +59,10 @@
     { id: "orders.box", name: "Orders: an order's checkbox", on: "Orders, after a search", s: "input[name=SelectedOrderUUID]" },
     { id: "orders.number", name: "Orders: an order's number", on: "Orders, after a search", s: "a.table_detail_link" },
     { id: "orders.count", name: "Orders: how many were found", on: "Orders, after a search", s: "td.pagecursortxt" },
-    { id: "orders.pick", name: "Order export: an order's checkbox", on: "Order export, Select Orders", s: "input[name=SelectedObjectUUID]" }
+    { id: "orders.pick", name: "Order export: an order's checkbox", on: "Order export, Select Orders", s: "input[name=SelectedObjectUUID]" },
+    { id: "products.catalog", name: "Catalog export: a catalog's button", on: "Catalog export, Select Catalog", s: "input[name=CategoryExportForm_CatalogID]" },
+    { id: "products.pick", name: "Catalog export: a product's checkbox", on: "Catalog export, Select Products", s: "input[name=SelectedProductUUID]" },
+    { id: "products.id", name: "Catalog export: a product's ID", on: "Catalog export, Select Products", s: "a.table_detail_link" }
   ];
   let changedParts = {};
   function setParts(mine, pack) {

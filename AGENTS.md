@@ -63,12 +63,22 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 - *Export* changes nothing in BM, but its order export makes BM write a file with
   customer data into Impex. Only from the user's click, only the orders that were
   chosen (`X.chosen`), and never with the box that updates the export status and
-  the inventory. A real run needs the user's OK.
+  the inventory. Its product export makes BM write a file too: only the products that
+  were ticked and what belongs to them (`X.chosenProducts`), never *Export Search Result*
+  or the entire catalog. A real run of either needs the user's OK.
+- The product export has a switch for each extra. One that changes more in the other BM than
+  the products themselves, such as *Categories*, starts switched off.
+- Go easy on BM. A list that takes many requests is kept in the browser's memory (`L.mem`), with
+  a cheap way to notice changes and a limit on its age: `marks`, `usable` and `touched` in
+  `labs/export-lib.js`. Only for showing it: what goes into a file or is saved is read again.
 - A metadata file must hold a group or a list of values whole or not at all: an
   import replaces it with what's in the file.
 - The search learns from what's picked (`learn` in `labs/search-lib.js`). What it
   stores goes through `letters`: nothing with an "@", no long numbers, no names
   typed for a new record. Keep that filter in front of anything new it stores.
+- A word that found nothing can be anybody's name: `teach` runs only after the user pressed
+  *Remember* (`askWord` in `labs/search.js`). Between BMs only what `COMMON` lists is shared.
+  Both are off until switched on in the search's settings (`searchWords`, `searchShare`).
 - Don't copy code from other extensions.
 - Words in the interface are plain and about the user's task. Badges only for
   what's out of the ordinary.

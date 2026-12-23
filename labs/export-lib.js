@@ -1,6 +1,6 @@
 /* Tools › Export: the part without a page. Turns what BM's API says about
    attributes and groups into the metadata XML that BM's own export writes
-   (metadata.xsd, 2006-10-31), and reads what BM's order export wrote. No side
+   (metadata.xsd, 2006-10-31), and reads what BM's order and catalog exports wrote. No side
    effects; tested by test/export.test.js. Exposes window.SFCCLABS.impex.
 
    What an import does with it: it replaces each definition that's in the file,
@@ -37,7 +37,7 @@
     return /^enum/.test(t) ? (d.multi_value_type ? "List, several" : "List") : /^set/.test(t) ? "Set of " + ({ string: "texts", int: "whole numbers", double: "numbers" }[base] || base) : WORDS[t] || t;
   }
   // One attribute as the API gives it, for the list.
-  const attribute = (d) => d && d.id ? { id: d.id, name: first(d.display_name), type: typeText(d), system: !!d.system, key: !!d.key, at: Date.parse(d.last_modified) || 0, d } : null;
+  const attribute = (d) => d && d.id ? { id: d.id, name: first(d.display_name), type: typeText(d), at: Date.parse(d.last_modified) || 0 } : null;
 
   /* The filters above the list. rows: [{ t, a }], t the object type and a an
      attribute as above. f: { q, since, kind, side: "system" | "custom", ids:
@@ -103,6 +103,40 @@
     return lines.length ? block(open, lines) : ["<" + open + "/>"];
   }
 
+  /* ---------- the list of all attributes, kept for a while ----------
+     Reading it takes a request for each object type, about a hundred. So it's
+     kept until the browser closes, by type: { at, n, u, list }. n: how many
+     attributes BM said the type has. One small request gives that for all types,
+     and says which got a new attribute or lost one. An edited attribute doesn't
+     show there, and BM's date of the type doesn't move either. So a type is
+     also marked when its screens are opened, and nothing is used for longer
+     than KEEP. Only for the list: files are made from what BM says then. */
+  const KEEP = 30 * 60e3, ALL = "*";
+  // -> Map: type -> its count. The API doesn't say which custom type is which,
+  // so those share one mark: all their counts.
+  function marks(data, types) {
+    const own = new Set(types.filter((t) => !t.custom).map((t) => t.id)), by = new Map(), rest = [];
+    (Array.isArray(data) ? data : []).forEach((d) => { const n = d && d.attribute_definition_count; if (typeof n !== "number") return; if (own.has(d.object_type)) by.set(d.object_type, String(n)); else rest.push(n); });
+    const customs = rest.sort((a, b) => a - b).join();
+    return new Map(types.map((t) => [t.id, t.custom ? customs : by.get(t.id)]).filter((x) => x[1]));
+  }
+  // What can still be shown without asking BM: Map: type -> { at, n, u, list }.
+  function usable(kept, now, marked) {
+    const from = Math.max(now - KEEP, kept && kept[ALL] && kept[ALL].at || 0);
+    return new Map([...marked].filter(([id, n]) => { const k = kept && kept[id]; return k && Array.isArray(k.list) && k.n === n && k.at > from && k.at <= now; }).map(([id]) => [id, kept[id]]));
+  }
+  // Another tab may have kept something newer, or marked a type since.
+  function together(kept, more) {
+    const out = Object.assign({}, kept);
+    Object.keys(more).forEach((id) => { if (!out[id] || out[id].at < more[id].at) out[id] = more[id]; });
+    return out;
+  }
+  // Someone's changing this type, by its ID in BM's addresses. "": can't tell which, so all.
+  function touched(kept, uuid, now) {
+    const id = uuid && Object.keys(kept || {}).find((k) => kept[k].u === uuid);
+    return Object.assign({}, kept, id ? { [id]: { at: now, u: uuid } } : { [ALL]: { at: Math.max(now, kept && kept[ALL] && kept[ALL].at || 0) } });
+  }
+
   /* ---------- object types ---------- */
   const STAGING = { 0: "no-staging", 1: "source-to-target" }, SCOPE = { 1: "organization", 2: "site" };
   // A custom object type's own settings, from the fields of BM's page, which
@@ -132,7 +166,7 @@
 
   /* ---------- orders ---------- */
   // Did BM finish writing this file?
-  const whole = (xml) => /<\/orders>\s*$/.test(xml) || /<orders\b[^>]*\/>\s*$/.test(xml);
+  const whole = (xml, root) => new RegExp("(?:</" + (root || "orders") + ">|<" + (root || "orders") + "\\b[^>]*/>)\\s*$").test(xml);
   const orderNos = (xml) => [...String(xml).matchAll(/<order\s[^>]*?\border-no="([^"]*)"/g)].map((m) => plain(m[1]));
   // "Details for Order '00001'"
   const orderIn = (title) => (/'([^']{1,60})'/.exec(String(title || "")) || ["", ""])[1];
@@ -145,12 +179,97 @@
   const csrfIn = (html) => (/CSRFInjector\(\s*['"]csrf_token['"]\s*,\s*['"]([^'"]+)['"]/.exec(String(html)) || ["", ""])[1];
   const lost = (want, got) => want.filter((x) => !got.includes(x));
 
+  /* ---------- products ---------- */
+  // One product of BM's API, for the list. catalog: the one it belongs to, which
+  // is seldom the site's own: that one only has it in its categories.
+  const TYPES = { master: "With variations", variant: "Variation", variation_group: "Variation group", set: "Set", bundle: "Bundle", option: "With options" };
+  // Online or not can differ by site: { default: true, "default@RefArch": false }.
+  function onlineOn(v, site) {
+    if (!v || typeof v !== "object") return v !== false;
+    return (("default@" + site) in v ? v["default@" + site] : v.default) !== false;
+  }
+  function productRow(h, site) {
+    if (!h || !h.id) return null;
+    const type = Object.keys(TYPES).find((t) => h.type && h.type[t]) || "", files = new Set((h.image_groups || []).flatMap((g) => g.images || []).map((i) => i.path || i.abs_url));
+    return { id: String(h.id), name: String(first(h.name) || h.id), type, kind: TYPES[type] || "Product", online: onlineOn(h.online_flag, site), catalog: h.owning_catalog_id || "", at: Date.parse(h.last_modified) || 0, images: files.size };
+  }
+  // Several IDs, pasted from a sheet or a ticket: one on each line, or with
+  // commas between them. [] when it's just something to look for.
+  function idsIn(text) {
+    const l = [...new Set(String(text || "").split(/[\n\r\t,;]+/).map((x) => x.trim()).filter(Boolean))];
+    return l.length > 1 ? l : [];
+  }
+  // What to ask the API for. o: { q, ids, catalog: the site's, online }.
+  function productQuery(o) {
+    const is = (f, v) => ({ term_query: { fields: [f], operator: v.length > 1 ? "one_of" : "is", values: v } }), must = [];
+    if (o.ids && o.ids.length) must.push(is("id", o.ids));
+    else if (o.q) must.push({ text_query: { fields: ["id", "name"], search_phrase: o.q } });
+    if (o.catalog) must.push(is("catalog_id", [o.catalog]));
+    if (typeof o.online === "boolean") must.push(is("online_flag", [o.online]));
+    return must.length ? { bool_query: { must } } : { match_all_query: {} };
+  }
+  // Rows of BM's search ({ id, uuid }) that were asked for, and no others.
+  const chosenProducts = (want, rows) => { const w = new Set(want); return rows.filter((r) => r.uuid && w.has(r.id)); };
+  // What belongs to these products, and to those in turn: a set can hold a
+  // product with variations. of: a row -> the IDs of its parts. get: IDs -> rows.
+  async function belongings(rows, of, get, most) {
+    const seen = new Set(rows.map((r) => r.id)), out = [], gone = [];
+    for (let next = rows; next.length;) {
+      const ids = [...new Set((await Promise.all(next.map(of))).flat())].filter((i) => i && !seen.has(i));
+      ids.forEach((i) => seen.add(i));
+      if (!ids.length || seen.size > most) break;
+      next = await get(ids); out.push(...next); gone.push(...lost(ids, next.map((r) => r.id)));
+    }
+    return { rows: out, lost: gone, n: seen.size };
+  }
+  const productIds = (xml) => [...String(xml).matchAll(/<product\s[^>]*?\bproduct-id="([^"]*)"/g)].map((m) => plain(m[1]));
+  // The images a catalog file names. path: from the catalog's own folder on, or
+  // elsewhere: true when it keeps them on another server.
+  function imagesOf(xml) {
+    const base = /<internal-location\b[^>]*?\bbase-path="([^"]*)"/.exec(xml), out = new Set();
+    for (const m of String(xml).matchAll(/<image\s[^>]*?\bpath="([^"]*)"/g)) {
+      const parts = ((base ? plain(base[1]) : "") + "/" + plain(m[1])).split("/").filter(Boolean);
+      // Nothing that could leave the folder when the ZIP is unpacked.
+      if (parts.length && !parts.some((p) => p === "." || p === ".." || /[\\:\0]/.test(p))) out.add(parts.join("/"));
+    }
+    return { elsewhere: /<external-location\b/.test(xml), paths: [...out] };
+  }
+  // The categories a product is in, in one catalog. -> [{ id, main }]
+  function categoriesOf(h, catalog) {
+    const ids = (l) => [...new Set((l || []).filter((c) => c && c.category_id && c.catalog_id === catalog).map((c) => c.category_id))], main = ids(h.primary_categories);
+    return ids(h.assigned_categories).map((id) => ({ id, main: main.includes(id) }));
+  }
+  // Catalog XML that puts these products (rows with cats) in their categories.
+  // xml: BM's file for the same catalog, if there is one; what it already has
+  // stays as it is. Without a position, so an import leaves the sorting alone.
+  // -> { xml, n: categories, rows: products in one }
+  function withCategories(catalog, rows, xml) {
+    const had = new Set([...String(xml || "").matchAll(/<category-assignment\s([^>]*)>/g)].map((m) => { const at = (n) => plain((new RegExp("\\b" + n + '="([^"]*)"').exec(m[1]) || [])[1] || ""); return at("category-id") + "\n" + at("product-id"); }));
+    const lines = rows.flatMap((r) => r.cats.filter((c) => !had.has(c.id + "\n" + r.id)).flatMap((c) => {
+      const tag = '    <category-assignment category-id="' + quote(c.id) + '" product-id="' + quote(r.id) + '"';
+      return c.main ? [tag + ">", "        <primary-flag>true</primary-flag>", "    </category-assignment>"] : [tag + "/>"];
+    }));
+    const count = { n: new Set(rows.flatMap((r) => r.cats.map((c) => c.id))).size, rows: rows.filter((r) => r.cats.length).length };
+    if (!lines.length) return Object.assign({ xml: xml || "" }, count);
+    if (!xml) return Object.assign({ xml: ['<?xml version="1.0" encoding="UTF-8"?>', '<catalog xmlns="http://www.demandware.com/xml/impex/catalog/2006-10-31" catalog-id="' + quote(catalog) + '">', ...lines, "</catalog>", ""].join("\n") }, count);
+    // The schema wants them after the products and before any recommendation.
+    const rec = /^[ \t]*<recommendation\s/m.exec(xml), at = rec ? rec.index : xml.lastIndexOf("</catalog>");
+    return Object.assign({ xml: xml.slice(0, at) + lines.join("\n") + "\n" + (rec ? "\n" : "") + xml.slice(at) }, count);
+  }
+  // Salesforce warns that a site import fails on file names with umlauts and the like.
+  const oddName = (path) => /[^\x20-\x7e]/.test(path);
+  // The file itself, past the caches: BM ignores the version in the address.
+  const imageUrl = (catalog, path, n) => "/on/demandware.static/-/Sites-" + encodeURIComponent(catalog) + "/default/v" + n.toString(16).padStart(40, "0") + "/" + path.split("/").map(encodeURIComponent).join("/");
+  // Where BM's Site Import looks for things. The folder on top has the ZIP's name.
+  const inZip = (root, catalog, path) => root + "/catalogs/" + catalog + "/" + (path ? "static/default/" + path : "catalog.xml");
+
   /* ---------- names ---------- */
   const two = (n) => String(n).padStart(2, "0");
   const stamp = (t) => { const d = new Date(t); return d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + "-" + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()); };
   const safe = (s) => String(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.-]+/g, "_").replace(/^[_.]+|[_.]+$/g, "").slice(0, 60);
   const metaName = (ids, t) => "metadata-" + (ids.length <= 3 ? ids.map(safe).filter(Boolean).join("-") || "export" : ids.length + "-types") + "-" + stamp(t) + ".xml";
+  const productName = (ids, t) => (ids.length === 1 ? "product-" + (safe(ids[0]) || "1") : "products-" + ids.length) + "-" + stamp(t);
   const orderName = (nos, t) => (nos.length === 1 ? "order-" + (safe(nos[0]) || "1") : "orders-" + nos.length) + "-" + stamp(t) + ".xml";
 
-  L.impex = { esc, first, attribute, filter, kinds, attributeXml, hasValues, typeText, realGroups, groupsOf, members, absent, groupXml, header, typeXml, metadata, whole, orderNos, orderIn, countIn, chosen, csrfIn, lost, metaName, orderName };
+  L.impex = { esc, first, attribute, filter, kinds, attributeXml, hasValues, typeText, realGroups, groupsOf, members, absent, groupXml, header, marks, usable, together, touched, typeXml, metadata, whole, orderNos, orderIn, countIn, chosen, csrfIn, lost, productRow, idsIn, productQuery, chosenProducts, belongings, productIds, imagesOf, categoriesOf, withCategories, oddName, imageUrl, inZip, metaName, productName, orderName };
 })(typeof window !== "undefined" ? window : this);

@@ -410,6 +410,58 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return by.size ? by : null;
   }
 
+  /* ---------- taught: the user's own words ----------
+     Off until it's switched on in the search's settings. A word that found
+     nothing, for what was opened after it. It can be anything, also somebody's
+     name, so it's only kept when the user says so: labs/search.js asks. */
+  const TAUGHT = 100;
+  const tidy = (text) => String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+  function normalizeWords(list) {
+    return (Array.isArray(list) ? list : []).filter((r) => r && kind(r.k) && typeof r.q === "string" && joined(r.q) && typeof r.id === "string" && typeof r.t === "string" && Number.isFinite(r.at)).map((r) => {
+      const o = { q: tidy(r.q).slice(0, 60), at: r.at };
+      KEEP.forEach((f) => { if (typeof r[f] === "string") o[f] = r[f].slice(0, 200); });
+      return o;
+    }).slice(0, TAUGHT);
+  }
+  // What found nothing so far, key by key: the longest of it, not what's left
+  // while it's being deleted.
+  const missed = (was, text) => was && joined(was).startsWith(joined(text)) ? was : tidy(text);
+  // The word to ask about, or "". `typed` is what then found `it`.
+  function toTeach(miss, typed, it) {
+    const q = joined(miss), then = joined(typed);
+    if (q.length < 3 || VERBS.has(words(miss)[0]) || !letters(miss, it)) return "";
+    // Typing on, or putting a slip right, is still the same word.
+    return then && (then.startsWith(q) || q.startsWith(then) || near(q, then)) ? "" : tidy(miss);
+  }
+  const sameWord = (a, b) => joined(a.q) === joined(b.q) && sameItem(a, b);
+  function teach(list, text, it, now, site) {
+    const l = normalizeWords(list);
+    if (!letters(text, it)) return l;
+    const o = Object.assign({ q: tidy(text), at: now }, bare(it, site));
+    return normalizeWords([o].concat(l.filter((e) => !sameWord(e, o))));
+  }
+  const unteach = (list, word) => list.filter((e) => !sameWord(e, word));
+
+  /* ---------- shared: between the BMs somebody works in ----------
+     Off until it's switched on too. Each BM keeps a list of its own; the others'
+     are only read along, and only what's the same in every BM: a product or a
+     promotion belongs to one customer. all: { host: list }. */
+  const COMMON = { menu: 1, cmd: 1, tool: 1 };
+  const common = (it) => !!it && !!COMMON[it.k];
+  const fromOthers = (all, host, clean) => Object.keys(all || {}).filter((x) => x !== host).flatMap((x) => clean(all[x]).filter(common));
+  // Each word is scored like a second title of its item, so the start of it or
+  // a typing slip will do, and so does the word next to the real name.
+  const TITLES = new WeakMap();
+  function taught(list) {
+    const by = new Map();
+    for (const e of list) {
+      let x = TITLES.get(e);
+      if (!x) { TITLES.set(e, x = { k: "menu", id: "", t: e.q, w: e.t }); prep(x); }
+      by.set(keyOf(e), (by.get(keyOf(e)) || []).concat(x));
+    }
+    return by;
+  }
+
   // Nothing matches as words: then the letters in their order, from the start of
   // a word and close together. "cstgrp" is Customer Groups.
   function inOrder(it, q) {
@@ -430,8 +482,9 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
   // says something: BM's menu, most used first, last found first.
   const AS_IS = { menu: 1, cmd: 1, product: 1, category: 1, content: 1, page: 1 };
   const ABC = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-  // items: everything known. o: { scope, app, recent, favs, typed, now, per }; per: how
-  // many of a kind, 5 or, when only one kind is searched, 60.
+  // items: everything known. o: { scope, app, recent, favs, typed, words, now, per };
+  // words: the user's own; per: how many of a kind, 5 or, when only one kind is
+  // searched, 60.
   // -> { flat, sections: [{ key, name, items, total, k, fit }] }, best section first
   // within a fixed order: where you are now, commands, the rest of the menu,
   // then records. The single best match goes on top when it clearly wins.
@@ -448,11 +501,14 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     const hits = [], recent = o.recent && o.recent.length ? new Map(o.recent.map((x) => [keyOf(x), x])) : null;
     const favs = o.favs && o.favs.length ? new Set(o.favs.map(keyOf)) : null, habit = habits(o.typed, text, now);
     for (const it of pool) if (!it._) prep(it);       // first, so that every word has its number
+    const own = o.words && o.words.length ? taught(o.words) : null;
     look(Q);
     const to = Q.q[0] === "switch" && Q.q.length > 1 ? look({ q: Q.q.slice(1), raw: Q.q.slice(1).join("") }) : null;
     for (const it of pool) {
       let s = it.k === "cmd" ? scoreCommand(it, Q) : score(it, Q);
       if (!s && to && it.k === "site") s = score(it, to);
+      const also = own && own.get(keyOf(it));
+      if (also) for (const x of also) s = Math.max(s, score(x, Q));
       if (s < 0.2) continue;
       const sure = habit && habit.get(keyOf(it)) || 0;
       const fit = sure >= 0.5 ? Math.max(s, 0.75) : s;       // how well it matches, without the nudges
@@ -613,5 +669,5 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return before.map((k) => sections.find((s) => s.key === k)).filter(Boolean).concat(sections.filter((s) => !before.includes(s.key)));
   }
 
-  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, normalizeTyped, learn, unlearn, settle };
+  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, normalizeTyped, learn, unlearn, normalizeWords, missed, toTeach, teach, unteach, sameWord, common, fromOthers, settle };
 })(typeof window !== "undefined" ? window : this);

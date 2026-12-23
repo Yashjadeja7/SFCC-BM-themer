@@ -62,8 +62,15 @@ you've added.
   fades). It leaves out anything with an "@" in it, long numbers that aren't
   part of the result itself, and the name you type for something new. Shift+Delete on a
   result forgets it. *Forget what I searched for* in the popup (Tools, Search
-  everything) removes all of this, and what the
-  search keeps in memory. Results you mark as a favourite (up to 30 for each
+  everything) removes all of this, your own words (below) and what the
+  search keeps in memory. Two switches in the search's settings are off until you turn them on.
+  *Learn my own words*: when a word finds nothing and you then open something, the
+  search asks whether to remember it. Only if you press *Remember* does it store the word, the
+  result's name, ID and place, and when (up to 100 for each BM). Until you've been asked, the word
+  is only in the browser's memory. Words with an "@" or a long number are never asked about. The
+  search's settings list your words, with *Remove* next to each. *Share between my BMs*: on each
+  BM the search also uses what it learned on your others, for menu screens, commands and our own
+  tools only. This happens on your computer and stores nothing new. Results you mark as a favourite (up to 30 for each
   BM: name, ID, where it is and which site it's on) are stored the same way
   until you unmark them. Nothing else you
   type is written to disk. Two things are kept in that same memory: the
@@ -104,17 +111,26 @@ you've added.
   pool. Pictures you add, edit or put in the pool stay in the open page. Only when you press *Save
   to BM* (or *Undo* after it) are they uploaded to that BM, into your
   catalog's image folder, and the product's image list is saved, with your session
-  and your rights. They go nowhere else. Nothing is stored by the extension.
+  and your rights. They go nowhere else. Nothing is stored on your computer. The
+  addresses of the image files that were there are kept in the browser's memory, so they aren't
+  asked for again for half an hour, and are gone when you close the browser.
   Downloads are put together in the page and saved to your computer. *Copy IDs*
   puts product IDs on your clipboard.
 - **Export**: for metadata it reads the object types, attributes and attribute
   groups from the BM you're signed in to, when you open it and again when you
-  download or copy. It changes nothing there. For orders it runs BM's own order
+  download or copy. It changes nothing there. The attributes' names, IDs, kinds and when they
+  were changed are kept in the browser's memory, so the list isn't read again each time. They're
+  used for half an hour at most and are gone when you close the browser. For orders it runs BM's own order
   export for the orders you chose, only when you press the button: BM writes an
   XML file into its folder `Impex/src/order`, and the extension saves a copy to
   your computer. That file holds customer data. The copy in BM stays until you or
   BM's clean-up remove it. The orders' export status and the inventory aren't
-  changed. Nothing is stored by the extension or sent anywhere else.
+  changed. For products it reads the product list and small pictures while the window
+  is open. When you press *Download*, it runs BM's own catalog export for the products
+  you ticked: BM writes an XML file into its folder `Impex/src/catalog`, and the
+  extension puts a copy and the products' image files in a ZIP on your computer. The
+  copy in BM stays there too. The products aren't changed. Nothing is stored on your computer but the files you download, or
+  sent anywhere else.
 - **Clocks**: the time zones of the instance and of the sites you work on, with
   each site's ID and name, are kept with that BM's settings. To find them, the
   extension opens BM's own *Instance Time Zone*, *Manage Sites* and site
@@ -138,7 +154,7 @@ you've added.
 These are kept in `chrome.storage.local` (keys `sfccThemer` and
 `sfccThemerLabs`). CSS selectors you type under *Settings → When BM changes* are
 kept there too (`sfccThemerParts`), and so are the results you open in the
-search (`sfccThemerRecent`), what it learned (`sfccThemerTyped`) and your favourites there (`sfccThemerFavs`).
+search (`sfccThemerRecent`), what it learned (`sfccThemerTyped`), your own words (`sfccThemerWords`) and your favourites there (`sfccThemerFavs`).
 
 The extension never sends the content of BM pages, your
 login, customer or order data, or your browsing history. The page check

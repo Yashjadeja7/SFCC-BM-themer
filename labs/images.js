@@ -12,8 +12,9 @@
    wrong halfway, it puts the old files back.
 
    Read: the site's products from BM's API, whether each first image is there
-   (HEAD), and BM's product page for the addresses above. Nothing is stored.
-   The part without a page is in images-lib.js. */
+   (HEAD), and BM's product page for the addresses above. Nothing is stored on
+   the computer; which files were there stays in the browser's memory for half an
+   hour. The part without a page is in images-lib.js. */
 (function () {
   "use strict";
   const L = window.SFCCLABS;
@@ -226,16 +227,21 @@
       };
       const at = (url, path) => changed.get(path) ? I.dated(url, changed.get(path)) : url;
       // BM knows the name of an image, not whether its file was ever uploaded.
+      // A file that was there half an hour ago isn't asked for again; one that
+      // was missing always is.
       async function check(go) {
-        const todo = list.filter((p) => p.file.startsWith(location.origin + "/")).slice(0, CHECKED);
-        toCheck = todo.length;
-        const next = todo.values();
+        const todo = list.filter((p) => p.file.startsWith(location.origin + "/")).slice(0, CHECKED), name = (p) => p.file.slice(location.origin.length);
+        const key = "sfccFiles|" + ctx.host, had = I.recent(await L.mem.get(key), Date.now()), found = {}, ask = todo.filter((p) => !had[name(p)]);
+        if (go.aborted) return;
+        toCheck = todo.length; checked = toCheck - ask.length; paint();
+        const next = ask.values();
         await Promise.all([1, 2, 3, 4, 5, 6].map(async () => {
           for (const p of next) {
-            try { const r = await fetch(p.file, { method: "HEAD", signal: go }); if (r.status === 404) gone.add(p.id); } catch (e) { if (go.aborted) return; }
+            try { const r = await fetch(p.file, { method: "HEAD", signal: go }); if (r.status === 404) gone.add(p.id); else if (r.ok) found[name(p)] = Date.now(); } catch (e) { if (go.aborted) return; }
             if (++checked % 40 === 0 || checked === toCheck) paint();
           }
         }));
+        if (Object.keys(found).length) L.mem.set(key, Object.assign(I.recent(await L.mem.get(key), Date.now()), found));
       }
 
       /* ---------- the sheet ---------- */

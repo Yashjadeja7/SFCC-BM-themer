@@ -12,6 +12,38 @@ const eq = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m || 
 const attr = (id, o) => Object.assign({ id, display_name: { default: id + " name" }, value_type: "string", localizable: false, site_specific: false, mandatory: false, visible: false, externally_managed: false, order_required: false, externally_defined: false, min_length: 0, system: false, key: false, multi_value_type: false, set_value_type: false }, o);
 const group = (id, list, o) => Object.assign({ id, display_name: { default: id }, internal: false, attribute_definitions: list, attribute_definitions_count: list.length }, o);
 
+test("the list of attributes is kept, but never past a change", () => {
+  const types = [{ id: "Product", custom: false }, { id: "Order", custom: false }, { id: "Lookbook", custom: true }, { id: "Swatch", custom: true }];
+  const said = (p, o, a, b) => [{ object_type: "Product", attribute_definition_count: p }, { object_type: "Order", attribute_definition_count: o }, { attribute_definition_count: a }, { attribute_definition_count: b }];
+  const T = 1e12, MIN = 60e3, now = X.marks(said(120, 80, 3, 5), types), list = [{ id: "washCare", name: "Wash care", type: "Text", at: 5 }];
+  eq([...now], [["Product", "120"], ["Order", "80"], ["Lookbook", "3,5"], ["Swatch", "3,5"]]);
+  const kept = Object.fromEntries(types.map((t) => [t.id, { at: T, n: now.get(t.id), u: "u-" + t.id, list }]));
+  const ids = (k, at, m) => [...X.usable(k, at, m || now).keys()];
+  const every = types.map((t) => t.id);
+  eq(ids(kept, T + 29 * MIN), every);
+  eq(X.usable(kept, T + 1, now).get("Order").list, list);
+  eq(ids(kept, T + 30 * MIN), [], "too old");
+  eq(ids(kept, T - 1), [], "the computer's clock was put back");
+  eq(ids(kept, T + 1, X.marks(said(121, 80, 3, 5), types)), ["Order", "Lookbook", "Swatch"], "Product has a new attribute");
+  eq(ids(kept, T + 1, X.marks(said(120, 80, 4, 5), types)), ["Product", "Order"], "one of the custom types has, and BM doesn't say which");
+  eq(ids(kept, T + 1, X.marks(said(120, 80, 5, 3), types)), every, "only their order is different");
+  eq(ids(kept, T + 1, X.marks([], types)), [], "no counts: ask for everything");
+  eq(ids(undefined, T, now), []);
+
+  // Its screens were opened: that type again, or all if it can't tell which.
+  eq(ids(X.touched(kept, "u-Order", T + 5), T + 9), ["Product", "Lookbook", "Swatch"]);
+  eq(ids(X.touched(kept, "u-else", T + 5), T + 9), []);
+  eq(ids(X.touched(kept, "", T), T + 9), []);
+  eq(ids(X.touched(undefined, "u-Order", T), T + 9), []);
+  // Read after the change: fine again. Read before it, by another tab: not.
+  const again = (at) => ids(X.together(X.touched(kept, "u-Order", T + 5), { Order: { at, n: "80", u: "u-Order", list } }), T + 20);
+  eq(again(T + 9).includes("Order"), true); eq(again(T + 2).includes("Order"), false);
+  // An import marks ten minutes ahead, and a later mark doesn't take that back.
+  const after = X.together(X.touched(X.touched(kept, "", T + 10 * MIN), "", T + MIN), { Order: { at: T + 2 * MIN, n: "80", u: "u-Order", list } });
+  eq(ids(after, T + 3 * MIN), []);
+  eq(ids(X.together(after, { Order: { at: T + 11 * MIN, n: "80", u: "u-Order", list } }), T + 12 * MIN), ["Order"]);
+});
+
 test("an attribute, as BM writes it", () => {
   eq(X.attributeXml(attr("washCare", { description: { default: "A & B <1>\r\nline" }, field_length: 30 }), "Product"), [
     '<attribute-definition attribute-id="washCare">',
@@ -134,4 +166,109 @@ test("the filters above the list", () => {
   eq(ids({ ids: new Set(["material"]) }), ["material"]);
   eq(ids({ not: new Set(["material", "body"]) }), ["giftWrap", "startsAt"]);
   eq(X.kinds(rows), ["Date and time", "HTML", "List", "Yes or no"]);
+});
+
+/* ---------- products ---------- */
+// As BM 26.10 writes a catalog export of chosen products. The names are made up.
+const CATALOG = (extra) => `<?xml version="1.0" encoding="UTF-8"?>
+<catalog xmlns="http://www.demandware.com/xml/impex/catalog/2006-10-31" catalog-id="shirts-master">
+    <header>
+        <image-settings>
+            ${extra || '<internal-location base-path="/"/>'}
+            <view-types><view-type>large</view-type></view-types>
+        </image-settings>
+    </header>
+
+    <product product-id="shirt-1">
+        <images>
+            <image-group view-type="large">
+                <image path="images/large/shirt 1.jpg"/>
+                <image path="images/large/shirt-1_b&amp;w.jpg"/>
+            </image-group>
+            <image-group view-type="swatch">
+                <variation attribute-id="color" value="red"/>
+                <image path="images/swatches/red.png"/>
+                <image path="images/large/shirt 1.jpg"/>
+                <image path="../../secret.txt"/>
+            </image-group>
+        </images>
+        <variations><variants><variant product-id="shirt-1-red"/></variants></variations>
+    </product>
+
+    <product product-id="a&amp;b"/>
+</catalog>
+`;
+
+test("a product for the list", () => {
+  const h = { id: "shirt-1", name: { default: "Shirt" }, type: { _type: "product_type", master: true }, online_flag: { default: false }, owning_catalog_id: "shirts-master", last_modified: "2026-10-01T10:00:00.000Z", image_groups: [{ images: [{ path: "a.jpg" }, { path: "b.jpg" }] }, { images: [{ path: "a.jpg" }] }] };
+  eq(X.productRow(h), { id: "shirt-1", name: "Shirt", type: "master", kind: "With variations", online: false, catalog: "shirts-master", at: Date.parse(h.last_modified), images: 2 });
+  eq(X.productRow({ id: 7, type: { item: true }, online_flag: true }), { id: "7", name: "7", type: "", kind: "Product", online: true, catalog: "", at: 0, images: 0 });
+  assert.equal(X.productRow({}), null);
+  const flag = { default: true, "default@RefArch": false };
+  eq(["RefArch", "RefArchGlobal", ""].map((s) => X.productRow({ id: "a", online_flag: flag }, s).online), [false, true, true], "by site");
+});
+
+test("what to ask for", () => {
+  eq(X.idsIn("shirt-1\nshirt-2, shirt-1;\tshirt 3 "), ["shirt-1", "shirt-2", "shirt 3"]);
+  eq(X.idsIn("red shirt"), []);
+  eq(X.productQuery({}), { match_all_query: {} });
+  eq(X.productQuery({ q: "shirt", catalog: "site", online: true }).bool_query.must, [{ text_query: { fields: ["id", "name"], search_phrase: "shirt" } },
+    { term_query: { fields: ["catalog_id"], operator: "is", values: ["site"] } }, { term_query: { fields: ["online_flag"], operator: "is", values: [true] } }]);
+  eq(X.productQuery({ q: "a,b", ids: ["a", "b"] }).bool_query.must, [{ term_query: { fields: ["id"], operator: "one_of", values: ["a", "b"] } }]);
+});
+
+test("only the products that were asked for are exported", () => {
+  const rows = [{ id: "shirt-1", uuid: "u1" }, { id: "shirt-10", uuid: "u2" }, { id: "", uuid: "u3" }, { id: "shirt-2", uuid: "" }];
+  eq(X.chosenProducts(["shirt-1", "shirt-2"], rows), [rows[0]]);
+});
+
+test("what belongs to the chosen products", async () => {
+  const has = { look: ["shirt", "belt"], shirt: ["shirt-red", "shirt-blue"], kit: ["belt", "gone"], loop: ["look"] }, asked = [];
+  const row = (id) => ({ id }), of = async (r) => has[r.id] || [], get = async (ids) => { asked.push(ids.join()); return ids.filter((i) => i !== "gone").map(row); };
+  const r = await X.belongings([row("look"), row("kit")], of, get, 100);
+  assert.equal(r.rows.map((x) => x.id).join(), "shirt,belt,shirt-red,shirt-blue", "a set's product brings its variations");
+  assert.equal(r.lost.join(), "gone"); assert.equal(r.n, 7); assert.equal(asked.join(" "), "shirt,belt,gone shirt-red,shirt-blue", "each one once");
+  has.shirt.push("look"); assert.equal((await X.belongings([row("look")], of, get, 100)).n, 5, "round in circles");
+  assert.ok((await X.belongings([row("look")], of, get, 2)).n > 2, "stops when it's too many");
+});
+
+test("reading BM's catalog file", () => {
+  const xml = CATALOG();
+  eq(X.productIds(xml), ["shirt-1", "a&b"], "not its variants");
+  assert.ok(X.whole(xml, "catalog")); assert.ok(!X.whole(xml.slice(0, -12), "catalog")); assert.ok(!X.whole(xml), "not a file with orders");
+  assert.ok(X.whole("<orders></orders>\n")); assert.ok(X.whole('<catalog catalog-id="x"/>', "catalog"));
+  eq(X.imagesOf(xml), { elsewhere: false, paths: ["images/large/shirt 1.jpg", "images/large/shirt-1_b&w.jpg", "images/swatches/red.png"] });
+  eq(X.imagesOf(CATALOG('<internal-location base-path="/pictures/"/>')).paths[0], "pictures/images/large/shirt 1.jpg");
+  assert.ok(X.imagesOf(CATALOG("<external-location><http-url>http://img.example</http-url></external-location>")).elsewhere);
+});
+
+test("the categories of the products", () => {
+  const h = { assigned_categories: [{ catalog_id: "RefArch", category_id: "tops" }, { catalog_id: "RefArch", category_id: "sale" }, { catalog_id: "Other", category_id: "x" }, { catalog_id: "RefArch", category_id: "tops" }], primary_categories: [{ catalog_id: "Other", category_id: "sale" }, { catalog_id: "RefArch", category_id: "tops" }] };
+  eq(X.categoriesOf(h, "RefArch"), [{ id: "tops", main: true }, { id: "sale", main: false }], "only this catalog's");
+  eq(X.categoriesOf({}, "RefArch"), []);
+  const rows = [{ id: "shirt-1", cats: X.categoriesOf(h, "RefArch") }, { id: "a&b", cats: [{ id: 'm"en', main: false }] }, { id: "shirt-1-red", cats: [] }];
+  const r = X.withCategories("RefArch", rows);
+  assert.equal(r.n, 3); assert.equal(r.rows, 2); assert.ok(X.whole(r.xml, "catalog"));
+  assert.match(r.xml, /catalog-id="RefArch">\n    <category-assignment category-id="tops" product-id="shirt-1">\n        <primary-flag>true<\/primary-flag>\n    <\/category-assignment>\n    <category-assignment category-id="sale" product-id="shirt-1"\/>/);
+  assert.match(r.xml, /category-id="m&quot;en" product-id="a&amp;b"/); assert.doesNotMatch(r.xml, /position/);
+  assert.equal(X.withCategories("RefArch", [rows[2]]).xml, "", "no category, no file");
+});
+
+test("categories go into BM's file when it's the same catalog", () => {
+  const rows = [{ id: "shirt-1", cats: [{ id: "tops", main: true }, { id: "sale", main: false }] }], own = '    <category-assignment product-id="shirt-1" category-id="tops">\n        <position>auto</position>\n    </category-assignment>\n';
+  const xml = CATALOG().replace("</catalog>", own + '\n    <recommendation source-id="shirt-1"/>\n</catalog>'), r = X.withCategories("shirts-master", rows, xml).xml;
+  assert.equal(r.match(/category-id="tops"/g).length, 1, "what BM wrote stays, once");
+  assert.ok(r.indexOf('category-id="sale"') > r.indexOf("<position>") && r.indexOf('category-id="sale"') < r.indexOf("<recommendation"), "in the schema's order");
+  assert.equal(r.replace('    <category-assignment category-id="sale" product-id="shirt-1"/>\n\n', ""), xml, "nothing else changed");
+  eq(X.productIds(r), ["shirt-1", "a&b"]); assert.ok(X.whole(r, "catalog"));
+  assert.equal(X.withCategories("shirts-master", [{ id: "shirt-1", cats: [{ id: "tops", main: true }] }], xml).xml, xml);
+});
+
+test("where things go in the ZIP", () => {
+  assert.ok(X.oddName("images/gr\u00fcn.jpg")); assert.ok(!X.oddName("images/large/shirt 1_b&w.jpg"));
+  const root = X.productName(["shirt-1"], new Date(2026, 9, 1, 8, 5, 9).getTime());
+  assert.equal(root, "product-shirt-1-20261001-080509"); assert.match(X.productName(["a", "b"], 0), /^products-2-/);
+  assert.equal(X.inZip(root, "shirts-master"), root + "/catalogs/shirts-master/catalog.xml");
+  assert.equal(X.inZip(root, "shirts-master", "images/a.jpg"), root + "/catalogs/shirts-master/static/default/images/a.jpg");
+  assert.equal(X.imageUrl("shirts-master", "images/a b#1.jpg", 255), "/on/demandware.static/-/Sites-shirts-master/default/v" + "ff".padStart(40, "0") + "/images/a%20b%231.jpg");
 });

@@ -45,6 +45,9 @@
       file: first ? first.file : "", path: first ? first.path : "", small: first ? first.small : "" };
   }
 
+  // Which files were there not long ago: { <address>: when }, without what's old.
+  const recent = (kept, now) => Object.fromEntries(Object.entries(kept || {}).filter(([, at]) => typeof at === "number" && at <= now && now - at < 30 * 60e3));
+
   const viewTypes = (list) => [...new Set(list.flatMap((p) => Object.keys(p.views)))].sort();
   // what: "none" no image, "gone" an image whose file isn't there, "one" a
   // single image, "all". view: only look at this view type.
@@ -220,5 +223,5 @@
     return [...parts, ...dir, bytes([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, dirSize], [4, at], [2, 0]])];
   }
 
-  L.images = { answer, dated, product, viewTypes, pick, usedBy, usualFolder, usualView, matcher, manager, levels, isSpec, image, sameLayout, folderOf, nameOf, join, typeOf, fileName, freeName, size, trimBox, outcome, dragCut, shapeCut, crc32, zip };
+  L.images = { answer, dated, product, recent, viewTypes, pick, usedBy, usualFolder, usualView, matcher, manager, levels, isSpec, image, sameLayout, folderOf, nameOf, join, typeOf, fileName, freeName, size, trimBox, outcome, dragCut, shapeCut, crc32, zip };
 })(typeof window !== "undefined" ? window : globalThis);

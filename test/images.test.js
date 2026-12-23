@@ -10,6 +10,10 @@ const I = window.SFCCLABS.images;
 const eq = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m || "not the same");
 
 /* ---------- the sheet ---------- */
+test("a file that was there is believed for half an hour", () => {
+  const T = 1e12, kept = { "/a.jpg": T, "/b.jpg": T - 29 * 60e3, "/c.jpg": T - 30 * 60e3, "/d.jpg": T + 1, "/e.jpg": "x" };
+  eq(I.recent(kept, T), { "/a.jpg": T, "/b.jpg": T - 29 * 60e3 }); eq(I.recent(undefined, T), {});
+});
 const img = (n, host) => ({ abs_url: "https://" + (host || "static.example") + "/on/demandware.static/-/Sites-cat/default/images/" + n + ".jpg", dis_base_url: "https://" + (host || "static.example") + "/dw/image/v2/X/on/demandware.static/-/Sites-cat/default/images/" + n + ".jpg" });
 const product = (id, groups, o) => Object.assign({ id, name: { default: "Product " + id }, type: { item: true }, image_groups: groups }, o);
 

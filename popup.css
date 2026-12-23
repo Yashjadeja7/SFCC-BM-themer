@@ -167,23 +167,14 @@ kbd { padding: .125rem .5rem; border-radius: .5rem; background: var(--accent-sof
 .tile-name { font-weight: 600; line-height: 1.35; }
 .tile-sub { font-size: .75rem; line-height: 1.35; color: var(--mut); }
 
-/* a tile with its settings in it */
-.card.quick { padding: 0; transition: background .16s; }
-.quick-head { display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; padding: .625rem 1rem .5rem; border-radius: var(--r) var(--r) 0 0; cursor: pointer; }
-.quick-head > svg { color: var(--accent); }
-.quick .chips { padding: .125rem 1rem 1rem; }
-.quick.on { background: var(--fill); color: var(--on-fill); }
-.quick.on :is(.quick-head > svg, .tile-sub) { color: inherit; }
-:is(.quick.on, .main-switch) .switch input:checked + .slider { background: var(--on-fill); border-color: var(--on-fill); }
-:is(.quick.on, .main-switch) .switch input:checked + .slider::before { background: var(--fill); }
-:is(.quick.on, .main-switch) .switch input:focus-visible + .slider, .quick.on .pill:focus-visible { outline-color: currentColor; }
+.main-switch .switch input:checked + .slider { background: var(--on-fill); border-color: var(--on-fill); }
+.main-switch .switch input:checked + .slider::before { background: var(--fill); }
+.main-switch .switch input:focus-visible + .slider { outline-color: currentColor; }
 .chips { display: flex; flex-wrap: wrap; gap: .375rem; }
 .pill { display: inline-flex; align-items: center; gap: .375rem; min-height: 2rem; padding: .125rem .6875rem .125rem .5625rem; border-radius: 1rem; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: .8125rem; }
 .pill svg { width: .75rem; height: .75rem; }
 .pill:hover { background: var(--card-hover); }
 .pill[aria-pressed="true"] { background: var(--accent-soft); box-shadow: none; font-weight: 600; }
-.quick.on .pill { background: none; box-shadow: inset 0 0 0 1px currentColor; }
-.quick.on .pill[aria-pressed="true"] { background: var(--on-fill); box-shadow: none; color: var(--fill); }
 
 /* ---------- cards: like notifications, grouped ---------- */
 .card { border-radius: var(--r); background: var(--card); padding: 1rem; }

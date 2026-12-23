@@ -311,6 +311,53 @@ test("nothing that could be about a person or an order is learned", () => {
   for (const [t, id] of [["new cust", "new-customer"], ["promo", "new-promotion"], ["create a promotion", "new-promotion"]]) assert.equal(S.learn([], t, cmd(id), 1).length, 1, t);
 });
 
+/* ---------- the user's own words ---------- */
+const teach = (list, word, id, now) => S.teach(list, word, item(id), now || 1);
+
+test("a word of your own finds what you taught it", () => {
+  const job = "customers_groups", own = teach([], "Nightly", job);
+  eq(own, [{ q: "Nightly", at: 1, k: "menu", id: job, t: "Customer Groups", s: item(job).s, app: item(job).app, appName: item(job).appName }]);
+  assert.equal(S.find(ALL, "nightly", {}).flat.length, 0, "nothing without it");
+  for (const t of ["nightly", "nigh", "NIGHTLY", "nihgtly", "nightly groups", "open nightly"]) assert.equal(first(t, { words: own }), "menu:" + job, t);
+  const ids = (t, o) => S.find(ALL, t, o).flat.map((x) => x.id).join();
+  for (const t of ["coupons", "jobs", "groups"]) assert.equal(ids(t, { words: own }), ids(t, {}), t + ": as before");
+  // One word for two things, and two words for one.
+  const two = teach(teach(own, "nightly", "marketing_coupons"), "vip", job);
+  assert.equal(two.length, 3);
+  assert.equal(S.find(ALL, "nightly", { words: two }).flat.length, 2);
+  assert.equal(first("vip", { words: two }), "menu:" + job);
+  assert.equal(teach(two, "night-ly", job, 5).length, 3, "the same word again");
+  const less = S.unteach(two, two.find((e) => e.id === job && e.q === "Nightly"));
+  eq(less.map((e) => e.q + ">" + e.id), ["vip>" + job, "nightly>marketing_coupons"]);
+  let many = []; for (let i = 0; i < 130; i++) many = teach(many, "word " + String.fromCharCode(97 + i % 26) + i, job, i);
+  assert.equal(many.length, 100);
+  eq(S.normalizeWords([{ q: "?!", k: "menu", id: "x", t: "X", at: 1 }, { q: " a  b ", k: "menu", id: "x", t: "X", at: 1, url: "https://x?csrf_token=1" }, null, 7]), [{ q: "a b", at: 1, k: "menu", id: "x", t: "X" }]);
+});
+
+test("what other BMs taught it, only when it's the same everywhere", () => {
+  const now = 1e12, prefs = "site-prefs_couponprefs";
+  const all = { a: open([], "cou", "marketing_coupons", now), b: open(open([], "s", "summer-sale", now), "coup", "marketing_coupons", now), c: "broken" };
+  const got = S.fromOthers(all, "a", S.normalizeTyped);
+  eq(got.map((e) => e.q + ">" + e.id), ["coup>marketing_coupons"], "not its own, and no promotion");
+  assert.equal(first("cou", { now }), "menu:" + prefs);
+  assert.equal(first("cou", { now, typed: got }), "menu:marketing_coupons");
+  eq(S.fromOthers({ b: teach(teach([], "nightly", "customers_groups"), "sommer", "summer-sale") }, "a", S.normalizeWords).map((e) => e.q), ["nightly"]);
+  eq(S.fromOthers(undefined, "a", S.normalizeWords), []);
+});
+
+test("which word it asks about", () => {
+  const it = item("customers_groups"), cmd = S.commandItems(MENU)[0];
+  let miss = ""; for (const t of ["nig", "nigh", "nightly", "nightl", "nig"]) miss = S.missed(miss, t);
+  assert.equal(miss, "nightly", "not what's left while deleting it");
+  assert.equal(S.missed(miss, "vip"), "vip");
+  assert.equal(S.toTeach("nightly", "groups", it), "nightly");
+  assert.equal(S.toTeach(" nightly  run ", "", it), "nightly run", "picked from the start list");
+  for (const [m, t] of [["", "groups"], ["ab", "groups"], ["grouqs", "groups"], ["custome", "customer groups"], ["groups xx", "groups"], ["???", "groups"]]) assert.equal(S.toTeach(m, t, it), "", m);
+  for (const m of ["jane@example.com", "0004512345", "new Jane Miller", "create something"]) assert.equal(S.toTeach(m, "groups", it), "", m);
+  assert.equal(S.toTeach("aktion", "new promotion Summer Sale", cmd), "", "not for commands");
+  eq(S.teach([], "jane@example.com", it, 1), [], "nor kept if it's asked for anyway");
+});
+
 test("only letters, in their order, when nothing else matches", () => {
   assert.equal(first("cstgrp"), "menu:customers_groups");
   assert.equal(first("cdply"), "menu:studio_code_deployment");

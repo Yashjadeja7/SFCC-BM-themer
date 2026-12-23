@@ -315,6 +315,14 @@ token. Seen (26.10) unless noted:
 - `…/attribute_definitions?count=1000&select=(**)` has everything BM exports,
   with `last_modified`, except a list's values: those only come when you ask for
   one attribute, with `?expand=value`. No values at all: the field is missing. Seen (26.10)
+- Reading the attributes of all types takes a request for each: 96 of them took 11 seconds.
+  `system_object_definitions?select=(total,data.(object_type,attribute_definition_count))`
+  has the counts of all types in one answer, and they were right for all. Custom types are in
+  there too, all under one `object_type`, so only their counts together say something. A type's
+  `last_modified` is no help: in 31 of 64 types an attribute was changed later than that. So
+  *Export* keeps the list and reads a type again when its count changes, when one of its
+  screens was open (`ViewObjectType…`, `ViewSystemObjectType-Edit`,
+  `ViewCustomObjectType-Edit`), or after half an hour. Seen (26.10)
 - `…/attribute_groups?expand=definition&select=(**)`: members in BM's order.
   `internal: true` is one of BM's own groups. The answer also has groups that BM
   neither shows nor exports, even several with the same ID. The real ones are on
@@ -357,6 +365,52 @@ token. Seen (26.10) unless noted:
 - These classic forms have no `csrf_token` field. BM's script puts it in
   (`new CSRFInjector('csrf_token', '…')`). In a page read with `DOMParser` the fields
   of such a form aren't its `elements`: the form is empty, they come after it. Seen (26.10)
+
+## Products and their export
+
+- Products mostly belong to a master catalog; a site's catalog only has them in its
+  categories. `product_search` gives the owner as `owning_catalog_id`, which can't be
+  queried. A `catalog_id` query with the site's catalog finds masters, but not their
+  variations. Seen (26.10)
+- `online_flag` can differ by site: `{ default: true, "default@RefArch": false }`. Seen (26.10)
+- `type` can have several flags: `master`, `variant`, `item`, `set`, `bundle`, and
+  `bundled` or `part_of_product_set` next to them. It can't be queried. Seen (26.10)
+- `products/<id>/variations` lists a master's variations.
+  `products/<id>?expand=sets,bundles` gives `set_products` and `bundled_products`. Seen (26.10)
+- The catalog export starts at `ViewCatalogImpex_52-Status` (menu entry
+  `prod-cat_impex`): `CatalogExport`, then *Select Catalog* and *Export Specific
+  Products* (`UpdateCatalog`), which post to `ViewCatalogExport_52-Dispatch`. The search
+  *By ID* (`findIDList`, `WFSimpleSearch_IDList`) takes one ID on each line and only
+  finds products the catalog owns. A catalog that owns none has no search there.
+  `PageSize=All` shows all rows. Tried with 199. Seen (26.10)
+- *Export Selected Products* (`ExportSelected`) writes exactly the ticked products, a
+  master without its variations, to `Impex/src/catalog/` under the name you gave. One
+  product was ready within seconds. Tried with one and with a product and its variation, not
+  with hundreds. Seen (26.10)
+- The XML names more images than the API gives, such as swatches. `path` starts at the
+  catalog's `static/default/`, after `base-path` in the header. The file is at
+  `/on/demandware.static/-/Sites-<catalog>/default/v<40 hex>/<path>`. Seen (26.10)
+- A site import ZIP has `catalogs/<catalog>/catalog.xml` and `catalogs/<catalog>/static/`.
+  File names with umlauts and the like make it fail. An upload can be 500 MB. Docs.
+- BM's own archives have a folder on top with the ZIP's name, and images under
+  `catalogs/<catalog>/static/default/`. So do ours, and *Site Import & Export* took one: a
+  product, its variation, 2 images and 2 categories, back into the BM it came from, in a second.
+  Afterwards only the product's `last_modified` was different. BM said *Success (8 warnings)*:
+  its own export writes `store-…-flag` fields that its import calls deprecated. The log is on
+  `ViewSiteImpex-Monitor`, linked in the list under *Status*. Not tried: another BM. Seen (26.10)
+- `product_search` with `expand: ["categories"]` gives `assigned_categories` and
+  `primary_categories` (`catalog_id`, `category_id`) for all sites' catalogs. Variations
+  have none of their own. Seen (26.10)
+- *Export Specific Products* adds the category assignments of the catalog it exports. Docs.
+  For a master catalog that's none of a site's: *Categories* writes those itself, as
+  `<category-assignment category-id product-id>` in `catalogs/<site catalog>/catalog.xml`,
+  after the products and before any `recommendation` (`catalog.xsd`). We leave out
+  `position`: the API doesn't give it, and a merge keeps what isn't in the file. Docs. What an import does with
+  a category that isn't there: Unverified
+- Except for price books, an import keeps what isn't in the file, in every mode. It does replace
+  lists, such as a product's images. Docs
+- The price book and inventory exports only take whole lists, not chosen products. The API
+  has no `pricebooks` (404) and refused `inventory_lists` (403). Seen (26.10)
 
 ## Screens' own names
 
@@ -478,6 +532,12 @@ press `find`. Seen (26.10)
 - Unified header search and workspaces (August), Utility Bar (September),
   collapsible left navigation (October). Docs
 - Product List search accepts up to 1000 product IDs. Docs
+- Product List has an *Export*: the search results, a whole catalog or up to 1000 ticked
+  products, one job for each catalog. *Import & Export* has *Export Specific Products*.
+  The XML only points to the image files; they aren't in it. Docs
+- Salesforce's Preferences API can set one custom site preference on several sites in one
+  call (`updateSitePreference`, a value for each site). A password can't be set to `****`.
+  Docs. Whether BM's own client may do that: Unverified
 - Merchant Agent (AI assistant in BM) generally available from June 2026. Docs
 - Commerce Cloud is marketed as *Agentforce Commerce*; the product is still
   B2C Commerce. Docs

@@ -3,6 +3,28 @@
 All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **The search can learn your own words.** When a word finds nothing and you then open something
+  by another name, it asks whether to remember the word for it. Off by default: switch it on in
+  the search's new settings, the sliders next to what you type.
+- **Share what the search learns between your BMs**, for menu screens, commands and tools. Off by
+  default, in the same place.
+- **Export products with their images.** Tick products in *Export*, or paste a list of IDs, and
+  get one ZIP with BM's own product data and the image files, for *Site Import & Export* in
+  another BM. Variations, and the products in sets and bundles, come along. *Categories*, off by
+  default, adds which of the site's categories they're in.
+
+### Changed
+- **Export and Product images ask BM for much less.** Opening the list of all attributes again
+  takes 3 requests instead of about 100: BM says in one go how many attributes each object type
+  has, and only what changed is read again. The list says how old it is, with *Read again*. A
+  type you open or tick, and the file you download, always come fresh from BM. *Product images*
+  no longer checks files again that were there in the last half hour.
+- **Privacy blur moved from the popup's first page to *Tools***, with what it hides and a button to
+  stop it for a while. Alt+Shift+B works as before.
+
 ## [3.2.1] — 2026-12-23
 
 ### Fixed
