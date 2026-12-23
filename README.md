@@ -7,7 +7,7 @@ Search everything, dark mode and no white flash for the Salesforce Commerce Clou
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4)
 
-![Find any field on a long Business Manager form](store/screenshot-1-find.png)
+![Search all of Business Manager with Ctrl+K](store/screenshot-1-search.png)
 
 Finding a screen in Business Manager takes a lot of clicks, its product form can have hundreds
 of fields, every click flashes a white page, and every instance looks the same. SFCC BM
@@ -57,7 +57,7 @@ order attributes, custom site preferences and Page Designer components.
 
 Other fields are only hidden from view. They stay in the form, with their values.
 
-![Save the fields your ticket needs](store/screenshot-2-save.png)
+![Find any field on a long form, and tick the ones you need](store/screenshot-2-fields.png)
 
 ## Themes and dark mode
 
@@ -73,7 +73,7 @@ Other fields are only hidden from view. They stay in the form, with their values
   and are saved as you go. Pick them in light or in dark: the other one is made to match, and
   you can change it too. Share your themes with your team as a short code.
 
-![Dark mode, and a theme per instance](store/screenshot-3-dark.png)
+![Dark mode, and a theme for each BM](store/screenshot-3-themes.png)
 
 ## Fix it yourself
 
@@ -87,8 +87,6 @@ have to wait for us:
   selector and it works again. *Share my changes* sends it to us as an issue.
 - **For everyone, without a new version:** a one-line pull request to
   [`rules/rules.json`](rules/README.md) reaches people who turned on *Rule updates*.
-
-![When BM changes: point a tool at the new place](store/screenshot-5-fix.png)
 
 ## More tools
 
@@ -104,6 +102,9 @@ name:
   folders. Look into a file, download it with one click, or drop files on a folder to upload
   them. Before anything is sent you see the list, with the files that would replace one marked,
   and *Undo* puts back what was there.
+
+  ![The errors from all log files in one list](store/screenshot-4-logs.png)
+
 - **Product images**: the online products of your site as pictures, with the ones that have
   no image, only one, or a file that isn't on the server a click away. Open a product to
   download its images, crop, trim, rotate or resize them, replace them, drop in new ones, or put
@@ -114,6 +115,9 @@ name:
   The *Image pool* is for new images of many products: drop files or whole folders in, and those
   with a product ID in their name find their product. Drag the others to theirs, then save them
   all in one go. Open it from Ctrl+K.
+
+  ![Products with no image or a missing file stand out](store/screenshot-5-images.png)
+
 - **Export**: two things BM only exports with a detour.
   *Metadata*: tick the attributes you need, across object types, or a whole system or custom
   object type, and get one XML file for BM's import. The last changed ones are on top. The

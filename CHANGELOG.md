@@ -3,6 +3,12 @@
 All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [3.2.1] — 2026-12-23
+
+### Fixed
+- *Errors* and *Jobs* in the drawer have their full height again. An empty part of *Files*
+  took the bottom third.
+
 ## [3.2.0] — 2026-12-23
 
 **A popup built around the tools.** It has four pages, *Home*, *Theme*, *Tools* and

@@ -1,14 +1,14 @@
-# Chrome Web Store submission — SFCC BM Companion 3.2.0
+# Chrome Web Store submission — SFCC BM Companion 3.2.1
 
 Everything to paste into the [Developer Dashboard](https://chrome.google.com/webstore/devconsole),
-tab by tab. The upload is `sfcc-bm-themer-3.2.0.zip` (built from the repo root,
+tab by tab. The upload is `sfcc-bm-themer-3.2.1.zip` (built from the repo root,
 see the checklist at the end).
 
 ---
 
 ## Package
 
-Upload `sfcc-bm-themer-3.2.0.zip`. The dashboard reads name, version,
+Upload `sfcc-bm-themer-3.2.1.zip`. The dashboard reads name, version,
 summary and icon from `manifest.json`.
 
 ## Store listing tab
@@ -81,7 +81,7 @@ SFCC BM Companion is an independent project and is not affiliated with or endors
 | Field | File | Size |
 |---|---|---|
 | Store icon | `icons/icon128.png` | 128×128 (96×96 artwork + 16 px padding) |
-| Screenshots | `store/screenshot-1-find.png` … `store/screenshot-5-fix.png` (upload in this order, and remove the old ones) | 1280×800 |
+| Screenshots | `store/screenshot-1-search.png` … `store/screenshot-5-images.png` (upload in this order, and remove the old ones) | 1280×800 |
 | Small promo tile | `store/promo-small-440x280.png` | 440×280 |
 | Marquee promo tile (optional) | `store/promo-marquee-1400x560.png` | 1400×560 |
 

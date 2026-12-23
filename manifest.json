@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SFCC BM Companion: Business Manager Dark Mode & Field Search",
   "short_name": "SFCC BM Companion",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Search everything, find any field, dark mode and no white flash for Salesforce Commerce Cloud Business Manager. Open source.",
   "homepage_url": "https://github.com/Yashjadeja7/SFCC-BM-themer",
   "minimum_chrome_version": "105",

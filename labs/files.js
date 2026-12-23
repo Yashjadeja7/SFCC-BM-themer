@@ -26,7 +26,7 @@
   const many = (n, one, more) => n + " " + (n === 1 ? one : more);
 
   const STYLE = `
-    .lg-main.files { grid-template-columns: 1fr; } .lg-main.files > :not(.fl) { display: none; }
+    .lg-main.files { grid-template-columns: 1fr; } .lg-main.files > :not(.fl), .lg-main:not(.files) > .fl { display: none; }
     .fl { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 0; }
     .fl.has { grid-template-columns: 220px minmax(0, 1fr) minmax(280px, 36%); }
     .fl button { border: 0; background: none; padding: 0; color: inherit; cursor: pointer; text-align: left; }
