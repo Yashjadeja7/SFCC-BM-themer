@@ -3,7 +3,11 @@
 All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This project follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.2.0] — 2026-12-23
+
+**A popup built around the tools.** It has four pages, *Home*, *Theme*, *Tools* and
+*Settings*. BM's folders are now a tree you can drop files on, and the search learns
+which result you mean. Your settings, themes and saved fixes carry over.
 
 ### Added
 - **BM's folders as folders.** *Logs, jobs and files* shows Impex, Temp, Static, Cartridges

@@ -1,14 +1,14 @@
-# Chrome Web Store submission — SFCC BM Companion 3.1.0
+# Chrome Web Store submission — SFCC BM Companion 3.2.0
 
 Everything to paste into the [Developer Dashboard](https://chrome.google.com/webstore/devconsole),
-tab by tab. The upload is `sfcc-bm-themer-3.1.0.zip` (built from the repo root,
+tab by tab. The upload is `sfcc-bm-themer-3.2.0.zip` (built from the repo root,
 see the checklist at the end).
 
 ---
 
 ## Package
 
-Upload `sfcc-bm-themer-3.1.0.zip`. The dashboard reads name, version,
+Upload `sfcc-bm-themer-3.2.0.zip`. The dashboard reads name, version,
 summary and icon from `manifest.json`.
 
 ## Store listing tab
