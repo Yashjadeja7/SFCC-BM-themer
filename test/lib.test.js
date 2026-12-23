@@ -52,10 +52,10 @@ test("finds dates inside BM's sentences", () => {
 });
 
 test("orders name their zone and use two-digit years", () => {
-  const d = L.findDates("12/17/26 3:17:05 am US/Central")[0];
-  eq(wall(d), [2026, 12, 17, 3, 17]); assert.equal(d.zone, "US/Central");
-  assert.equal(L.findDates("12/17/26 3:17:05 am America/Argentina/Buenos_Aires")[0].zone, "America/Argentina/Buenos_Aires");
-  assert.equal(L.findDates("12/17/26 3:17:05 am by System")[0].zone, "");
+  const d = L.findDates("12/17/26 4:05:09 am US/Central")[0];
+  eq(wall(d), [2026, 12, 17, 4, 5]); assert.equal(d.zone, "US/Central");
+  assert.equal(L.findDates("12/17/26 4:05:09 am America/Argentina/Buenos_Aires")[0].zone, "America/Argentina/Buenos_Aires");
+  assert.equal(L.findDates("12/17/26 4:05:09 am by System")[0].zone, "");
 });
 
 test("day-first pages", () => {
@@ -180,26 +180,26 @@ test("find a field: words in the label, or a piece of the value", () => {
   assert.ok(L.matchField("Page Title:", "", "title page"));
   assert.ok(L.matchField("Body:", "<p>Sorry</p>", "sorry"));
   assert.ok(L.matchField("ID:*", "", ""));
-  assert.ok(L.matchField("ID:*", "1000983", "id"));
+  assert.ok(L.matchField("ID:*", "2551870", "id"));
   assert.ok(L.matchField("Manufacturer Product ID:", "", "ID"));
   assert.ok(!L.matchField("Width:", "hidden", "id"), "two letters start a word");
-  assert.ok(L.matchField("ID:*", "1000983", "0983"));
+  assert.ok(L.matchField("ID:*", "2551870", "1870"));
   assert.ok(L.matchField("Allow a customer to continue through checkout when the address is wrong Vendor_allowInvalidAddressBypass", "", "allowInvalidAddressBypass"), "long names keep their ID");
-  for (const q of ["badgeType1", "c_badgeType1", "custom.badgeType1", "badge type"]) assert.ok(L.matchField("Badge Type 1:", "", q), q);
+  for (const q of ["stickerType1", "c_stickerType1", "custom.stickerType1", "sticker type"]) assert.ok(L.matchField("Sticker Type 1:", "", q), q);
   assert.ok(!L.matchField("Page Title:", "404", "keywords"));
 });
 
 test("several searches at once, and picked fields", () => {
   const f = (label) => ({ name: L.fieldName(label), label });
-  const title = f("Page Title:"), badge = f("Badge Type 1:"), sub = f("Badge Type 1 Text:");
-  const terms = [{ t: "title" }, { t: "Badge Type 1", x: true }];
+  const title = f("Page Title:"), sticker = f("Sticker Type 1:"), sub = f("Sticker Type 1 Text:");
+  const terms = [{ t: "title" }, { t: "Sticker Type 1", x: true }];
   assert.ok(L.matchTerms(title, "", terms, false));
-  assert.ok(L.matchTerms(badge, "", terms, false));
+  assert.ok(L.matchTerms(sticker, "", terms, false));
   assert.ok(!L.matchTerms(sub, "", terms, false), "a picked field is that field only");
-  assert.ok(L.matchTerms(badge, "", terms, true), "a picked field always shows");
+  assert.ok(L.matchTerms(sticker, "", terms, true), "a picked field always shows");
   assert.ok(!L.matchTerms(sub, "", terms, true));
-  assert.ok(!L.matchTerms(badge, "", [{ t: "badge" }, { t: "new" }], true));
-  assert.ok(L.matchTerms(badge, "New", [{ t: "badge" }, { t: "new" }], true), "all: one on the name, one on the value");
+  assert.ok(!L.matchTerms(sticker, "", [{ t: "sticker" }, { t: "new" }], true));
+  assert.ok(L.matchTerms(sticker, "New", [{ t: "sticker" }, { t: "new" }], true), "all: one on the name, one on the value");
   assert.equal(L.fieldName(" ID:* "), "ID");
 });
 
@@ -248,9 +248,9 @@ test("settings: dropped experiments go, bad values don't get in", () => {
       css: { RefArch: "css/global.css", evil: "../../x.css", url: "https://x.com/a.css", "a/b": "css/a.css" }
     } }
   }).settings;
-  eq(s.labs, { clocks: true, fields: true });
-  eq(E.normalizeLabs({ fields: false }), { fields: false });
-  eq(E.normalizeLabs(null), { fields: true });
+  eq(s.labs, { search: true, clocks: true, fields: true });
+  eq(E.normalizeLabs({ fields: false }), { search: true, fields: false });
+  eq(E.normalizeLabs(null), { search: true, fields: true });
   const d = s.domains["a.demandware.net"];
   assert.equal("env" in d, false);
   eq(d.tz, { instance: "US/Central", at: 5, sites: [{ id: "RefArch", name: "Ref", tz: "US/Central" }, { id: "", name: "Old", tz: "Europe/Berlin" }] });

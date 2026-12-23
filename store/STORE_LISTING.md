@@ -1,22 +1,22 @@
-# Chrome Web Store submission — SFCC BM Companion 3.0.0
+# Chrome Web Store submission — SFCC BM Companion 3.1.0
 
 Everything to paste into the [Developer Dashboard](https://chrome.google.com/webstore/devconsole),
-tab by tab. The upload is `sfcc-bm-themer-3.0.0.zip` (built from the repo root,
+tab by tab. The upload is `sfcc-bm-themer-3.1.0.zip` (built from the repo root,
 see the checklist at the end).
 
 ---
 
 ## Package
 
-Upload `sfcc-bm-themer-3.0.0.zip`. The dashboard reads name, version,
+Upload `sfcc-bm-themer-3.1.0.zip`. The dashboard reads name, version,
 summary and icon from `manifest.json`.
 
 ## Store listing tab
 
 **Title** (from the manifest, 60/75 chars): `SFCC BM Companion: Business Manager Dark Mode & Field Search`
 
-**Summary** (from the manifest, 109/132 chars):
-Find any field, dark mode and no white flash for the Salesforce Commerce Cloud Business Manager. Open source.
+**Summary** (from the manifest, 124/132 chars):
+Search everything, find any field, dark mode and no white flash for Salesforce Commerce Cloud Business Manager. Open source.
 
 **Category:** Developer Tools
 
@@ -25,9 +25,16 @@ Find any field, dark mode and no white flash for the Salesforce Commerce Cloud B
 **Description** (paste as is — plain text, the store shows no Markdown):
 
 ```
-Find any field on Salesforce Commerce Cloud's (SFCC) long Business Manager forms, work in a real dark mode, and stop the white flash on every click. Free and open source.
+Search all of Salesforce Commerce Cloud's (SFCC) Business Manager from one box, find any field on its long forms, work in a real dark mode, and stop the white flash on every click. Free and open source.
 
 SFCC BM Companion was called SFCC BM Themer. Your settings carry over.
+
+SEARCH EVERYTHING
+• Press Ctrl+K on any BM screen: menu entries, site preferences, promotions, campaigns, coupons, products, categories, content assets, customer groups, jobs, attributes and more, from Merchant Tools and Administration together.
+• Type "new promotion Summer Sale" and Enter opens the form with the ID and name filled in. Saving is up to you.
+• Type "attributes" or "coupons" and press Tab to see all of them.
+• Typing slips and other words for the same thing still find it.
+• Favourites keep what you use most at the top.
 
 FIND A FIELD
 • A search box at the top of BM's long forms: products, categories, content assets, customers, custom site preferences and Page Designer components.
@@ -46,6 +53,9 @@ NO MORE WHITE FLASH
 • Like BM's own look? Keep it and use only the smooth page changes.
 
 MORE TOOLS (off until you turn them on)
+• Logs, jobs and files: the errors from all log files in one list, each job with its last run, and what's new in Impex.
+• Product images: find products with no image or a missing file, crop, replace and reorder images, and download them. Nothing changes in BM until you press Save.
+• Export: only the attributes and object types you tick as one metadata XML, and the orders you searched for or ticked as BM's order XML.
 • Clocks: what BM's dates mean in your own time zone.
 • Tab names: browser tabs named after their BM screen.
 • Quick preview: a content asset's HTML with your site's own styles, before saving.
@@ -84,14 +94,14 @@ SFCC BM Companion is an independent project and is not affiliated with or endors
 **Single purpose description:**
 
 ```
-Makes the Salesforce Commerce Cloud Business Manager easier to read and work in: it finds and filters fields on its long forms, applies dark mode and colour themes, removes the white flash between its screens, and explains or previews what is on them.
+Makes the Salesforce Commerce Cloud Business Manager easier to read and work in: it searches its screens and records, finds and filters fields on its long forms, applies dark mode and colour themes, removes the white flash between its screens, and shows, previews, edits or exports what is in them.
 ```
 
 **Permission justifications:**
 
 - `storage`
   ```
-  Saves the user's settings on their computer: which Business Manager domains to theme, the theme for each domain, saved themes, saved colour fixes, which tools are on, and the field searches they save.
+  Saves the user's settings on their computer: which Business Manager domains to theme, the theme for each domain, saved themes, saved colour fixes, which tools are on, the field searches they save, and the search results they open or mark as favourites. Lists of names and IDs for the search are kept in memory until the browser closes.
   ```
 - `scripting`
   ```
@@ -99,7 +109,7 @@ Makes the Salesforce Commerce Cloud Business Manager easier to read and work in:
   ```
 - Host permissions (`https://*.demandware.net/*`, `https://*.commercecloud.salesforce.com/*`)
   ```
-  Business Manager runs on these Salesforce Commerce Cloud domains. The content script injects the theme's CSS into Business Manager pages, adds a search box to its long forms and, when the user asks, checks the page for low-contrast text. It only changes the domains the user adds in the popup. What it reads on a page is used on that page only and is never sent anywhere.
+  Business Manager runs on these Salesforce Commerce Cloud domains. The content script injects the theme's CSS into Business Manager pages, adds a search and a field finder and, when the user asks, checks the page for low-contrast text. The search and the tools read from the Business Manager the user has open, on that same domain and with the user's own session, so they show only what the user may see. Product images are changed there only when the user presses Save, and orders are exported only when the user presses the button; the file is saved on the user's computer. It only works on the domains the user adds in the popup. Nothing is sent to us or to anyone else.
   ```
 
 **Are you using remote code?** No, I am not using remote code.
@@ -131,10 +141,10 @@ Tick all three certifications:
 ## Test instructions tab (for the reviewer)
 
 Leave **Username** and **Password** empty (never share a client's BM login).
-**Additional instructions** (max 500 characters; this is 469):
+**Additional instructions** (max 500 characters; this is 482):
 
 ```
-Runs only on Salesforce Commerce Cloud Business Manager (*.demandware.net, *.commercecloud.salesforce.com), which needs a customer Salesforce login, so no test account can be shared. On a BM domain the user adds in the popup, it applies the chosen theme and adds a field search box to long forms. No data leaves the browser. On other sites it does nothing. Only outside request: optional, off by default, GitHub rules.json (colour rules and selectors as JSON, no code).
+Runs only on Salesforce Commerce Cloud Business Manager (*.demandware.net, *.commercecloud.salesforce.com), which needs a customer Salesforce login, so no test account can be shared. On a BM the user adds in the popup, it applies a theme and adds a search (Ctrl+K) and a field finder. Other tools are off by default. It talks only to that BM, with the user's session. On other sites it does nothing. Only outside request: optional, off by default, GitHub rules.json (JSON, no code).
 ```
 
 ---

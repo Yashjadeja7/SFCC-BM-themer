@@ -1,6 +1,6 @@
 # SFCC BM Companion
 
-Field search, dark mode and no white flash for the Salesforce Commerce Cloud **Business Manager**.
+Search everything, dark mode and no white flash for the Salesforce Commerce Cloud **Business Manager**.
 
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/bmhchmgoahnmgadlghdjcegnipgcemla?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/sfcc-bm-themer/bmhchmgoahnmgadlghdjcegnipgcemla)
 [![Latest release](https://img.shields.io/github/v/release/Yashjadeja7/SFCC-BM-themer?label=release)](https://github.com/Yashjadeja7/SFCC-BM-themer/releases/latest)
@@ -9,12 +9,36 @@ Field search, dark mode and no white flash for the Salesforce Commerce Cloud **B
 
 ![Find any field on a long Business Manager form](store/screenshot-1-find.png)
 
-Business Manager's product form can have hundreds of fields, every click flashes a white
-page, and every instance looks the same. SFCC BM Companion fixes those three things in your
-browser. It's free, open source, and nothing leaves your computer.
+Finding a screen in Business Manager takes a lot of clicks, its product form can have hundreds
+of fields, every click flashes a white page, and every instance looks the same. SFCC BM
+Companion fixes that in your browser. It's free, open source, and sends nothing to us.
 
 > Independent, unofficial tool. Not affiliated with or endorsed by Salesforce.
 > Called *SFCC BM Themer* up to version 2.4.1.
+
+## Search everything
+
+Press **Ctrl+K** (⌘K on a Mac) on any BM screen.
+
+- **Go anywhere.** Merchant Tools and Administration in one search, with the one you're in
+  first: menu entries, site preferences, promotions, campaigns, coupons, products, categories,
+  content assets, Page Designer pages, customer groups, stores, catalogs, jobs, attributes and
+  sites.
+- **Do things.** Type *create new promotion Summer Sale* or *new coupon SUMMER20* and Enter
+  opens the form with the ID and name filled in. Saving is up to you.
+- **Search one kind.** *pref: wishlist* looks only in site preferences. Or press Tab on a
+  result to stay with its kind. Type *attributes* and press Tab to list all of them, from A
+  to Z; *aatributes* and *properties* work too.
+- **Spelling doesn't have to be right.** *prefrences* and *voucher* find what you meant. There's
+  no AI in it: the word list is in [`labs/search-lib.js`](labs/search-lib.js), one line for each
+  meaning, and additions are welcome.
+- **Favourites.** Ctrl+D or the star on a result keeps it at the top when you open the search:
+  screens, preferences, coupons, commands, anything.
+- **Go through results.** Open one, press Ctrl+K again, and the same search is back for two
+  minutes. Ctrl+Enter opens a result in a new tab, Ctrl+C copies its ID.
+
+It reads through your own BM session, so it finds what you may see and nothing else. Orders,
+customers, price books and content slots aren't searched yet.
 
 ## Find a field
 
@@ -63,6 +87,31 @@ have to wait for us:
 
 In the popup's **Tools** tab, off until you turn them on:
 
+- **Logs, jobs and files**: Ctrl+J (⌘J) opens a drawer at the bottom of any BM screen.
+  BM keeps logs as dozens of files; this shows the errors in them, the same error once,
+  the ones since your last look on top. Each job is listed by its last run, failed ones
+  first, and a run shows its steps, its own log and the Impex files that changed while it
+  ran. The third list is everything in Impex, newest first, by folder if you like. On a job's page it opens at that
+  job. Copying an error leaves out the request and the shopper's session.
+- **Product images**: the online products of your site as pictures, with the ones that have
+  no image, only one, or a file that isn't on the server a click away. Open a product to
+  download its images, crop, trim, rotate or resize them, replace them, drop in new ones, or put
+  them in another order. Your changes wait until you press *Save to BM*; it then does what
+  BM's own image manager does, with your rights, and *Undo* puts the old images back while the
+  product is open. The arrow on a product downloads all its images; *Download* at the top gets
+  those of every product, or of the ones you've filtered, as a ZIP with a folder for each.
+  The *Image pool* is for new images of many products: drop files or whole folders in, and those
+  with a product ID in their name find their product. Drag the others to theirs, then save them
+  all in one go. Open it from Ctrl+K.
+- **Export**: two things BM only exports with a detour.
+  *Metadata*: tick the attributes you need, across object types, or a whole system or custom
+  object type, and get one XML file for BM's import. The last changed ones are on top. The
+  attribute groups they're in come along complete, because an import replaces a group with what's
+  in the file. If a group lists attributes that aren't in your file, it says so and adds them
+  with a click. Open it from an object type's page, *Import & Export* or Ctrl+K.
+  *Orders*: a button above the list on the *Orders* screen exports everything you searched for, or
+  the orders you ticked, as BM's order XML, and an order's own page has one too. BM's own
+  export writes the file, without changing the orders' export status or the inventory.
 - **Clocks**: BM doesn't say which time zone its dates are in. The instance
   name in BM's header shows the time there; click it for every zone and a
   converter. Under a campaign's start and end fields you see the same moment
@@ -111,7 +160,7 @@ automatically.
 | **Theme** | *Restyle Business Manager* (turn off to keep BM's own look with only smooth page changes), mode (Light / Dark / Auto), theme tiles, *Customize* (accent, gradient and angle, page tint, corners) and *Section colours* (header, icon rail, menu, page, cards, buttons). The **+** tile saves your current look as a theme. |
 | **Fix** | *Scan page*, *Pick element* and saved fixes; *When BM changes*; *Auto-fix contrast* (off by default); *Rule updates* (off by default); *Smooth page changes* (on by default). |
 | **Domains** | Your added BMs, add one by host name, and copy or import shared themes. |
-| **Tools** | Turn *Find a field* (on by default) and the other tools on or off. |
+| **Tools** | Turn *Search everything* and *Find a field* (both on by default) and the other tools on or off. |
 
 The switch at the top right of the popup turns everything off at once.
 
@@ -133,7 +182,7 @@ transitions.
 | `shared.js` | Colour maths, presets and the CSS generator, shared by page and popup |
 | `content.js` | Injects and updates the theme in every frame; page scan and element picker |
 | `background.js` | Adds the theme to BM tabs that were already open when the extension was installed or updated |
-| `labs/` | The tools: one file each, `core.js` starts and stops them, and `lib.js` holds the list of places in BM they use (`BM_PARTS`) |
+| `labs/` | The tools: one file each, `core.js` starts and stops them, `api.js` is how they read from BM, and `lib.js` holds the list of places in BM they use (`BM_PARTS`) |
 | `popup.html` / `.css` / `.js`, `popup-labs.js` | The control panel |
 | `rules/` | The optional shared rule pack and how to contribute to it |
 | `test/` | Tests for the logic (`node --test`) |
@@ -146,14 +195,15 @@ never raw CSS, so a rule can't load anything or change other properties.
 
 Everything runs locally. Settings are stored in `chrome.storage.local`, and a copy of the
 current domain's theme CSS is cached in that BM site's `localStorage` so the first frame is
-already themed. The only network request is the optional rule-update download (off by
-default), which sends nothing. Full details in [PRIVACY.md](PRIVACY.md).
+already themed. The search, the logs, the images, the export and Clocks talk to the BM you're signed in to, and nothing else. The only
+other network request is the optional rule-update download (off by default), which sends nothing. Full details in [PRIVACY.md](PRIVACY.md).
 
 ## Contributing
 
 `node --test` runs the tests for the logic behind the tools and the settings (Node
 20 or later, nothing to install). What we know about how Business Manager
-behaves is in [docs/bm-notes.md](docs/bm-notes.md).
+behaves is in [docs/bm-notes.md](docs/bm-notes.md). AI agents: start with
+[AGENTS.md](AGENTS.md).
 
 Bug reports, broken-screen reports and pull requests are welcome. See
 [CONTRIBUTING.md](CONTRIBUTING.md). A screen that's hard to read, or a tool that stopped finding its place, can often be fixed for

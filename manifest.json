@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "SFCC BM Companion: Business Manager Dark Mode & Field Search",
   "short_name": "BM Companion",
-  "version": "3.0.0",
-  "description": "Find any field, dark mode and no white flash for the Salesforce Commerce Cloud Business Manager. Open source.",
+  "version": "3.1.0",
+  "description": "Search everything, find any field, dark mode and no white flash for Salesforce Commerce Cloud Business Manager. Open source.",
   "homepage_url": "https://github.com/Yashjadeja7/SFCC-BM-themer",
   "minimum_chrome_version": "105",
   "icons": {
@@ -42,13 +42,22 @@
       "js": [
         "shared.js",
         "labs/lib.js",
+        "labs/search-lib.js",
         "content.js",
+        "labs/logs-lib.js",
+        "labs/images-lib.js",
+        "labs/export-lib.js",
         "labs/core.js",
+        "labs/api.js",
         "labs/clocks.js",
         "labs/tabs.js",
+        "labs/search.js",
         "labs/fields.js",
         "labs/privacy.js",
-        "labs/preview.js"
+        "labs/preview.js",
+        "labs/logs.js",
+        "labs/images.js",
+        "labs/export.js"
       ],
       "run_at": "document_start",
       "all_frames": true
@@ -60,6 +69,9 @@
         "default": "Alt+Shift+B"
       },
       "description": "Turn Privacy blur on or off"
+    },
+    "open-search": {
+      "description": "Search everything (Ctrl+K also works on a BM page)"
     }
   }
 }

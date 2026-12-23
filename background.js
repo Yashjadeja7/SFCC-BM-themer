@@ -21,6 +21,23 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   }
 });
 
+// Tools › Search everything keeps BM's lists in memory only (storage.session,
+// gone when the browser closes). Let our page scripts use it; this has to be
+// said again each time the browser starts.
+const shareMemory = () => { try { chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS" }).catch(() => {}); } catch (e) {} };
+shareMemory();
+chrome.runtime.onStartup.addListener(shareMemory);
+
+// Open it from a frame inside BM (Page Designer), or with a shortcut the user
+// set at chrome://extensions/shortcuts. The page ignores it when it's off.
+const openSearch = (tabId) => chrome.tabs.sendMessage(tabId, { sfccLabs: 1, id: "search", type: "open" }, { frameId: 0 }).catch(() => {});
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (sender.id === chrome.runtime.id && msg && msg.sfccSearch === "open" && sender.tab) openSearch(sender.tab.id);
+});
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "open-search" && tab && tab.id) openSearch(tab.id);
+});
+
 // Tools › Privacy blur: the keyboard shortcut (chrome://extensions/shortcuts).
 // Does nothing unless the experiment is on in the popup's Tools tab.
 chrome.commands.onCommand.addListener((command) => {

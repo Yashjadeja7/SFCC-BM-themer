@@ -3,7 +3,8 @@
    pages. They are switched in the popup's Tools tab.
 
    Each experiment registers { id, frames: "top" | "all", start(ctx), off() }
-   and start returns { update(ctx), stop() } (both optional); off() runs when
+   and start returns { update(ctx), stop(), busy() } (all optional; busy: the
+   user would lose something if it stopped now); off() runs when
    the experiment isn't wanted here (also before it ever started). ctx gives:
      host, isTop, settings, dcfg (this BM's settings), dark,
      place                     { app, site, screen } from BM's path
@@ -43,8 +44,10 @@
     .wrap { position: fixed; inset: 0; pointer-events: none; z-index: 2147483600;
       font: 12.5px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); }
     .wrap { --bg: #ffffff; --bg2: #f3f4f6; --fg: #1d2127; --mut: #5c6570; --line: #d9dde2; --acc: #0b6bcb; --bad: #b3261e; --warn: #8a5300;
+      --bg0: #f3f4f6; --on: #ffffff; --tint: rgba(11,107,203,.14);
       --shadow: 0 2px 6px rgba(16,24,40,.12), 0 8px 24px rgba(16,24,40,.12); }
     .wrap.dark { color-scheme: dark; --bg: #24262b; --bg2: #2e3136; --fg: #e7e9ec; --mut: #a4abb4; --line: #3d4148; --acc: #6aaef0; --bad: #f6a19a; --warn: #f0c070;
+      --bg0: #1a1c20; --on: #0d1b2a; --tint: rgba(106,174,240,.2);
       --shadow: 0 2px 6px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.35); }
     .dock { position: absolute; right: var(--dock-right, 12px); left: var(--dock-left, auto); bottom: 12px; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 6px; }
     .layer { position: absolute; inset: 0; }
@@ -61,8 +64,8 @@
     .x:hover { background: var(--bg2); color: var(--fg); }
     .btn { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
     .btn:hover { background: var(--bg2); }
-    .btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
-    .wrap.dark .btn.primary { color: #0d1b2a; }
+    .btn.primary { background: var(--acc); border-color: var(--acc); color: var(--on); font-weight: 600; }
+    .btn:disabled { opacity: .5; cursor: default; }
     .btn.primary:hover { filter: brightness(1.08); background: var(--acc); }
     .mut { color: var(--mut); }
     select, input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
@@ -99,6 +102,21 @@
     return m === "dark" || (m === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
   }
 
+  // The tools wear the theme's colours, like the BM around them. Without a
+  // theme ("original") the ones in UI_CSS stay.
+  const COLORS = ["--bg0", "--bg", "--bg2", "--fg", "--mut", "--line", "--acc", "--on", "--tint", "--bad", "--warn"];
+  function paint(u) {
+    const dark = isDark(), d = settings && settings.domains[host], v = {};
+    u.wrap.classList.toggle("dark", dark);
+    if (d && !d.original && d.theme) {
+      const T = E.themeTokens(d.theme), t = T.tok, on = [t.card, t.raised], n = parseInt(T.link.slice(1), 16);
+      Object.assign(v, { "--bg0": t.page, "--bg": t.card, "--bg2": t.raised, "--fg": t.text, "--mut": E.ensureContrast(t.muted, on, 4.5), "--line": t.border, "--acc": T.link, "--on": E.readable(T.link),
+        "--tint": "rgba(" + [n >> 16, n >> 8 & 255, n & 255] + "," + (dark ? ".2" : ".13") + ")", "--bad": E.ensureContrast(dark ? "#f6a19a" : "#b3261e", on, 4.5), "--warn": E.ensureContrast(dark ? "#f0c070" : "#8a5300", on, 4.5) });
+    }
+    COLORS.forEach((k) => { if (v[k]) u.wrap.style.setProperty(k, v[k]); else u.wrap.style.removeProperty(k); });
+    return u;
+  }
+
   // The picker above BM's menu ("Site / RefArch"). It isn't there while the
   // menu is collapsed or on classic screens: then the ID from the path has to do.
   function siteName() {
@@ -130,7 +148,7 @@
       host, isTop, settings, dcfg, dark: isDark(), state, place: L.bmPath(location.pathname), siteName,
       setState: (patch) => setState(patch), signal,
       saveDomain: (fn) => saveDomain(fn),
-      get ui() { const u = getUI(); u.wrap.classList.toggle("dark", isDark()); return u; },
+      get ui() { return paint(getUI()); },
       pageCSS: (id, text) => { const s = pageCSS(id, text); signal.addEventListener("abort", () => s.remove(), { once: true }); return s; },
       ready: (fn) => { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { if (!signal.aborted) fn(); }, { once: true, signal }); else fn(); }
     };
@@ -154,7 +172,7 @@
       }
     }
     if (ui) {
-      ui.wrap.classList.toggle("dark", isDark());
+      paint(ui);
       const empty = !ui.dock.childElementCount && !ui.layer.childElementCount;
       if (empty && !Object.keys(running).length) ui.host.remove();
     }
@@ -166,6 +184,17 @@
     try { if (r.api.stop) r.api.stop(); } catch (e) {}
   }
   function stopAll() { Object.keys(running).forEach(stop); if (ui) ui.host.remove(); }
+
+  // After a reload or an update, background.js puts the new copy into pages that
+  // stayed open. The old one is still there, with its keys and panels: the new
+  // one says so, and it goes. A tool with unsaved work stays until it's closed.
+  const NEW = "sfcc-labs-new";
+  document.dispatchEvent(new Event(NEW));
+  document.addEventListener(NEW, () => {
+    if (alive()) return;
+    Object.keys(running).forEach((id) => { const b = running[id].api.busy; if (!b || !b()) stop(id); });
+    if (ui && !Object.keys(running).length) ui.host.remove();
+  });
 
   // Read-modify-write this BM's settings (e.g. the time zones Clocks found).
   function saveDomain(fn) {
