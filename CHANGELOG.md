@@ -3,7 +3,17 @@
 All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This project follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.1.0] — 2026-12-23
+
+**From a theme to a companion.** This began as a dark mode. Now one search takes
+you anywhere in Business Manager, and its tools do the work that used to need
+many screens. BM still decides what you may see, and nothing is saved in BM
+unless you press Save.
+
+Coming from 2.4.1, the last version in the Chrome Web Store? You also get
+everything in 3.0.0 below: the new name, *Find a field*, and tools you can repair
+yourself when Salesforce changes BM. Your settings, themes and saved fixes carry
+over.
 
 ### Added
 - **Search everything** (on by default): Ctrl+K (⌘K on a Mac) opens one search
