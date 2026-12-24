@@ -52,19 +52,26 @@
   const WIDTHS = { Desktop: 1280, Tablet: 768, Phone: 375 };
   const STATIC = "/on/demandware.static/";
   const DEFAULT_CSS = "css/global.css";
+  const NOWHERE = "about:srcdoc#";         // the top of the preview
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.addEventListener("click", fn); return b; };
 
   /* ---------- files on this BM ---------- */
-  const checked = new Map();   // url -> Promise<bool>
-  function imageExists(url) {
-    if (!checked.has(url)) checked.set(url, new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = url; }));
-    return checked.get(url);
+  // Only static files: any other BM address could do something when requested, and
+  // the text decides the path ("../../on/demandware.store/…").
+  function isStatic(url) { try { const u = new URL(url, location.origin); return u.origin === location.origin && u.pathname.startsWith(STATIC); } catch (e) { return false; } }
+  // What's there stays there. What isn't can be uploaded any moment: look again
+  // after ten seconds, not on every key.
+  const checked = new Map();   // url -> { is: Promise<bool>, no: when it wasn't there }
+  function exists(url, look) {
+    if (!isStatic(url)) return Promise.resolve(false);
+    let c = checked.get(url);
+    if (!c || c.no && Date.now() - c.no > 10e3) { checked.set(url, c = { is: null, no: 0 }); c.is = look(url).then((ok) => { if (!ok) c.no = Date.now(); return ok; }); }
+    return c.is;
   }
-  function cssExists(url) {
-    if (!checked.has(url)) checked.set(url, fetch(url, { method: "HEAD", credentials: "same-origin" }).then((r) => r.ok && /css/.test(r.headers.get("content-type") || ""), () => false));
-    return checked.get(url);
-  }
+  const imageExists = (url) => exists(url, () => new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = url; }));
+  const cssExists = (url) => exists(url, () => fetch(url, { method: "HEAD", credentials: "same-origin", cache: "no-cache" }).then((r) => r.ok && /css/.test(r.headers.get("content-type") || ""), () => false));
+  const forgetMissing = () => checked.forEach((c, url) => { if (c.no) checked.delete(url); });
   const libUrl = (lib, file) => STATIC + "-/Library-Sites-" + lib + "/default/" + file;
   // Where each library file is: { "images/a.png" (encoded): url }
   async function locate(files, libs) {
@@ -89,8 +96,7 @@
       const lib = /^sfcc-lib:(.*)$/.exec(v);
       if (lib) { if (where[lib[1]]) return origin + where[lib[1]]; if (missing.indexOf(lib[1]) < 0) missing.push(lib[1]); return ""; }
       let u; try { u = new URL(v, origin + "/"); } catch (e) { return ""; }
-      // Only static files: any other BM address could do something when requested.
-      if (u.origin === origin) return u.pathname.indexOf(STATIC) === 0 ? u.href : "";
+      if (u.origin === origin) return isStatic(u.href) ? u.href : "";
       if (u.protocol !== "https:") return "";
       external++;
       return allowExternal ? u.href : "";
@@ -98,11 +104,15 @@
     const css = (t) => t.replace(/@import[^;]*;?/gi, "").replace(/image-set\s*\([^)]*\)/gi, "none")
       .replace(/url\s*\(\s*(["']?)(.*?)\1\s*\)/gi, (m, q, v) => { const s = safe(v); return s ? 'url("' + s.replace(/["\\\n]/g, "") + '")' : "none"; });
     doc.querySelectorAll("script, iframe, frame, object, embed, base, meta, link, portal, noscript").forEach((e) => e.remove());
+    // An SVG animation can give a link another address later on.
+    doc.querySelectorAll("animate, set").forEach((e) => { if (/href/i.test(e.getAttribute("attributeName") || "")) e.remove(); });
     doc.querySelectorAll("*").forEach((e) => {
       for (const a of Array.from(e.attributes)) if (/^on/i.test(a.name) || /^\s*(javascript|vbscript):/i.test(a.value) || /^(action|formaction|ping|srcdoc)$/i.test(a.name)) e.removeAttribute(a.name);
       // Lazy-loading scripts don't run here: show what they would load.
       if (e.localName === "img" && !e.getAttribute("src") && e.getAttribute("data-src")) e.setAttribute("src", e.getAttribute("data-src"));
-      if (e.localName === "a" || e.localName === "area") { if (e.hasAttribute("href")) e.setAttribute("href", "#"); }
+      // Links look like links but lead nowhere: the sandbox doesn't stop the frame
+      // itself from leaving, and in here a plain "#" is the address of the BM page.
+      if (e.localName === "a" || e.localName === "area") ["href", "xlink:href"].forEach((a) => { if (e.hasAttribute(a)) e.setAttribute(a, NOWHERE); });
       else ["src", "poster", "background", "data", "href", "xlink:href"].forEach((a) => {
         if (!e.hasAttribute(a)) return;
         const v = e.getAttribute(a);
@@ -204,7 +214,7 @@
       let width = "Desktop", external = false, styled = true, source = null, frame, fit, stage, notes, sizes, extBtn, ro = null, refreshT = 0, run = 0;
       const cssPath = () => (ctx.dcfg.css || {})[site] || DEFAULT_CSS;
       function openPreview(t) {
-        closeJSON();
+        closeJSON(); forgetMissing();
         source = t;
         if (!drawer) buildDrawer();
         refresh();

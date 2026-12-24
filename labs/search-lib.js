@@ -19,7 +19,7 @@
     { k: "cmd", name: "Commands", one: "command", as: ["command", "commands", "new", "create"] },
     { k: "tool", name: "Tools", one: "tool", as: ["tool", "tools"] },
     { k: "menu", name: "Menu", one: "menu", as: ["menu", "screen", "module"] },
-    { k: "pref", name: "Site preferences", one: "site preference", as: ["pref", "prefs", "prf", "preference", "preferences", "site preferences", "custom preferences"] },
+    { k: "pref", name: "Site preferences", one: "site preference", as: ["pref", "prefs", "prf", "preference", "preferences", "site preferences", "custom preferences", "custom site preferences"] },
     { k: "promo", name: "Promotions", one: "promotion", as: ["promo", "promos", "promotion", "promotions"] },
     { k: "campaign", name: "Campaigns", one: "campaign", as: ["campaign", "campaigns", "cmp"] },
     { k: "coupon", name: "Coupons", one: "coupon", as: ["coupon", "coupons"] },
@@ -252,6 +252,35 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
   // how well the best result fits. When the word itself is found in BM, it
   // isn't a slip for something else.
   function tabScope(text, fit) { const x = kindNamed(text); return x && (x.sure || !(fit >= 0.75)) ? x.k : ""; }
+
+  // Menu entries that are the list of a kind: Tab on "Promotions" is for the
+  // promotions, not for the menu.
+  const LISTED = { "site-prefs_custom_prefs": "pref", marketing_promotions: "promo", marketing_campaigns: "campaign", marketing_coupons: "coupon", "prod-cat_products": "product", "prod-cat_catalogs": "catalog",
+    library_content: "content", content_pages: "page", customers_groups: "group", sourcecode: "source", marketing_storelocations: "store", jobschedules: "job", studio_system_obj: "field" };
+  const RECORDS = (k) => !/^(?:menu|cmd|tool|site|ask)$/.test(k);
+  /* What Tab does with what's typed: { k: the kind to search, rest: the text to
+     keep, all: it's about the kind itself }, or null.
+       - a kind by name: "custom preferences", all of them;
+       - a kind and more: "custom preference wishlist", or the other way round;
+       - else the kind of the row you're on. For a row of BM's menu that's what
+         it lists; and when you didn't choose that row yourself, the best kind of
+         record that was found: few people want to search only the menu.
+     fit: how well the best result fits; first: the kinds that were found, best first. */
+  function tabTo(text, fit, it, chosen, first) {
+    const raw = String(text || "").trim(), whole = tabScope(raw, fit);
+    if (whole && !chosen) return { k: whole, rest: "", all: true };
+    const t = [...raw.matchAll(/\S+/g)];
+    if (!chosen && !(fit >= 0.95) && t.length > 1 && !VERBS.has(t[0][0].toLowerCase())) for (let n = Math.min(3, t.length - 1); n; n--) {
+      const front = kindNamed(raw.slice(0, t[n].index)), end = kindNamed(raw.slice(t[t.length - n].index));
+      if (front && front.sure && RECORDS(front.k)) return { k: front.k, rest: raw.slice(t[n].index) };
+      if (end && end.sure && RECORDS(end.k)) return { k: end.k, rest: raw.slice(0, t[t.length - n].index).trim() };
+    }
+    if (!it) return null;
+    if (it.k !== "menu") return { k: it.k, rest: raw };
+    if (LISTED[it.id]) return { k: LISTED[it.id], rest: "", all: true };
+    const other = !chosen && (first || []).find(RECORDS);
+    return { k: other || "menu", rest: raw };
+  }
 
   const meant = (text) => { const ws = words(text), q = ws.filter((w) => !FILLER.has(w)); return q.length ? q : ws; };
   function readQuery(text) {
@@ -613,5 +642,12 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return before.map((k) => sections.find((s) => s.key === k)).filter(Boolean).concat(sections.filter((s) => !before.includes(s.key)));
   }
 
-  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, normalizeTyped, learn, unlearn, settle };
+  // A short code for a menu: which entries it has, not in which order.
+  function menuCode(ids) {
+    let n = 5381;
+    for (const c of [...new Set(ids.map(String))].sort().join("|")) n = (n * 33 ^ c.codePointAt(0)) >>> 0;
+    return n.toString(36);
+  }
+
+  L.search = { menuCode, KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, tabTo, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, normalizeTyped, learn, unlearn, settle };
 })(typeof window !== "undefined" ? window : this);

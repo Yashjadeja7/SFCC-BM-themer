@@ -3,6 +3,67 @@
 All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Four new tools for merchandising, all off until you turn them on (popup, *Tools*). They
+haven't been used on many BMs yet, so try them on a sandbox first.
+
+### Added
+- **Category map** (Alt+Shift+C): a catalog's categories as a map, with their products as
+  pictures. Drag categories and products to where they belong, paste a list of IDs, start a
+  new category, and find what's offline, hidden by a parent, empty or in no category at all.
+  Nothing changes in BM before you press *Save to BM*. It stops if somebody else changed the
+  same categories meanwhile, and *Undo* puts everything back.
+- **Pages** (Alt+Shift+P): every Page Designer page as a small picture of what's on it, read
+  from a library export. Search the words on the pages; find those that are offline, over,
+  copies, empty or not linked; see where a picture, content block or content asset is used.
+  It only reads.
+
+- **Campaign calendar** (Alt+Shift+K): campaigns, promotions and content slots as bars over
+  time. What runs now, what ends soon, what has no end, and why a promotion doesn't run, who
+  gets it and which others it can't be combined with. It only reads.
+- **Translations** (Alt+Shift+T): which products, categories and promotions miss a text in one
+  of the site's languages. Download them as a list for a translator, read the list back, and get a
+  file for BM's catalog import. It saves nothing in BM itself.
+
+### Changed
+- **Less waiting for BM.** *Product images* opens at once the second time, also on another
+  page: what it read stays in the browser's memory for 15 minutes, and *Read again* asks BM for
+  it anew. For 400 products that's no request instead of over 400. *Pages* doesn't read the same export
+  twice, *Category map* opens with fewer steps, and the search doesn't ask BM again for words
+  it just looked up, or for its sign-in details on each page.
+
+### Fixed
+- **Tab in the search goes to what you meant.** *custom* and Tab searched only the menu, because
+  BM's *Custom Preferences* came first. Now it lists the site preferences. *custom preference
+  wishlist* and Tab searches the preferences for *wishlist*, and so on for every kind.
+- **Product images**
+  - Nothing can be saved while dropped images are still being added. Before, images could end
+    up on the product without their file.
+  - When BM's answer to a save gets lost, it looks what BM has now, and says so when it can't
+    tell. *Save* again or *Undo* works either way.
+  - Replacing an image that a product that isn't online shows too no longer changes it there:
+    yours gets a file of its own. The same when there are too many products to tell.
+- **Export**: a group that BM lists twice is written once, never empty.
+- **Unsaved work stays** when *Rule updates* brings new selectors: tools with unsaved work
+  start again once it's saved.
+- **Quick preview**: HTML you preview can't request or open any BM address but static files,
+  clicking a link in it does nothing, and a file that was missing is looked for again.
+- *Rule updates* can no longer change which button the extension presses in BM.
+- **Search everything**: one list that can't be read no longer turns off the search for
+  products and content, and the line at the bottom says which one it was. When you're given
+  access to something, it's found within five minutes. The folders in *Files* too.
+- **Logs, jobs and files**
+  - *Jobs* shows all runs since you last looked, a job that ends while you look at it is no
+    longer "running", and runs that couldn't be read say so, with *Try again*.
+  - A log that has grown is shown up to its end.
+  - Errors no longer disappear when you open the drawer right after a page.
+  - A file that was uploaded is no longer reported as missing.
+- **Popup**: settings you change somewhere else while the theme editor is open are kept.
+- **Privacy blur**: pages no longer open blurred for a few seconds after you switched it off on
+  another BM, and *Home* only shows its shortcut when the shortcut works.
+- *Auto-fix contrast* leaves no dark boxes when your system switches to light.
+
 ## [3.2.1] — 2026-12-23
 
 ### Fixed

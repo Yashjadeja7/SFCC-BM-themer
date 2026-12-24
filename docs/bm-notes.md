@@ -95,6 +95,18 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
 - `*_search` for promotions, campaigns, coupons, customer groups, source code
   groups, slots, stores and A/B tests (per site), products, categories and jobs.
   A `text_query` finds parts of words. `job_search` can only query `id`.
+- What runs when (Docs, the Data API's own description; Unverified here):
+  `sites/<id>/campaign_search` has `start_date`, `end_date`, `coupons`,
+  `customer_groups`, `source_code_groups`, but can't sort by a date.
+  `promotion_campaign_assignment_search` and
+  `slot_configuration_campaign_assignment_search` have their own `schedule`, `enabled`
+  and `rank`; `coupons_based`, `customer_groups_based` and `source_code_based` set
+  to false mean that the campaign's are ignored. `promotion_search` has
+  `promotion_class` and `exclusivity`: `no` goes with any promotion, `class` with none
+  of its class, `global` with no other.
+- Languages (Docs; Unverified here): `sites/<id>/locale_info/locales`. A localized
+  text comes as one object with every language that has a value,
+  `{"default": …, "de": …}`; HTML texts as `{"source": …, "markup": …}`.
 - `system_object_definitions/<Type>/attribute_definitions?count=1000`, and
   `…/SitePreferences/attribute_groups?expand=definition` for every preference
   with its group in one call (about half a second).
@@ -117,8 +129,62 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
   gives every image of 200 products in 0.4 s, with `view_type`, `abs_url` and
   `dis_base_url`. `catalog_id` and `online_flag` can be queried; the site's
   catalog is `site_catalog_id` in `sites/<site>`. Seen (26.10)
+  Only `online_flag` `true` was seen; *Product images* asks for `false` too, to find
+  other users of a file. Unverified
 - With two app servers, one can start refusing a token the other still takes
   (`InvalidAccessTokenException` on every second call). A new token works. Seen
+
+### Categories and what's in them
+
+From the Data API's own description (`data-api.json` in Salesforce's npm package
+`@salesforce/b2c-tooling-sdk` 2.20.0). Docs; none of it tried on a BM yet, and
+whether BM's client may write here is Unverified. *Category map* depends on it.
+
+- `category_search` queries `id`, `name`, `description`, `creation_date`, `online`
+  and `catalog_id`, and gives `parent_category_id` and `position` (a number with
+  decimals, may be missing). SFRA's "show in menu" is the custom `c_showInMenu`:
+  selecting it on a BM without SFRA may be an error, so be ready to ask without.
+- `GET|PUT|PATCH|DELETE catalogs/<catalog>/categories/<id>`; `?levels=1` gives its
+  subcategories. Whether a new `position` moves the others along isn't said, so we
+  number all siblings 1, 2, 3 in that order, which is right either way.
+- Its products: `POST …/categories/<id>/category_product_assignment_search`
+  (`product_id`, `position`), and `PUT|PATCH|DELETE …/categories/<id>/products/<product>`.
+  Here `position` is a rank: setting it moves the others along, `null` takes it away.
+- `product_search` with `expand: ["categories"]` gives `assigned_categories` and
+  `primary_category_id`. Only products that are in the category themselves are found
+  with `category_id`, not those of its subcategories.
+- A product taken out of its primary category probably loses that mark, also when
+  it's added again. Unverified
+- Some changes want an `If-Match` with the `ETag` of what you read:
+  409 `IfMatchRequiredException`, 412 `InvalidIfMatchException`. `L.send` does that.
+- A `PATCH` on a locked catalog or category: `ResourceLockedException`. Docs
+
+## Content libraries and Page Designer
+
+Page Designer's pages and components are content assets, but BM's list of content
+assets doesn't show them. No BM screen or report says where a page, picture or
+asset is used, or which pages are left over. Docs
+
+An export of the library (*Merchant Tools, Content, Import & Export*) has it all.
+From `library.xsd` in the same package (Docs); `test/pages.test.js` has the shape:
+
+- Everything is a `<content content-id="…">`. `<type>` tells which kind: `page.…`,
+  `component.…`, `fragment.…` (a content block), none for a content asset.
+- `<content-links>` say what's inside, with a region (the last part of the link's
+  `type`) and a `<position>`. A component is in one place only, a content block can
+  be in many. Pages have no links to them.
+- `<data xml:lang>` is a component's settings as JSON. Images are
+  `{"image":{"path":"/images/a.jpg"}}`; links in text `$url('Page-Show','cid','about-us')$`.
+- `<config>` is JSON too: `visibility` is a list of rules with `schedule`
+  (`valid_from`, `valid_to`), `customer_group_ids`, `locale_ids` and
+  `campaign_qualifier`.
+- `<content-object-assignments>` are the categories or products a page is for,
+  `<aspect-type>` a page that BM fills in for each category or product.
+- `library-id` is missing for a site's own (private) library. Its static files are
+  then probably at `/on/demandware.static/-/Sites-<site>-Library/default/…`. Unverified
+- `GET libraries/<library>/content/<id>` has `creation_date` and `last_modified`.
+  Whether it answers for pages, and to BM's client, is Unverified.
+- Who made a page isn't in the export or the API. Docs
 
 ## Folders (WebDAV)
 
@@ -494,6 +560,10 @@ press `find`. Seen (26.10)
 
 ## Open questions
 
+- Does a catalog import in the mode *Merge* keep the languages of a text that aren't
+  in the file? *Translations* writes all of them, so it doesn't matter there.
+- Does the locale fallback work the same for every attribute? It can be switched off
+  for a locale, and search refinements have none (Docs).
 - Whether every BM XHR counts as activity for the idle logout, and WebDAV
   requests too.
 - What Salesforce's terms say about an extension using BM's API with the user's

@@ -55,13 +55,14 @@ Where things live:
   Theme page and the theme editor; `popup-labs.js` the Home page and the tools.
 - `test/`: `node --test` checks the logic. Node 20 or later, nothing to install.
 - [`docs/bm-notes.md`](docs/bm-notes.md): what we know about how BM behaves.
+- [`docs/next-steps.md`](docs/next-steps.md): what's still to check and decide before a release.
 
 ## Pull requests
 
 - Keep each pull request to one change, and describe how you tested it (BM screen, light or
   dark mode, which theme).
-- Test on a **sandbox or development** instance. Two tools can change things there (*Product
-  images* and *Files*), so please don't test against production.
+- Test on a **sandbox or development** instance. Three tools can change things there (*Product
+  images*, *Files* and *Category map*), so please don't test against production.
 - Match the existing style: plain JavaScript, no frameworks, 2-space indentation.
 - New colours should come from the theme (`fg`, `bg2`, `linkColor`, ...) rather than fixed
   values, so every preset keeps working.

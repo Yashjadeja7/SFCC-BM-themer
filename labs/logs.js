@@ -167,27 +167,27 @@
       const worth = (e) => G.isError(e) || e.level === "WARN";
       // Only what's new in each file is asked for: its size says whether, and
       // from where on.
-      async function readErrors(from, max) {
+      // into: where they're kept. The drawer has its own, the look when a page opens too.
+      async function readErrors(from, max, into = E.files) {
         const want = G.pickLogs(await L.dav.list("Logs/", false, signal), from, E.warn);
         let bad = null, good = 0;
         await Promise.all(want.map(async (f) => {
-          const was = E.files.get(f.path);
+          const was = into.get(f.path);
           if (was && was.size === f.size) { good++; return; }
           const more = was && f.size > was.size, at = more ? was.size : Math.max(0, f.size - max);
           try {
             const r = await L.dav.read(f.path, at, f.size, signal), on = more && !r.whole;
             const p = G.parseLog(on ? was.rest + r.text : r.text), last = p.entries.pop() || (on ? was.last : null);
-            E.files.set(f.path, { size: f.size, start: on ? was.start : r.whole ? 0 : at, first: on ? was.first : p.entries.length ? p.entries[0].t : last ? last.t : 0,
+            into.set(f.path, { size: f.size, start: on ? was.start : r.whole ? 0 : at, first: on ? was.first : p.entries.length ? p.entries[0].t : last ? last.t : 0,
               rest: p.rest || (on ? was.rest : ""), last, done: (on ? was.done : []).concat(p.entries.filter(worth)) });
             good++;
           } catch (e) { bad = e; }
         }));
         if (bad && !good) throw bad;
-        E.at = Date.now();
       }
-      const errors = (from) => [...E.files.values()].flatMap((f) => f.last && worth(f.last) ? f.done.concat(f.last) : f.done).filter((e) => e.t >= from && (E.warn || G.isError(e)));
+      const errors = (from, of = E.files) => [...of.values()].flatMap((f) => f.last && worth(f.last) ? f.done.concat(f.last) : f.done).filter((e) => e.t >= from && (E.warn || G.isError(e)));
       const loadErrors = () => load("errors", async () => {
-        await readErrors(Date.now() - E.hours * HOUR, E.max);
+        await readErrors(Date.now() - E.hours * HOUR, E.max); E.at = Date.now();
         // They're on the screen now: next time they aren't new any more.
         const newest = Math.max(0, ...errors(0).filter(G.isError).map((e) => e.t));
         if (box && view === "errors" && newest > seenAt()) { save({ logsSeen: Object.assign({}, ctx.state.logsSeen, { [ctx.host]: newest }) }); L.mem.drop(CHECK); }
@@ -254,24 +254,41 @@
       }
 
       /* ---------- jobs ---------- */
-      const J = { runs: new Map(), names: null, from: 0, full: new Map(), picked: {}, asked: new Set() };
+      const J = { runs: new Map(), names: null, from: 0, to: 0, full: new Map(), picked: {}, asked: new Map() };      // from, to: all runs that started between them are here. asked: job -> how many of its runs were asked for
       const RUN = "id,job_id,start_time,end_time,duration,status,execution_status,exit_status.(**),log_file_path,is_log_file_existing";
       const askRuns = async (query, start, count) => ((await L.api(DATA + "job_execution_search", { query, sorts: [{ field: "start_time", sort_order: "desc" }], start, count, select: "(total,hits.(" + RUN + "))" }, signal)).hits || [])
         .map(G.run).filter((r) => { if (r.id) J.runs.set(r.id, r); return r.id; });
       const term = (field, operator, values) => ({ term_query: { fields: [field], operator, values } });
-      const ofJob = (job, count) => { J.asked.add(job); return askRuns(term("job_id", "is", [job]), 0, count); };
+      const ofJob = (job, count) => askRuns(term("job_id", "is", [job]), 0, count).then((l) => { J.asked.set(job, Math.max(count, J.asked.get(job) || 0)); return l; });
+      const failedSince = (t) => askRuns({ bool_query: { must: [term("status", "one_of", ["ERROR"]), term("start_time", "greater", [new Date(t).toISOString()])] } }, 0, 50);
+      // A run that's still waiting has no start.
+      const starts = (l) => l.map((r) => r.start).filter(Boolean), newest = (l) => Math.max(0, ...starts(l)), oldest = (l) => Math.min(...starts(l));
+      // What started since the last look, and how the runs ended that were going on
+      // then. After a long break there can be too many: then at least what failed.
+      async function newRuns(show) {
+        const got = [], to = J.to, open = [...J.runs.values()].filter((r) => r.state === "running").map((r) => r.id);
+        for (let page, n = 0; n < 200; n += 25) {
+          page = await askRuns({ match_all_query: {} }, n, 25).then(show);
+          got.push(...page);
+          if (!page.length || oldest(page) <= to) break;
+          if (n === 175) await failedSince(to).then(show);
+        }
+        const seen = new Set(got.map((r) => r.id)), jobs = new Set(open.filter((id) => !seen.has(id)).map((id) => J.runs.get(id).job));
+        await Promise.all([...jobs].slice(0, 10).map((job) => ofJob(job, 12).then(show, () => {})));
+        J.to = Math.max(to, newest(got));
+      }
       // BM needs about 70 ms for each run it lists: ask for what matters first,
       // in small parts, and show each part when it's there.
       const loadJobs = () => load("jobs", async () => {
-        if (J.from) { await askRuns({ match_all_query: {} }, 0, 25); return; }
         const show = (x) => { if (!signal.aborted) draw(); return x; };
+        if (J.from) { await newRuns(show); return; }
         const pages = [0, 25, 50, 75].map((n) => askRuns({ match_all_query: {} }, n, 25).then(show));
-        const failed = askRuns({ bool_query: { must: [term("status", "one_of", ["ERROR"]), term("start_time", "greater", [new Date(Date.now() - 7 * 24 * HOUR).toISOString()])] } }, 0, 50).then(show);
+        const failed = failedSince(Date.now() - 7 * 24 * HOUR).then(show);
         L.api(DATA + "job_search", { query: { match_all_query: {} }, count: 200, select: "(total,hits.(id,configuration_name,configuration_target_domain))" }, signal)
           .then((j) => { J.names = new Map((j.hits || []).map((x) => [String(x.id), { c: x.configuration_name, g: x.configuration_target_domain }])); draw(); }, () => {});
         const latest = (await Promise.all(pages)).flat();
         await failed;
-        J.from = Math.min(...latest.map((r) => r.start), Date.now());
+        J.to = newest(latest); J.from = Math.min(oldest(latest), Date.now());
         // It failed on Monday, but did it run since? Only the job's own list tells.
         await Promise.all(G.jobs([...J.runs.values()]).filter((j) => j.last.state === "failed" && j.last.start < J.from).slice(0, 15).map((j) => ofJob(j.job, 5).catch(() => {})));
       }, "the job runs");
@@ -279,7 +296,8 @@
         const all = G.jobs([...J.runs.values()]), list = all.filter((j) => G.has(q.jobs, [j.job]));
         const row = (j) => {
           const ok = j.runs.findIndex((r) => r.state !== "failed"), inRow = ok < 0 ? j.runs.length : ok;
-          return { key: j.job, t: j.last.start, title: j.job,
+          const on = j.runs.find((r) => r.id === J.picked[j.job]) || j.last;
+          return { key: j.job, t: j.last.start, title: j.job, is: [j.last.id, j.last.state, on.state].join(),
             sub: j.last.state === "failed" ? (inRow > 1 ? "Failed " + inRow + " times in a row" : "Failed") + (j.last.code ? " · " + j.last.code : "") : j.last.state === "running" ? "Running" : "Took " + G.took(j.last.ms) + (j.fails ? " · " + j.fails + " of the last " + j.runs.length + " failed" : ""),
             subBad: j.last.state === "failed", past: j.runs.slice(0, 12).reverse().map((r) => r.state === "failed") };
         };
@@ -291,11 +309,15 @@
       }
       function jobDetail(d, r) {
         const job = r.key, mine = G.jobs([...J.runs.values()].filter((x) => x.job === job))[0];
-        if (!J.asked.has(job)) ofJob(job, 12).then(() => { d.asked = true; d.draw(); }, () => { d.asked = true; d.draw(); });
+        if (!d.asking && !d.failed && !(J.asked.get(job) >= 12)) {
+          d.asking = true;
+          ofJob(job, 12).then(() => {}, () => { d.failed = true; }).then(() => { d.asking = false; d.draw(); });
+        }
+        const noRuns = () => { const p = h("p", "mut", mine ? "Couldn't read all of its runs. " : "Couldn't read its runs. "), b = h("button", "lg-link", "Try again"); b.type = "button"; b.addEventListener("click", () => { d.failed = false; d.draw(); }); p.append(b); return p; };
         d.el.append(h("h2", "", job));
         const acts = [], to = jobLink(job);
         if (to) acts.push(link("Open job", to));
-        if (!mine) { d.el.append(h("p", "mut", d.asked || J.asked.has(job) && !busy.jobs ? "No runs found." : "Looking for its runs…")); if (acts.length) d.el.append(bar(acts)); return; }
+        if (!mine) { d.el.append(d.failed ? noRuns() : h("p", "mut", d.asking ? "Looking for its runs…" : "No runs found.")); if (acts.length) d.el.append(bar(acts)); return; }
         const run = mine.runs.find((x) => x.id === J.picked[job]) || mine.last, end = run.state === "running" ? "still running" : "took " + G.took(run.ms);
         const when = h("span", "", stamp(run.start, true) + ", " + end); when.title = gmt(run.start);
         d.el.append(facts([["Run", h("span", run.state === "failed" ? "lg-bad" : "", run.state === "failed" ? "Failed" : run.state === "running" ? "Running" : "Finished")], ["Started", when], ["Exit code", run.code && h("span", "lg-code", run.code)]]));
@@ -317,6 +339,7 @@
           const title = h("h3", "", "Last " + past.length + " runs"); title.append(h("span", "", bad ? bad + " failed" : "none failed"));
           d.el.append(title, list);
         }
+        if (d.failed) d.el.append(noRuns());
         const parts = h("div"); d.el.append(parts);
         const got = J.full.get(run.id);
         if (got) runParts(parts, run, got); else {
@@ -383,7 +406,8 @@
       const TAIL = 200e3;
       async function tail(path) {
         const dir = path.split("/").slice(0, -1).join("/") + "/", name = path.split("/").pop();
-        const f = path.startsWith("Impex/") && (F.list || []).find((x) => x.path === path) || (await L.dav.list(dir, false, signal)).find((x) => x.name === name);
+        // Its size now: a log grows, and what went wrong is at its end.
+        const f = (await L.dav.list(dir, false, signal)).find((x) => x.name === name);
         if (!f) throw Object.assign(new Error("gone"), { status: 404 });
         if (!f.size) return { text: "", cut: false };
         const from = Math.max(0, f.size - TAIL), r = await L.dav.read(path, from, f.size, signal);
@@ -450,7 +474,7 @@
         }
         mark();
         // Leave the right side alone while it's being read, unless there's more.
-        const id = view + "|" + (cur ? cur.key + "|" + (cur.g ? cur.g.count : view === "jobs" ? cur.t + "|" + !!J.names : "") : "");
+        const id = view + "|" + (cur ? cur.key + "|" + (cur.g ? cur.g.count : view === "jobs" ? cur.is + "|" + !!J.names : "") : "");
         if (id !== detailOf) { detailOf = id; detail(cur); }
         say();
       }
@@ -632,9 +656,8 @@
         if (was && Date.now() - was.at < 2 * MIN) { fresh = was.n; name(); return; }
         const from = seenAt();
         if (!from || box || document.hidden || signal.aborted) return;
-        let n = 0;
-        try { await readErrors(Math.max(from, Date.now() - 24 * HOUR), 128e3); n = G.group(errors(from + 1), from).length; } catch (e) {}
-        E.files.clear(); E.at = 0;                       // the drawer reads further back
+        let n = 0; const files = new Map();              // not the drawer's: it reads further back
+        try { await readErrors(Math.max(from, Date.now() - 24 * HOUR), 128e3, files); n = G.group(errors(from + 1, files), from).length; } catch (e) {}
         L.mem.set(CHECK, { at: Date.now(), n });
         if (!signal.aborted && !box) { fresh = n; name(); }
       }

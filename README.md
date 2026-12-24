@@ -28,7 +28,8 @@ Press **Ctrl+K** (⌘K on a Mac) on any BM screen.
   opens the form with the ID and name filled in. Saving is up to you.
 - **Search one kind.** *pref: wishlist* looks only in site preferences. Or press Tab on a
   result to stay with its kind. Type *attributes* and press Tab to list all of them, from A
-  to Z; *aatributes* and *properties* work too.
+  to Z; *aatributes* and *properties* work too. *custom preference wishlist* and Tab searches the
+  preferences for *wishlist*. The line at the bottom says what Tab will do.
 - **Spelling doesn't have to be right.** *prefrences* and *voucher* find what you meant. There's
   no AI in it: the word list is in [`labs/search-lib.js`](labs/search-lib.js), one line for each
   meaning, and additions are welcome.
@@ -118,6 +119,33 @@ name:
 
   ![Products with no image or a missing file stand out](store/screenshot-5-images.png)
 
+- **Category map** (new, still being tried out): a catalog's categories drawn as a map. Press
+  one to see its products as pictures; press a product and every category it's in lights up.
+  Drag a category to another place, and products to another category or into another order,
+  paste a list of product IDs, or start a new category. It also shows which categories are
+  offline, hidden by an offline parent or empty, and which online products are in no category
+  at all. Everything waits until you press *Save to BM*, which first looks whether somebody
+  else changed the same categories, and *Undo* puts it back. If BM doesn't let you save there,
+  the same changes can be downloaded as a file for BM's catalog import.
+- **Pages** (new, still being tried out): your Page Designer pages as small pictures of what's
+  on them, so you recognise them without opening each one. Search the words on them, and find
+  those that are offline, over, nearly the same as another one, empty, or not linked from
+  anywhere. A picture, content block or content asset shows which pages it's on. It reads the
+  newest library export in Impex, or a file from your computer, and changes nothing. *Download
+  as list* gives you a list to tidy up with your team.
+- **Campaign calendar** (new, still being tried out): campaigns, promotions and content slots
+  as bars on one calendar, in the site's time zone. See what runs now, what ends or starts in the
+  next two weeks, what has no end, and days on which no promotion runs. Press a promotion
+  to see why it doesn't run (switched off, in no campaign, its campaign is over or starts later, its own
+  dates never meet the campaign's), who gets it, and which promotions it can't be combined
+  with. Press a day to see only what runs then. It changes nothing.
+- **Translations** (new, still being tried out): which products, categories and promotions have no
+  text in a language. A text in *de* counts for *de-AT* too, as on the storefront.
+  *List to translate* downloads what's missing for Excel or a translator. *Read translated list*
+  takes it back, leaves out what would break something (changed HTML, an original that isn't the
+  same any more) and gives you a file for BM's catalog import. Nothing is in BM until you import
+  that file. Variants aren't listed, and promotions only have the list.
+
 - **Export**: two things BM only exports with a detour.
   *Metadata*: tick the attributes you need, across object types, or a whole system or custom
   object type, and get one XML file for BM's import. The last changed ones are on top. The
@@ -146,6 +174,10 @@ name:
 | Ctrl+J | Logs, jobs and files |
 | Alt+Shift+F | Find a field |
 | Alt+Shift+I | Product images |
+| Alt+Shift+C | Category map |
+| Alt+Shift+P | Pages |
+| Alt+Shift+K | Campaign calendar |
+| Alt+Shift+T | Translations |
 | Alt+Shift+E | Export |
 | Alt+Shift+H | Clocks |
 | Alt+Shift+B | Privacy blur on or off |
@@ -222,7 +254,7 @@ never raw CSS, so a rule can't load anything or change other properties.
 
 Everything runs locally. Settings are stored in `chrome.storage.local`, and a copy of the
 current domain's theme CSS is cached in that BM site's `localStorage` so the first frame is
-already themed. The search, the logs, the images, the export and Clocks talk to the BM you're signed in to, and nothing else. The only
+already themed. The search, the logs, the images, the category map, the pages, the campaign calendar, the translations, the export and Clocks talk to the BM you're signed in to, and nothing else. The only
 other network request is the optional rule-update download (off by default), which sends nothing. Full details in [PRIVACY.md](PRIVACY.md).
 
 ## Contributing

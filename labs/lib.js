@@ -11,6 +11,10 @@
     { id: "fields", name: "Find a field", sub: "Search BM's long forms" },
     { id: "logs", name: "Logs, jobs and files", sub: "New errors, job runs, BM's folders" },
     { id: "images", name: "Product images", sub: "Find missing ones; edit, replace and download" },
+    { id: "tree", name: "Category map", sub: "See and change which products are where" },
+    { id: "pages", name: "Pages", sub: "Every Page Designer page as a picture" },
+    { id: "plan", name: "Campaign calendar", sub: "What runs when, and why something doesn't" },
+    { id: "words", name: "Translations", sub: "What's missing in which language" },
     { id: "export", name: "Export", sub: "Only the metadata you pick; orders in one click" },
     { id: "clocks", name: "Clocks", sub: "What BM's dates mean in your time" },
     { id: "preview", name: "Quick preview", sub: "See HTML with your site's own styles" },
@@ -21,8 +25,8 @@
      One for everything that opens or switches. labs/core.js listens for the ones
      with Alt+Shift; Search, Logs and Find a field take care of theirs, and Chrome
      of the blur's (chrome://extensions/shortcuts). The popup shows them. */
-  const KEYS = { search: "Ctrl K", logs: "Ctrl J", fields: "Alt Shift F", images: "Alt Shift I", export: "Alt Shift E", clocks: "Alt Shift H", privacy: "Alt Shift B", dark: "Alt Shift D" };
-  const BY_KEY = { KeyI: "images", KeyE: "export", KeyH: "clocks", KeyD: "dark" };
+  const KEYS = { search: "Ctrl K", logs: "Ctrl J", fields: "Alt Shift F", images: "Alt Shift I", tree: "Alt Shift C", pages: "Alt Shift P", plan: "Alt Shift K", words: "Alt Shift T", export: "Alt Shift E", clocks: "Alt Shift H", privacy: "Alt Shift B", dark: "Alt Shift D" };
+  const BY_KEY = { KeyI: "images", KeyC: "tree", KeyP: "pages", KeyK: "plan", KeyT: "words", KeyE: "export", KeyH: "clocks", KeyD: "dark" };
   const MAC = typeof navigator !== "undefined" && /mac/i.test(navigator.platform || ""), SIGNS = { Ctrl: "⌘", Alt: "⌥", Shift: "⇧" };
   // "Alt Shift E" -> "Alt+Shift+E", on a Mac "⌥⇧E". Takes a key, or a tool's id.
   function keyText(k, mac) {
@@ -51,7 +55,7 @@
     { id: "menu.site", name: "Menu: the site picker", on: "a Merchant Tools screen", s: "#siteselect_select" },
     { id: "zone.site", name: "Site settings: the time zone list", on: "a site's settings", s: "select[name=ChannelForm_SiteTimeZone]" },
     { id: "zone.instance", name: "Global preferences: the instance's time zone", on: "Instance Time Zone", s: "select[name=FormUpdateInstanceTimeZone_InstanceTimeZone]" },
-    { id: "app.new", name: "Coupons, customer groups: the New button", on: "the list of coupons", s: ".screenActions button.slds-button_brand" },
+    { id: "app.new", name: "Coupons, customer groups: the New button", on: "the list of coupons", s: ".screenActions button.slds-button_brand", press: true },
     { id: "page.breadcrumb", name: "Classic screens: the breadcrumb", on: "a content asset", s: "td.breadcrumb" },
     { id: "types.link", name: "Object types: the link to a type", on: "System Object Types", s: 'a.table_detail_link[href*="ObjectTypeDefinitionUUID"]' },
     { id: "type.title", name: "Object type or order: its heading", on: "an object type", s: "td.table_title" },
@@ -62,10 +66,13 @@
     { id: "orders.pick", name: "Order export: an order's checkbox", on: "Order export, Select Orders", s: "input[name=SelectedObjectUUID]" }
   ];
   let changedParts = {};
+  // The rule pack's selector for a place, or "". Never for a button a tool
+  // presses (press): what gets pressed in BM isn't decided by a download.
+  const packPart = (p, pack) => !p.press && pack && typeof pack[p.id] === "string" ? pack[p.id] : "";
   function setParts(mine, pack) {
-    const next = Object.assign({}, pack, mine), was = JSON.stringify(changedParts);
+    const was = JSON.stringify(changedParts);
     changedParts = {};
-    BM_PARTS.forEach((p) => { if (typeof next[p.id] === "string") changedParts[p.id] = next[p.id]; });
+    BM_PARTS.forEach((p) => { const s = mine && typeof mine[p.id] === "string" ? mine[p.id] : packPart(p, pack); if (s) changedParts[p.id] = s; });
     return JSON.stringify(changedParts) !== was;
   }
   function part(id) {
@@ -457,7 +464,7 @@
   }
 
   root.SFCCLABS = Object.assign(root.SFCCLABS || {}, {
-    lib: true, EXPERIMENTS, BM_PARTS, setParts, part,
+    lib: true, EXPERIMENTS, BM_PARTS, packPart, setParts, part,
     KEYS, keyFor, keyText, bmPath, envShort,
     zoneValid, allZones, wallOf, offsetMin, wallToUtc, transitions, zoneName, isUTC, offsetText, diffText, headerOffset, fmt, dayDelta, relText,
     findDates, parseDate, parseTime, dayFirst, parseSchedule, scheduleState,
