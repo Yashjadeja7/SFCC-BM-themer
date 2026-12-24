@@ -55,6 +55,7 @@ Where things live:
   Theme page and the theme editor; `popup-labs.js` the Home page and the tools.
 - `test/`: `node --test` checks the logic. Node 20 or later, nothing to install.
 - [`docs/bm-notes.md`](docs/bm-notes.md): what we know about how BM behaves.
+- [`docs/next-steps.md`](docs/next-steps.md): what's still to check and decide before a release.
 
 ## Pull requests
 
