@@ -38,11 +38,12 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 - Never store or send a BM address whole: it carries `csrf_token`. Keep the
   screen's name and build the address again.
 - Anything that depends on BM's markup goes in `BM_PARTS` in `labs/lib.js`, so a
-  user can repair it without a new version. It has to fail quietly.
+  user can repair it without a new version. It has to fail quietly. A button a tool
+  presses gets `press: true`: the rule pack can't change that one.
 - BM decides what a user may see. A 403 means leave it out, not work around it.
 - Logic without a page goes in a file of its own with tests (`labs/lib.js`,
   `labs/search-lib.js`, `labs/ask-lib.js`, `labs/logs-lib.js`, `labs/images-lib.js`,
-  `labs/export-lib.js`, `labs/tree-lib.js`, `labs/pages-lib.js`). Run `node --test`.
+  `labs/export-lib.js`, `labs/tree-lib.js`, `labs/pages-lib.js`, `labs/plan-lib.js`, `labs/words-lib.js`). Run `node --test`.
 - Read and write BM's folders with `L.dav`, not with a `fetch` of your own: signed out,
   they answer 401 with `Basic`, and the browser would show a password box.
   `L.dav` first asks whether you're still signed in. Not from `background.js`
@@ -52,6 +53,10 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 - The search runs on every key. `search-lib.js` compares a typed word with each
   known word once (`fitsOf`), not with every item: keep it that way, and time it
   with a few thousand items after changing `score`.
+- BM takes about 0.3 s for each request; our own code takes 3-4 ms for a whole page. So to
+  make something faster, ask BM less: `L.kept` for what hardly changes, `L.mem` with `L.who()`
+  in the key for lists. Never keep what a save is checked against, and give people a way to
+  read it again.
 - Nothing is saved in BM without the user pressing Save. In forms we fill in and
   they press BM's button. Three tools write to BM themselves: *Product images* (all
   through `commit` in `labs/images.js`), *Files* (`send` and `undo` in
@@ -65,6 +70,10 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
   is their difference (`steps` in `labs/tree-lib.js`) and Undo is the same the other way
   round. Don't add a second way to write. A product is added to its new category before
   it leaves the old one, so stopping halfway never loses it.
+- *Campaign calendar* and *Translations* only read. *Translations* makes a file for BM's own
+  import instead of saving, and each text goes along in all the languages BM has, asked for right
+  before: whether an import keeps the languages that aren't in the file is Unverified.
+- When BM doesn't let a tool read something, say that; never "none" or "nothing runs".
 - *Export* changes nothing in BM, but its order export makes BM write a file with
   customer data into Impex. Only from the user's click, only the orders that were
   chosen (`X.chosen`), and never with the box that updates the export status and

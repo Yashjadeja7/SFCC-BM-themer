@@ -135,6 +135,7 @@
     const near = tiles()[Math.min(i, tiles().length - 1)];
     if (kb && near) { setRoving(near); near.focus(); }
     toast("Deleted “" + t.name + "”", (kb2) => {
+      const s = P.settings;
       if (at < 0) s.hiddenThemes = s.hiddenThemes.filter((x) => x !== id);
       else if (!isOwn(id)) s.customThemes.splice(Math.min(at, s.customThemes.length), 0, t);
       users.forEach((host) => { const d = s.domains[host]; if (d && !d.presetId && sameLook(d.theme, t)) d.presetId = id; });
@@ -203,6 +204,15 @@
     const c = cfg();
     if (!edit || !c || c.theme.mode === edit.mode) return;
     c.theme.mode = edit.mode; P.saveNow();
+  }
+  // The settings were changed somewhere else meanwhile, see popup.js. was, now:
+  // what was stored before and after that.
+  function outside(was, now) {
+    if (!edit) return;
+    if (!cfg() || !P.settings.enabled) { P.closePage(); return; }
+    const a = was.domains[P.host], b = now.domains[P.host];
+    if (a && b && a.theme.mode !== b.theme.mode) edit.mode = b.theme.mode;
+    drawChooser(); drawEditor();
   }
   function endEdit() {
     const was = edit;
@@ -634,5 +644,5 @@
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { render(); drawEditor(); P.tools.render(); });
   }
 
-  P.theme = { load, wire, render, picture, nameFor, idOf, modeButtons, markModes };
+  P.theme = { load, wire, render, picture, nameFor, idOf, modeButtons, markModes, outside };
 })();

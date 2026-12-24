@@ -53,7 +53,9 @@ you've added.
   customers or orders, and it only reads.
   These lists, and the products, categories, content assets and pages your
   searches found (up to 300 of each: name, ID and catalog), are kept in the browser's memory
-  (`chrome.storage.session`) and are gone when you close the browser. BM's short-lived access token stays in
+  (`chrome.storage.session`) and are gone when you close the browser. They're kept under
+  a short code made from the entries of your BM menu, so that someone who signs in with
+  other rights doesn't get them. BM's short-lived access token stays in
   the open page and is never stored. The results you open (up to 40 for each
   BM: name, ID and where it is) are stored on your computer so they can be
   offered again. **The search also learns**: for the results you pick, it stores on
@@ -104,15 +106,25 @@ you've added.
   (`sfccThemer.logs`): which list was open, so the drawer is there on the next page.
 - **Product images**: when you open it, it asks that BM for the online products
   of your site (ID, name and image addresses) and whether the first image of
-  each is there. Images load from where your catalog keeps them. When you open a
+  each is there. When you replace an image, it asks for the products that aren't
+  online too, to see whether one of them shows the same file. Images load from where your catalog keeps them. When you open a
   product, it reads that product's page in BM to learn where BM's image manager
   saves. It does the same for each product you save images to from the image
   pool. Pictures you add, edit or put in the pool stay in the open page. Only when you press *Save
   to BM* (or *Undo* after it) are they uploaded to that BM, into your
   catalog's image folder, and the product's image list is saved, with your session
-  and your rights. They go nowhere else. Nothing is stored by the extension.
+  and your rights. They go nowhere else. The list of products (ID, name and image
+  addresses) and which files were found stay in the browser's memory
+  (`chrome.storage.session`) for up to 15 minutes, so that opening the tool again
+  doesn't ask BM for all of it again; nothing is written to disk. *Read again* asks
+  BM at once.
   Downloads are put together in the page and saved to your computer. *Copy IDs*
   puts product IDs on your clipboard.
+- **Kept in memory to ask BM less**: besides the lists named here, that same memory
+  holds the names of your catalogs (30 minutes), which files in `Impex/src` are
+  library exports, the words you searched in the last five minutes, and the ID of
+  BM's own client, which is in a public file of BM. It's gone when the
+  browser closes, and *Forget what I searched for* clears all of it.
 - **Category map**: when you open it, it asks that BM for its catalogs and the
   categories of the one you look at, and for the products of the categories you
   open: ID, name, first image, whether it's online and which categories it's in.
@@ -130,6 +142,19 @@ you've added.
   words on them and what they point to in the browser's memory
   (`chrome.storage.session`), gone when you close the browser. Pictures load from that BM's own static files; those on other
   servers aren't loaded. *Download as list* saves a list to your computer.
+- **Campaign calendar**: when you open it, it asks that BM for the site's campaigns,
+  promotions, content slot configurations and which are in which campaign, with
+  their dates, coupon IDs, customer group IDs and source code groups. No coupon
+  codes from a list and no customers. The answers stay in the browser's
+  memory for five minutes. It changes nothing. *Download as list* saves a list to
+  your computer.
+- **Translations**: when you open it, it asks that BM for the site's languages and
+  for the names, descriptions and page titles of its online products, or of its
+  categories or promotions, in every language. The texts stay in the open page
+  and are gone when you close it; the list of languages (30 minutes) and the one you chose
+  last stay in the browser's memory. A translated list you choose is read in the
+  page and sent nowhere; for the products in it, BM is asked again for the
+  texts it has now. The lists and import files are saved to your computer.
 - **Export**: for metadata it reads the object types, attributes and attribute
   groups from the BM you're signed in to, when you open it and again when you
   download or copy. It changes nothing there. For orders it runs BM's own order

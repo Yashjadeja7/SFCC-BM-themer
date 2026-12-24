@@ -33,7 +33,7 @@ test("the short name of an instance", () => {
 test("shortcuts: one key for one thing, and only with Alt+Shift", () => {
   const press = (code, o) => L.keyFor(Object.assign({ code, altKey: true, shiftKey: true }, o));
   assert.equal(new Set(Object.values(L.KEYS)).size, Object.keys(L.KEYS).length);
-  for (const id of ["images", "tree", "pages", "export", "clocks", "dark"]) assert.equal(press("Key" + L.KEYS[id].slice(-1)), id);
+  for (const id of ["images", "tree", "pages", "plan", "words", "export", "clocks", "dark"]) assert.equal(press("Key" + L.KEYS[id].slice(-1)), id);
   assert.equal(press("KeyF"), "", "Find a field takes care of its own");
   assert.equal(press("KeyE", { ctrlKey: true }), "");
   assert.equal(press("KeyE", { shiftKey: false }), "");
@@ -224,6 +224,14 @@ test("places in BM: the user's correction wins, bad ones don't get in", () => {
   assert.equal(L.setParts({}, {}), false);
   assert.equal(L.part("form.id"), "[data-dw-tooltip]");
   L.BM_PARTS.forEach((p) => assert.equal(E.safeSelector(p.s), p.s, p.id));
+  // What gets pressed isn't decided by a download, only by us or the user.
+  const press = { "app.new": "button.other" }, ours = L.part("app.new");
+  assert.equal(L.setParts({}, press), false);
+  assert.equal(L.part("app.new"), ours);
+  assert.equal(L.packPart(L.BM_PARTS.find((p) => p.id === "app.new"), press), "");
+  assert.equal(L.setParts(press, {}), true);
+  assert.equal(L.part("app.new"), "button.other");
+  L.setParts({}, {});
 });
 
 test("HTML notes", () => {

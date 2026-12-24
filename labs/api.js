@@ -9,6 +9,7 @@
                                  the Upload and Undo buttons in labs/files.js
      L.bases()                   where BM's two applications are, for links
      L.mem                       chrome.storage.session, gone with the browser
+     L.kept(name, ms, load)      what hardly changes, asked once in a while
 
    The others only read: lists and searches from the API, PROPFIND and GET from
    the folders. BM decides what each user may see, and where they may write. */
@@ -34,6 +35,21 @@
     drop: (key) => { try { chrome.storage.session.remove(key, () => void chrome.runtime.lastError); } catch (e) {} }
   };
 
+  // The menu only has what this user may open, so it tells who's asking: what was
+  // read for one user isn't shown to the next. "" without a menu.
+  function who() {
+    try { const l = JSON.parse(document.querySelector(L.part("menu.data")).textContent); return Array.isArray(l) && l.length && L.search ? L.search.menuCode(l.map((e) => e.id)) : ""; } catch (e) { return ""; }
+  }
+  // Something small that hardly changes: from memory when it's not older than
+  // `ms`, else from BM. What goes wrong isn't remembered.
+  async function kept(name, ms, load) {
+    const key = ["sfccKept", location.host, who(), name].join("|"), had = await mem.get(key);
+    if (had && Date.now() - had.at < ms) return had.v;
+    const v = await load();
+    mem.set(key, { at: Date.now(), v });
+    return v;
+  }
+
   /* ---------- BM's API ---------- */
   // The same sign-in BM's screens do (lwccomponents/ecom-request-decorator.js):
   // the session cookie buys a short-lived token. BM's client ID is read from
@@ -44,9 +60,13 @@
     const any = document.querySelector('script[src*="/on/demandware.static/Sites-Site/-/default/"], link[href*="/on/demandware.static/Sites-Site/-/default/"]');
     const dir = any && /^.*?\/on\/demandware\.static\/Sites-Site\/-\/default\/[^/]+\//.exec(any.src || any.href);
     if (!dir || new URL(dir[0]).origin !== location.origin) throw new Error("no BM files");
+    // The folder's name changes with each release, so this can be kept.
+    const key = "sfccClient|" + dir[0], had = await mem.get(key);
+    if (had) return client = had;
     const js = await (await fetch(dir[0] + "lwccomponents/ecom-request-decorator.js")).text();
     const id = /client_id['"]\s*,\s*['"]([\w-]{20,60})['"]/.exec(js);
     if (!id) throw new Error("no client");
+    mem.set(key, id[1]);
     return client = id[1];
   }
   async function signIn() {
@@ -156,5 +176,5 @@
   }
 
   // Tools that can be opened from the search: id -> { items: [{ id, t, w }], open(id) }.
-  Object.assign(L, { api, send, queue, signedIn, mem, dav, bases, siteId, tools: {} });
+  Object.assign(L, { api, send, queue, signedIn, mem, who, kept, dav, bases, siteId, tools: {} });
 })();

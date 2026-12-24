@@ -66,7 +66,7 @@ test("a group is whole, or it isn't written", () => {
 test("only the groups BM shows, in its order", () => {
   const a = attr("a"), list = [group("Two", [a], { position: 2 }), group("Ghost", [a], { position: 0 }), group("One", [], { position: 0 }), group("One", [a], { position: 1 })];
   eq(X.realGroups(list, ["One", "Two"]).map((g) => [g.id, X.members(g).length]), [["One", 1], ["Two", 1]], "an ID that's there twice: the one with something in it");
-  eq(X.realGroups(list, null).length, 4);
+  eq(X.realGroups(list, null).map((g) => [g.id, X.members(g).length]), [["Ghost", 1], ["One", 1], ["Two", 1]], "BM's page couldn't be read: each ID once, never the empty double");
   eq(X.groupsOf(X.realGroups(list, ["One", "Two"]), new Set(["a"])).map((g) => g.id), ["One", "Two"]);
   eq(X.groupsOf(list, new Set(["b"])), []);
 });

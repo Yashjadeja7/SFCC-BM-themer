@@ -123,7 +123,7 @@
     // The items you opened, what you typed for them, and in memory: the last
     // search and what was found.
     clear.addEventListener("click", () => { try {
-      chrome.storage.session.get(null, (r) => { const keys = Object.keys(r || {}).filter((k) => /^sfcc(Search|Ask|Pages)/.test(k)); if (keys.length) chrome.storage.session.remove(keys); });
+      chrome.storage.session.get(null, (r) => { const keys = Object.keys(r || {}).filter((k) => k.startsWith("sfcc")); if (keys.length) chrome.storage.session.remove(keys); });
       chrome.storage.local.remove(["sfccThemerRecent", "sfccThemerTyped"], () => P.toast("Forgotten. Your favourites stay."));
     } catch (e) {} });
     return [h("div", {}, [clear])];
@@ -176,6 +176,14 @@
     pages: {
       about: "Your Page Designer pages with what's on them, so you recognise them. Find those that nobody sees any more, copies, and pages nothing leads to; search the text on them, and see where a picture is used. It reads a library export from Impex or from your computer, and changes nothing.",
       open: "Open the pages", icon: "i-pages", hint: "See what's on them"
+    },
+    plan: {
+      about: "Campaigns, promotions and content slots on one calendar: what runs now, what ends soon, and when nothing runs at all. Press a promotion to see why it isn't shown, who gets it, and which others it can't be combined with. Press a day to see only what runs then. It changes nothing.",
+      open: "Open the calendar", icon: "i-plan", hint: "What runs when"
+    },
+    words: {
+      about: "Products, categories and promotions without a text in one of your languages. Download what's missing as a list for a translator, read it back when it's done, and get a file for BM's catalog import. Nothing changes in BM until you import that file yourself.",
+      open: "Open translations", icon: "i-words", hint: "What's missing where"
     },
     export: {
       about: "Metadata: tick attributes or whole object types and download them as one XML file, with the groups they're in. Orders: the Orders list has a button that exports the whole list, the orders you ticked, or the one you have open. The orders stay as they are.",
@@ -249,14 +257,15 @@
     return b;
   }
   // The blur's switch says whether something is blurred now, not whether the tool
-  // is ready: people share their screen on the strength of it.
+  // is ready: people share their screen on the strength of it. The same for its
+  // shortcut: it's only there once the tool is on (background.js).
   function privacyCard() {
     const on = isOn("privacy") && !!labsState.privacy;
     const sw = h("input", { type: "checkbox", role: "switch", id: "blurNow", "aria-describedby": "blurSub", "data-key": "blur" });
     sw.checked = on;
     sw.addEventListener("change", () => { if (sw.checked) toggle("privacy", true); else { setState({ privacy: false, peekUntil: 0 }); render(); } });
     return h("div", { class: "card quick" + (on ? " on" : "") }, [
-      h("label", { class: "quick-head", for: "blurNow" }, [P.icon("i-hide"), h("span", { class: "tile-text grow" }, [h("span", { class: "tile-name", text: "Privacy blur" }), h("span", { class: "tile-sub", id: "blurSub", text: on ? "Customer data is blurred" : "Off · " + keyOf("privacy") })]),
+      h("label", { class: "quick-head", for: "blurNow" }, [P.icon("i-hide"), h("span", { class: "tile-text grow" }, [h("span", { class: "tile-name", text: "Privacy blur" }), h("span", { class: "tile-sub", id: "blurSub", text: on ? "Customer data is blurred" : isOn("privacy") ? "Off · " + keyOf("privacy") : "Off" })]),
         h("span", { class: "switch" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])]),
       privacyChips("home")]);
   }
@@ -313,7 +322,7 @@
     if (!list) return;
     const usePack = P.settings && P.settings.rulePack;
     list.replaceChildren(...L.BM_PARTS.map((p) => {
-      const base = (usePack && packParts[p.id]) || p.s, mine = parts[p.id];
+      const base = (usePack && L.packPart(p, packParts)) || p.s, mine = parts[p.id];
       const found = h("span", { class: "part-n", role: "status" });
       const input = h("input", { type: "text", class: "text-input", spellcheck: "false", autocomplete: "off", "aria-label": "Selector for " + p.name });
       input.value = mine || base;

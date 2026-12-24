@@ -128,15 +128,21 @@
         busy = ""; paint();
       }
       // The newest few files that are a library, whatever they're called.
+      let kept = null;                                        // the last export that was read
+      let sniffed = new Map();                                // path + date -> is it a library?
       async function exportsIn(go) {
+        if (!sniffed.size) sniffed = new Map(await L.mem.get("sfccLibraries|" + ctx.host) || []);
         const all = P.order((await L.dav.list("Impex/src/", true, go)).filter((f) => !f.dir)).slice(0, LOOK), out = [];
         for (let i = 0; i < all.length && out.length < 1; i += 12) {
-          const some = await Promise.all(all.slice(i, i + 12).map((f) => /\.gz$/i.test(f.path) ? (/librar/i.test(f.path) ? f : null) : L.dav.read(f.path, 0, 3000, go).then((r) => P.isLibrary(r.text) ? f : null, (e) => { if (e.status === 401 || go.aborted) throw e; return null; })));
+          const some = await Promise.all(all.slice(i, i + 12).map((f) => sniffed.has(f.path + f.at) ? (sniffed.get(f.path + f.at) ? f : null) : /\.gz$/i.test(f.path) ? (/librar/i.test(f.path) ? f : null) : L.dav.read(f.path, 0, 3000, go).then((r) => { const is = P.isLibrary(r.text); sniffed.set(f.path + f.at, is); return is ? f : null; }, (e) => { if (e.status === 401 || go.aborted) throw e; return null; })));
           out.push(...some.filter(Boolean));
         }
+        L.mem.set("sfccLibraries|" + ctx.host, [...sniffed].slice(-300));
         return out.sort((a, b) => b.at - a.at);
       }
       async function open(f, go) {
+        // Closed and opened again: it was read already. The names are asked anyway.
+        if (kept && kept.site === site && kept.f.path === f.path && kept.f.at === f.at && Date.now() - kept.t < 3600e3) { lib = kept.lib; use(kept.f, go); return; }
         busy = "Reading " + f.name + "…"; problem = ""; paint();
         if (f.size > BIG) throw said(f.name + " is too big to read here (" + Math.round(f.size / 1048576) + " MB).");
         await show(f, await L.dav.blob(f.path, go), go);
@@ -163,6 +169,10 @@
           if (performance.now() - t > 30) { busy = "Reading " + f.name + ", " + Math.round(r.value * 100) + "%"; status(); await new Promise((ok) => setTimeout(ok)); if (go.aborted) return; t = performance.now(); }
         }
         if (!lib.items.size) throw said("“" + f.name + "” has no content in it.");
+        use(f, go);
+      }
+      function use(f, go) {
+        kept = f.own ? null : { site, f, lib, t: kept && kept.lib === lib ? kept.t : Date.now() };
         lib.id = lib.library || site; w = P.look(lib, Date.now(), site); from = f; busy = ""; problem = ""; folderFiles = null; reading = null; dates = new Map(); dated = null; folder = ""; how = "all"; shown = PART; sel = ""; pics = [...w.pics.values()].sort((a, b) => a.path.localeCompare(b.path));
         const here = /#\/edit\/page\/([^/?#]+)/.exec(location.hash); if (here && w.by.has(decodeURIComponent(here[1]))) sel = decodeURIComponent(here[1]);
         merge(); tryDates(go); paint();
@@ -192,8 +202,10 @@
       // When was it made, and last changed? The file doesn't say; the API may.
       const dateOf = (id, go) => { if (!dates.has(id)) dates.set(id, L.api(DATA + "libraries/" + enc(lib.id) + "/content/" + enc(id) + "?select=" + enc("(creation_date,last_modified)"), null, go).then((j) => { const d = { made: Date.parse(j.creation_date) || 0, last: Date.parse(j.last_modified) || 0 }; dates.set(id, d); return d; }, () => { dates.set(id, null); return null; })); return Promise.resolve(dates.get(id)); };
       async function tryDates(go) {
+        const no = "sfccNoDates|" + ctx.host + "|" + L.who(); if (Date.now() - (await L.mem.get(no) || 0) < 3600e3 || go.aborted) return;
         const some = w.list.filter((s) => s.kind === "page").slice(0, 3);
         for (const s of some) { const d = await dateOf(s.id, go); if (d && d.last) { dated = { ok: true, all: false }; paint(); return; } }
+        if (some.length && !go.aborted) L.mem.set(no, Date.now());
       }
       async function allDates() {
         if (!dated || dated.all) return;
