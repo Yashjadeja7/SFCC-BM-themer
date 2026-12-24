@@ -19,7 +19,7 @@
   const L = window.SFCCLABS;
   if (!L || !L.register || !L.images || !L.api) return;
   const I = L.images, DATA = "data/v99_9/", enc = encodeURIComponent;
-  const MOST = 5000, HIDDEN = 5000, CHECKED = 1500, PART = 120, ZIP_SIZE = 1e9, ZIP_FILES = 60000, POOL = 500, KEPT = 31 * 864e5, UPLOAD = 100 * 1024 * 1024;
+  const MOST = 5000, HIDDEN = 5000, CHECKED = 1500, PART = 120, ZIP_SIZE = 1e9, ZIP_FILES = 60000, POOL = 500, KEPT = 31 * 864e5, STILL = 15 * 60e3, UPLOAD = 100 * 1024 * 1024;
   const OK = ["image/jpeg", "image/png", "image/webp", "image/gif"];
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const said = (text) => Object.assign(new Error(text), { said: text });
@@ -188,10 +188,32 @@
         return L.api(DATA + "product_search", { query: { bool_query: { must: [is("catalog_id", catalog), is("online_flag", online)] } }, start, count: 200, expand: ["images"], sorts: [{ field: "id", sort_order: "asc" }], select: "(total,hits.(id,name,type.(**),image.(**),image_groups.(**)))" }, go);
       };
       const productsOf = (j) => (j.hits || []).map((x) => I.product(x, location.origin)).filter(Boolean);
-      async function read() {
+      // What was read and checked stays in the browser's memory for a while (STILL),
+      // so opening this again asks BM nothing. Saving always asks BM first.
+      const memory = (what) => ["sfccImages", ctx.host, L.who(), site, what].join("|");
+      let readAt = 0, checkedAll = false, keepT = 0;
+      function remember(all) {
+        if (!readAt || reading || problem) return;
+        if (all) { const v = { at: readAt, total, catalog, list: I.pack(list) }; if (JSON.stringify(v).length < 3.5e6) L.mem.set(memory("list"), v); else L.mem.drop(memory("list")); }
+        L.mem.set(memory("files"), { at: readAt, gone: [...gone], changed: [...changed], all: checkedAll });
+      }
+      const rememberSoon = () => { if (!keepT) keepT = setTimeout(() => { keepT = 0; if (box) remember(false); }, 1500); };
+      async function restore(go) {
+        const l = memory("list"), f = memory("files"), had = await L.mem.all([l, f]), x = had[l], y = had[f];
+        if (go.aborted) return true;
+        if (!x || !x.list || Date.now() - x.at > STILL) return false;
+        try { list = I.unpack(x.list); } catch (e) { list = []; return false; }
+        readAt = x.at; total = x.total; catalog = x.catalog; reading = false;
+        if (y && y.at === x.at) { gone = new Set(y.gone); changed = new Map(y.changed); checkedAll = !!y.all; }
+        toCheck = Math.min(CHECKED, list.length); if (checkedAll) checked = toCheck;
+        match(); paint(); if (!checkedAll) check(go);
+        return true;
+      }
+      async function read(again) {
         const ac = work = new AbortController(), go = ac.signal; hidden = null;
-        list = []; gone = new Set(); fresh.forEach((f) => URL.revokeObjectURL(f.url)); fresh = new Map(); changed = new Map(); tiles = new Map(); total = checked = toCheck = 0; problem = ""; reading = true;
+        list = []; gone = new Set(); fresh.forEach((f) => URL.revokeObjectURL(f.url)); fresh = new Map(); changed = new Map(); tiles = new Map(); total = checked = toCheck = 0; problem = ""; reading = true; readAt = 0; checkedAll = false;
         paint();
+        if (!again && await restore(go)) return;
         try {
           const s = await L.api(DATA + "sites/" + enc(site) + "?select=" + enc("(site_catalog_id)"), null, go);
           if (!s.site_catalog_id) throw said("This site has no catalog.");
@@ -212,7 +234,7 @@
           if (e.name === "AbortError") return;
           problem = e.said || (e.status === 401 ? "BM says you're signed out." : e.status === 403 ? "You don't have access to this site's products." : "Couldn't read the products.");
         }
-        reading = false; match(); paint();
+        reading = false; if (!problem) { readAt = Date.now(); remember(true); } match(); paint();
         if (!problem) check(go);
       }
       // Products that aren't online aren't in the list, but a file can be theirs too.
@@ -244,33 +266,38 @@
       const looked = (s) => {
         if (!s.here || fresh.has(s.path) || changed.has(s.path)) return;
         const go = work.signal;
-        turn(async () => { if (!go.aborted && !changed.has(s.path) && await look(s.file, s.path, go) === 200 && changed.get(s.path)) paint(); }).catch(() => {});
+        turn(async () => { if (!go.aborted && !changed.has(s.path) && await look(s.file, s.path, go) === 200) { rememberSoon(); if (changed.get(s.path)) paint(); } }).catch(() => {});
       };
       const at = (url, path) => changed.get(path) ? I.dated(url, changed.get(path)) : url;
       // BM knows the name of an image, not whether its file was ever uploaded.
       async function check(go) {
         const todo = list.filter((p) => p.file.startsWith(location.origin + "/")).slice(0, CHECKED);
         toCheck = todo.length;
-        const next = todo.values();
+        // The ones you see are looked at anyway (looked): leave those for last.
+        const next = todo.slice(PART).concat(todo.slice(0, PART)).values();
         await Promise.all([1, 2, 3, 4, 5, 6].map(async () => {
           for (const p of next) {
-            try { const r = await fetch(p.file, { method: "HEAD", signal: go }); if (r.status === 404) gone.add(p.id); } catch (e) { if (go.aborted) return; }
+            if (!changed.has(p.path)) try { const r = await fetch(p.file, { method: "HEAD", signal: go }); if (r.status === 404) gone.add(p.id); } catch (e) { if (go.aborted) return; }
             if (++checked % 40 === 0 || checked === toCheck) paint();
           }
         }));
+        if (go.aborted) return;
+        checkedAll = true; remember(false);
       }
 
       /* ---------- the sheet ---------- */
       const paint = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); }); };
       const pick = (id) => id === "pool" ? I.pick(list.filter((p) => waiting.has(p.id)), "all", "", gone, q) : I.pick(list, id, view, gone, q);
       const now = () => pick(what);
+      const ago = () => { const n = readAt ? Math.round((Date.now() - readAt) / 60e3) : 0; return n ? "As of " + n + (n === 1 ? " minute" : " minutes") + " ago" : ""; };
       // What's going on, next to the buttons. By itself, as it changes with every file.
       function status() {
         if (!box) return;
         els.stop.hidden = !zipping;
         els.say.classList.toggle("bad", !!problem);
         els.say.textContent = problem || (zipping ? "Downloading " + zipping.done.toLocaleString("en") + " of " + zipping.all.toLocaleString("en") + (zipping.sum > 1e6 ? ", " + I.size(zipping.sum) : "") + (line.length ? ", then " + line.length + " more" : "") + "…" : told || (reading ? "Reading products" + (total ? ", " + list.length + " so far" : "") + "…" : checked < toCheck ? "Checking files, " + checked + " of " + toCheck + "…"
-          : total > MOST ? "The first " + MOST + " of " + total + " products" : toCheck === CHECKED && list.length > CHECKED ? "Files checked for the first " + CHECKED : ""));
+          : total > MOST ? "The first " + MOST + " of " + total + " products" : toCheck === CHECKED && list.length > CHECKED ? "Files checked for the first " + CHECKED : ago()));
+        els.again.hidden = reading || !ago();
       }
       function draw() {
         if (!box) return;
@@ -716,7 +743,7 @@
           v.children.forEach((i) => { if (!p.shots.some((s) => s.view === id && s.path === i.path)) { const file = I.dated(t.m.base + safePath(i.path), stamp); p.shots.push(was.find((s) => s.view === id && s.path === i.path) || { view: id, file, here: true, path: i.path, small: file }); } });
         }));
         const first = p.shots[0]; p.n = Math.max(0, ...Object.values(p.views)); p.file = first ? first.file : ""; p.path = first ? first.path : ""; p.small = first ? first.small : "";
-        gone.delete(p.id);
+        gone.delete(p.id); remember(true);
         if (first && !fresh.has(first.path)) fetch(first.file, { method: "HEAD", cache: "no-store" }).then((r) => { if (r.status === 404) { gone.add(p.id); paint(); } }, () => {});
       }
       function undo() {
@@ -946,13 +973,14 @@
         els.view = h("select"); els.view.setAttribute("aria-label", "View type"); els.view.addEventListener("change", () => { view = els.view.value; draw(); });
         els.say = h("span", "pi-say"); els.say.setAttribute("role", "status");
         els.stop = h("button", "btn", "Stop"); els.stop.type = "button"; els.stop.hidden = true; els.stop.addEventListener("click", () => { if (zipping) zipping.stop(); });
+        els.again = h("button", "btn", "Read again"); els.again.type = "button"; els.again.title = "Ask BM for the products and their images as they are now"; els.again.addEventListener("click", () => { if (!reading) leave(() => { drop(); reads = read(true); }); });
         els.copy = h("button", "btn", "Copy IDs"); els.copy.type = "button"; els.copy.title = "One on each line, for the search on BM's Products screen"; els.copy.addEventListener("click", copy);
         els.get = h("button", "btn"); els.get.type = "button"; els.get.append(icon("down"), "Download"); els.get.setAttribute("aria-haspopup", "true"); els.get.addEventListener("click", menu);
         get.style.position = "relative"; get.append(els.get);
         const x = h("button", "btn only flat"); x.type = "button"; x.title = "Close (Esc)"; x.setAttribute("aria-label", "Close"); x.append(icon("x")); x.addEventListener("click", shut);
         els.pool = h("button", "btn"); els.pool.type = "button"; els.pool.dataset.k = "pool"; els.pool.append(icon("pool"), "Image pool"); els.pool.title = "Add new images to many products at once"; els.pool.addEventListener("click", () => { if (T.busy || pool.length) T.open = true; else T.open = !T.open; tray(); });
         els.tray = h("section", "pi-tray"); els.tray.hidden = true; els.tray.setAttribute("aria-label", "Image pool");
-        row.append(h("h2", "", "Product images"), find, els.say, els.stop, els.copy, get, els.pool, x);
+        row.append(h("h2", "", "Product images"), find, els.say, els.stop, els.again, els.copy, get, els.pool, x);
         w.append(...els.what, els.view);
         top.append(row, w);
         els.grid = h("div", "pi-grid"); els.grid.addEventListener("scroll", more, { passive: true });
@@ -992,7 +1020,7 @@
       function close() {
         if (!box) return;
         shutEdit(); drop();
-        if (work) work.abort(); if (zipping) zipping.stop(); zipping = null; line = []; clearTimeout(tellT);
+        if (work) work.abort(); clearTimeout(keepT); keepT = 0; remember(false); if (zipping) zipping.stop(); zipping = null; line = []; clearTimeout(tellT);
         pool.forEach((x) => URL.revokeObjectURL(x.thumb)); fresh.forEach((f) => URL.revokeObjectURL(f.url));
         box.remove(); box = null; list = []; pool = []; waiting = new Map(); fresh = new Map(); held = null; tiles = new Map(); els = {}; pickFile = null;
         ctx.ui.dock.style.visibility = "";

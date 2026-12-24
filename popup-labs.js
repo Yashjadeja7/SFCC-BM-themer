@@ -123,7 +123,7 @@
     // The items you opened, what you typed for them, and in memory: the last
     // search and what was found.
     clear.addEventListener("click", () => { try {
-      chrome.storage.session.get(null, (r) => { const keys = Object.keys(r || {}).filter((k) => k.startsWith("sfccSearch")); if (keys.length) chrome.storage.session.remove(keys); });
+      chrome.storage.session.get(null, (r) => { const keys = Object.keys(r || {}).filter((k) => k.startsWith("sfcc")); if (keys.length) chrome.storage.session.remove(keys); });
       chrome.storage.local.remove(["sfccThemerRecent", "sfccThemerTyped"], () => P.toast("Forgotten. Your favourites stay."));
     } catch (e) {} });
     return [h("div", {}, [clear])];

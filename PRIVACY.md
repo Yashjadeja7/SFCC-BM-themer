@@ -107,9 +107,18 @@ you've added.
   pool. Pictures you add, edit or put in the pool stay in the open page. Only when you press *Save
   to BM* (or *Undo* after it) are they uploaded to that BM, into your
   catalog's image folder, and the product's image list is saved, with your session
-  and your rights. They go nowhere else. Nothing is stored by the extension.
+  and your rights. They go nowhere else. The list of products (ID, name and image
+  addresses) and which files were found stay in the browser's memory
+  (`chrome.storage.session`) for up to 15 minutes, so that opening the tool again
+  doesn't ask BM for all of it again; nothing is written to disk. *Read again* asks
+  BM at once.
   Downloads are put together in the page and saved to your computer. *Copy IDs*
   puts product IDs on your clipboard.
+- **Kept in memory to ask BM less**: besides the lists named here, that same memory
+  holds the names of your catalogs (30 minutes), which files in `Impex/src` are
+  library exports, the words you searched in the last five minutes, and the ID of
+  BM's own client, which is in a public file of BM. It's gone when the
+  browser closes, and *Forget what I searched for* clears all of it.
 - **Category map**: when you open it, it asks that BM for its catalogs and the
   categories of the one you look at, and for the products of the categories you
   open: ID, name, first image, whether it's online and which categories it's in.

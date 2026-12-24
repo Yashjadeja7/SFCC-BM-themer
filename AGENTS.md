@@ -53,6 +53,10 @@ step, no dependencies) for Salesforce B2C Commerce Business Manager (BM).
 - The search runs on every key. `search-lib.js` compares a typed word with each
   known word once (`fitsOf`), not with every item: keep it that way, and time it
   with a few thousand items after changing `score`.
+- BM takes about 0.3 s for each request; our own code takes 3-4 ms for a whole page. So to
+  make something faster, ask BM less: `L.kept` for what hardly changes, `L.mem` with `L.who()`
+  in the key for lists. Never keep what a save is checked against, and give people a way to
+  read it again.
 - Nothing is saved in BM without the user pressing Save. In forms we fill in and
   they press BM's button. Three tools write to BM themselves: *Product images* (all
   through `commit` in `labs/images.js`), *Files* (`send` and `undo` in

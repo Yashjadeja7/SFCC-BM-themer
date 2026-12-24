@@ -19,7 +19,17 @@ haven't been used on many BMs yet, so try them on a sandbox first.
   copies, empty or not linked; see where a picture, content block or content asset is used.
   It only reads.
 
+### Changed
+- **Less waiting for BM.** *Product images* opens at once the second time, also on another
+  page: what it read stays in the browser's memory for 15 minutes, and *Read again* asks BM for
+  it anew. For 400 products that's no request instead of over 400. *Pages* doesn't read the same export
+  twice, *Category map* opens with fewer steps, and the search doesn't ask BM again for words
+  it just looked up, or for its sign-in details on each page.
+
 ### Fixed
+- **Tab in the search goes to what you meant.** *custom* and Tab searched only the menu, because
+  BM's *Custom Preferences* came first. Now it lists the site preferences. *custom preference
+  wishlist* and Tab searches the preferences for *wishlist*, and so on for every kind.
 - **Product images**
   - Nothing can be saved while dropped images are still being added. Before, images could end
     up on the product without their file.

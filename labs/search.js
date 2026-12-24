@@ -151,11 +151,12 @@
 
       let box = null, input, list, status, scopeEl, hints, style = null, back = null;
       const FIRST = 60;          // rows of one kind; more come when you scroll to them
-      let named = "", limit = FIRST;      // named: the kind that was typed ("attributes"), for Tab
+      let limit = FIRST;
       let scope = "", sel = -1, moved = false, view = [], flat = [], recent = [], favs = [], shown = { on: "", keys: [] };
       let menu = [], urls = {}, bases = {}, site = "", fixed = [], failed = "", rights = "", note = null, want = null, down = null, pool = null, frame = 0, drawn = { key: "", end: "", n: 0 };
       const lists = {};           // kind -> { items, at, more, loading }
       const live = {};            // kind -> { q, all, total, count }: the last question
+      const asked = {};           // kind -> { site, l: the last questions, newest first }: not asked again for a while
       const found = {};           // kind -> { site, items }: what the answers brought, newest first
       const broke = {};           // kind -> when BM couldn't give it: left out, and left alone for half a minute
       const RECENT = "sfccThemerRecent", FAVS = "sfccThemerFavs", TYPED = "sfccThemerTyped";
@@ -200,13 +201,14 @@
       async function fillLists() {
         const srcs = LISTS.filter((s) => s.per !== "site" || site), now = site;
         const cold = srcs.filter((s) => !lists[s.k] || lists[s.k].site !== site);
-        const asked = LIVE.filter((s) => !found[s.k] || found[s.k].site !== site);
-        if (cold.length || asked.length) {
+        const ask = LIVE.filter((s) => !found[s.k] || found[s.k].site !== site);
+        if (cold.length || ask.length) {
           cold.forEach((s) => { lists[s.k] = { items: [], at: 0, more: false, loading: false, site }; });
-          const had = await mem.all(cold.concat(asked).map(cacheKey));
+          const had = await mem.all(cold.concat(ask).map(cacheKey).concat(ask.map((s) => cacheKey(s) + "|asked")));
           if (site !== now) return;
           cold.forEach((s) => { const h = had[cacheKey(s)]; if (h && Array.isArray(h.items)) Object.assign(lists[s.k], { items: h.items, at: h.at, more: h.more }); });
-          asked.forEach((s) => { const h = had[cacheKey(s)]; found[s.k] = { site, items: h && Array.isArray(h.items) && Date.now() - h.at < 60 * MIN ? h.items : [] }; });
+          ask.forEach((s) => { const l = had[cacheKey(s) + "|asked"]; if (Array.isArray(l) && !asked[s.k]) asked[s.k] = { site, l }; });
+          ask.forEach((s) => { const h = had[cacheKey(s)]; found[s.k] = { site, items: h && Array.isArray(h.items) && Date.now() - h.at < 60 * MIN ? h.items : [] }; });
         }
         const old = srcs.filter((s) => !lists[s.k].loading && Date.now() - lists[s.k].at >= s.keep);
         old.forEach(fill);
@@ -233,7 +235,9 @@
       // Products and the like are kept once found: next time they're there at once.
       function keep(k, items) {
         const f = found[k] = found[k] && found[k].site === site ? found[k] : { site, items: [] }, ids = new Set(items.map((x) => x.id + "|" + (x.g || "")));
-        f.items = items.concat(f.items.filter((x) => !ids.has(x.id + "|" + (x.g || "")))).slice(0, 300);
+        const all = items.concat(f.items.filter((x) => !ids.has(x.id + "|" + (x.g || ""))));
+        f.items = all.slice(0, 600);
+        if (all.length > 600 && asked[k]) asked[k].l = [];           // some of what they found is gone
         const src = LIVE.find((s) => s.k === k);
         if (src) mem.set(cacheKey(src), { at: Date.now(), items: f.items.map(bare) });
       }
@@ -262,6 +266,15 @@
       /* ---------- asked as you type ---------- */
       const askable = () => LIVE.concat(LISTS.filter((s) => s.path && lists[s.k] && lists[s.k].more).map((s) => ({ k: s.k, per: s.per, ask: byWords(s.path, s.ask, s.pick) })));
       let timer = 0, going = null, waiting = 0;
+      // Backspace, the same words again or on the next page: BM answered that
+      // already, and what it found was kept.
+      const ASKED = 5 * MIN;
+      const known = (k, q, count) => { const a = asked[k]; return a && a.site === site ? a.l.find((x) => Date.now() - x.at < ASKED && (x.all ? q.startsWith(x.q) : x.q === q && x.count >= count)) : null; };
+      function note_(k) {
+        const a = asked[k] = asked[k] && asked[k].site === site ? asked[k] : { site, l: [] }, x = Object.assign({ at: Date.now() }, live[k]);
+        a.l = [x].concat(a.l.filter((y) => y.q !== x.q && Date.now() - y.at < ASKED)).slice(0, 40);
+        const src = LIVE.find((s) => s.k === k); if (src) mem.set(cacheKey(src) + "|asked", a.l);
+      }
       function askLive() {
         clearTimeout(timer); timer = 0;
         if (going) { going.abort(); going = null; waiting = 0; }
@@ -273,15 +286,16 @@
           timer = 0;
           const ac = going = new AbortController();
           askable().filter((s) => (!scope || s.k === scope) && !(Date.now() - broke[s.k] < 30e3)).forEach((s) => {
-            const was = live[s.k];
+            const was = known(s.k, q, scope ? 50 : 12) || live[s.k];
             // All of "sum" is known, so "summer" is in there already.
             const count = scope ? 50 : 12;
-            if (was && was.site === site && (was.all ? q.startsWith(was.q) : was.q === q && was.count >= count)) return;
+            if (was && was.site === site && (was.all ? q.startsWith(was.q) : was.q === q && was.count >= count)) { live[s.k] = was; return; }
             waiting++;
             s.ask(q, site, ac.signal, count).then((j) => {
               const items = (j.hits || []).map((x) => S.record(s.k, x)).filter(Boolean);
               live[s.k] = { q, site, count, total: j.total || 0, all: (j.total || 0) <= (j.hits || []).length }; delete broke[s.k];
               if (items.length) keep(s.k, items);
+              note_(s.k);
             }).catch((e) => { if (e.name !== "AbortError") { trouble(e, s.k); live[s.k] = { q, site, count, total: 0, all: refused(e) }; } })
               .finally(() => { if (going === ac) { waiting--; changed(); } });
           });
@@ -324,7 +338,6 @@
         if (!box) return;
         const q = input.value, was = flat[sel];
         view = q.trim() || scope ? S.find(everything(), q, { scope, app: ctx.place.app, recent, favs, typed: habits.filter(here), per: scope ? limit : 0 }).sections : start();
-        named = scope ? "" : S.tabScope(q, Math.max(0, ...view.map((s) => s.fit || 0)));
         const on = scope + "|" + q;
         if (q.trim() && shown.on === on) view = S.settle(view, shown.keys);
         shown = { on, keys: view.map((s) => s.key) };
@@ -411,14 +424,15 @@
         lit = r;
         if (r) { r.setAttribute("aria-selected", "true"); input.setAttribute("aria-activedescendant", r.id); if (scroll) { if (i === 0) list.scrollTop = 0; else r.scrollIntoView({ block: "nearest" }); } }
         else input.removeAttribute("aria-activedescendant");
-        // A kind that was typed counts for more than the row you're on.
-        const k = named || (it ? it.k : "");
-        hints.tab.hidden = !!scope || !k;
-        if (k) hints.tab.lastChild.data = (named && !partial(k) ? " All " : " Only ") + S.kind(k).name.toLowerCase();
+        // What Tab will do. It says so before you press it.
+        const to = tab();
+        hints.tab.hidden = !to;
+        if (to) hints.tab.lastChild.data = (to.all && !partial(to.k) ? " All " : " Only ") + S.kind(to.k).name.toLowerCase();
         hints.copy.hidden = !copyable(it);
         hints.tabbed.hidden = hints.fav.hidden = !it;
         if (it) hints.fav.lastChild.data = isFav(it) ? " Unfavourite" : " Favourite";
       }
+      const tab = () => scope ? null : S.tabTo(input.value, Math.max(0, ...view.map((s) => s.fit || 0)), flat[sel], moved, view.map((s) => s.k).filter(Boolean));
       function narrow(k, keep) {
         scope = k; moved = false; sel = -1; want = null; limit = FIRST;
         if (!keep) input.value = "";
@@ -679,10 +693,9 @@
         else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "d" || e.key === "D")) { if (flat[sel]) favour(flat[sel]); }
         else if (e.key === "Delete" && e.shiftKey && input.selectionStart === input.value.length) { if (flat[sel]) forget(flat[sel]); }
         else if (e.key === "Tab") {
-          const it = flat[sel];
+          const to = tab();
           if (e.shiftKey) { if (scope) narrow("", true); }
-          else if (named) narrow(named);                     // empty when there's a scope
-          else if (it && !scope) narrow(it.k, true);
+          else if (to) { input.value = to.rest; narrow(to.k, true); }
         } else if (e.key === "Backspace" && scope && !input.value) narrow("", true);
         else return;
         e.preventDefault();
@@ -701,7 +714,7 @@
       function show_() {
         if (box) { input.select(); input.focus(); return; }
         back = document.activeElement;
-        failed = ""; Object.keys(broke).forEach((k) => delete broke[k]); note = want = down = lit = null; drawn = { key: "", end: "", n: 0 }; named = ""; limit = FIRST; shown = { on: "", keys: [] }; scope = ""; sel = -1; moved = false;
+        failed = ""; Object.keys(broke).forEach((k) => delete broke[k]); note = want = down = lit = null; drawn = { key: "", end: "", n: 0 }; limit = FIRST; shown = { on: "", keys: [] }; scope = ""; sel = -1; moved = false;
         readPage();
         build(); render();
         input.focus();

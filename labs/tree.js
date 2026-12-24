@@ -171,8 +171,8 @@
         reading = true; problem = ""; paint();
         try {
           const [s, c] = await Promise.all([
-            L.api(DATA + "sites/" + enc(site) + "?select=" + enc("(site_catalog_id)"), null, go).catch((e) => { if (e.status === 401 || e.name === "AbortError") throw e; return {}; }),
-            L.api(DATA + "catalogs?count=200&select=" + enc("(total,data.(id,name,root_category,owned_product_count))"), null, go).catch((e) => { if (e.status === 401 || e.name === "AbortError") throw e; return {}; })
+            L.kept("catalog of " + site, 30 * 60e3, () => L.api(DATA + "sites/" + enc(site) + "?select=" + enc("(site_catalog_id)"), null, go)).catch((e) => { if (e.status === 401 || e.name === "AbortError") throw e; return {}; }),
+            L.kept("catalogs", 30 * 60e3, () => L.api(DATA + "catalogs?count=200&select=" + enc("(total,data.(id,name,root_category,owned_product_count))"), null, go)).catch((e) => { if (e.status === 401 || e.name === "AbortError") throw e; return {}; })
           ]);
           catalogs = (c.data || []).filter((x) => x && x.id).map((x) => ({ id: String(x.id), name: T.text(x.name) || String(x.id), root: x.root_category ? String(x.root_category) : "", owns: x.owned_product_count || 0, mine: x.id === s.site_catalog_id }));
           if (s.site_catalog_id && !catalogs.some((x) => x.mine)) catalogs.unshift({ id: String(s.site_catalog_id), name: String(s.site_catalog_id), root: "", owns: 0, mine: true });
