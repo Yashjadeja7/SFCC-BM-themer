@@ -3,6 +3,123 @@
 All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+New tools for reading code, merchandising and your own ideas, all off until you turn them on (popup,
+*Tools*). They haven't been used on many BMs yet, so try them on a sandbox first.
+
+### Added
+- **Code** (Alt+Shift+S): read the code on your BM like in an editor, without a repository. Folders, tabs, colours,
+  a search through all files, Ctrl+P to go anywhere, and Ctrl+click to where a name is made. Point at a name to see
+  what it is. Every file says in plain words what it's for and which cartridge's copy runs.
+  - Give it a page's address and see what answers it, step by step, down to the template. Also for controllers from
+    before SFRA. When BM doesn't give the site's cartridge path, it says so instead of guessing which one runs.
+  - Compare it line by line with another code version, or see which files differ on another BM, tick off what you've reviewed, leave notes on lines, and copy
+    the review or a patch. Changed lines that are worth a look say why.
+  - Let it keep copies on this computer, and it tells you which files changed since you last looked, with each file's
+    history. Off by default.
+  - Copy a file, or a page with everything it runs, for an AI. Or save the code to a folder for your editor or an
+    agent: saving again only brings what changed.
+  - A check for missing cartridges, hooks and job steps without a script, and controllers that lose routes.
+- **Logs say what an error means.** What it usually comes from, what to look at, and the lines of code it names. *New
+  since … went live* lists what began with the last release. *Quotas* shows which of BM's limits are nearly reached.
+  Jobs say how long they usually take and what ran at the same time.
+- **Paste any time.** In *Clocks*, a line of a log, an order's date or the seconds since 1970 becomes the time in every
+  zone, also with *GMT+01:00* or *EST* in it, ready to copy, with a button for the errors at that moment. The filter in *Logs* takes a time too.
+- **Compare metadata with another BM.** *Export* shows which attributes the other one doesn't have or has differently,
+  so you can tick just those.
+- **Go from one tool to another**: press the name at the top of a tool's window. Unsaved work stays open underneath.
+- **Your own tools** (Alt+Shift+O): anybody can make a tool now. It's one JavaScript file. Drop it in or paste
+  its code, see what it wants to read, and add it: it gets a tile on *Home* and a place in the search. *Copy the
+  guide* gives Claude or another AI everything it needs to write one. Tools run in a sealed box: they only read what you
+  allowed, never customers, orders or site preferences, can't change anything in BM and can't send anything
+  anywhere. Good ones can come with the extension, through a pull request. The first is *Ready for the site?*: paste
+  product IDs and see which ones shoppers can't see yet, and why. Off by default.
+- **Category map** (Alt+Shift+C): a catalog's categories as a map, with their products as
+  pictures. Drag categories and products to where they belong, paste a list of IDs, start a
+  new category, and find what's offline, hidden by a parent, empty or in no category at all.
+  Nothing changes in BM before you press *Save to BM*. It stops if somebody else changed the
+  same categories meanwhile, and *Undo* puts everything back.
+- **Change site preferences from the search.** Press → on a preference to see its value on every
+  site, side by side, and change it for one site, a few or all of them. Nothing changes in BM
+  before you press *Save*; it stops if somebody else changed the same value meanwhile, and *Undo*
+  puts it back. Off by default: switch it on in the search's settings.
+- **Follow the connections in the search.** Press → on a result for everything it's connected to: a
+  product's categories, a coupon's campaigns, a campaign's promotions. ← goes back.
+- **Campaign calendar** (Alt+Shift+K): campaigns, promotions and content slots as bars over
+  time. What runs now, what ends soon, what has no end, and why a promotion doesn't run, who
+  gets it and which others it can't be combined with. It only reads.
+- **The search can learn your own words.** When a word finds nothing and you then open something
+  by another name, it asks whether to remember the word for it. Off by default: switch it on in
+  the search's new settings, the sliders next to what you type.
+- **Share what the search learns between your BMs**, for menu screens, commands and tools. Off by
+  default, in the same place.
+- **Export products with their images.** Tick products in *Export*, or paste a list of IDs, and
+  get one ZIP with BM's own product data and the image files, for *Site Import & Export* in
+  another BM. Variations, and the products in sets and bundles, come along. *Categories*, off by
+  default, adds which of the site's categories they're in.
+
+### Changed
+- **Less waiting for BM.** *Product images* opens at once the second time, also on another
+  page: what it read stays in the browser's memory for 15 minutes, and *Read again* asks BM for
+  it anew. Files that were there in the last half hour aren't checked again either. For 400
+  products that's no request instead of over 400.
+  *Category map* opens with fewer steps, and the search doesn't ask BM again for words it just
+  looked up, or for its sign-in details on each page.
+- **Export and Product images ask BM for much less.** Opening the list of all attributes again
+  takes 3 requests instead of about 100: BM says in one go how many attributes each object type
+  has, and only what changed is read again. The list says how old it is, with *Read again*. A
+  type you open or tick, and the file you download, always come fresh from BM.
+- **Open every tool from the popup's first page.** Each tool you switched on that opens on the page
+  has a tile there. *Tools* is now only for switching them on and off, and for their options.
+- **Your theme can't get lost any more.** Four big buttons on the first page are now one switch,
+  *Dark mode*. Press it twice and BM looks as before, also when it had its own look or followed
+  your computer. *BM's own* look is the switch *Use a theme* on the *Theme* page, which keeps your
+  theme for later. Alt+Shift+D does the same as the switch.
+- **Privacy blur moved from the popup's first page to *Tools***, with what it hides and a button to
+  stop it for a while. Alt+Shift+B works as before.
+
+### Fixed
+- **Category map**: products that were read while a save was running aren't lost from the map, *Undo* goes by
+  what BM had just before, and a save that stopped halfway can be undone. An ID that's already taken is noticed.
+- **Campaign calendar**: archived promotions, promotions that can never run, and ones that only run on certain days say
+  so. Who gets a promotion is shown for each campaign it's in.
+- **"BM doesn't let you read this" instead of "none"** in the search's lists, its connections and the product check.
+- **More site preferences count as secrets** and stay covered.
+- **The popup stays on the page you pressed.** With a busy browser it could slide one page too far.
+- **Tab in the search does the same each time.** On a row of BM's menu it went to the kind that happened to be
+  found first, so *order* and Tab led somewhere else depending on what had arrived from BM. Now it stays with the row
+  that's lit up.
+- **Tab in the search goes to what you meant.** *custom* and Tab searched only the menu, because
+  BM's *Custom Preferences* came first. Now it lists the site preferences. *custom preference
+  wishlist* and Tab searches the preferences for *wishlist*, and so on for every kind.
+- **Product images**
+  - Nothing can be saved while dropped images are still being added. Before, images could end
+    up on the product without their file.
+  - When BM's answer to a save gets lost, it looks what BM has now, and says so when it can't
+    tell. *Save* again or *Undo* works either way.
+  - Replacing an image that a product that isn't online shows too no longer changes it there:
+    yours gets a file of its own. The same when there are too many products to tell.
+- **Export**: a group that BM lists twice is written once, never empty.
+- **Unsaved work stays** when *Rule updates* brings new selectors: tools with unsaved work
+  start again once it's saved.
+- **Quick preview**: HTML you preview can't request or open any BM address but static files,
+  clicking a link in it does nothing, and a file that was missing is looked for again.
+- *Rule updates* can no longer change which button the extension presses in BM.
+- **Search everything**: one list that can't be read no longer turns off the search for
+  products and content, and the line at the bottom says which one it was. When you're given
+  access to something, it's found within five minutes. The folders in *Files* too.
+- **Logs, jobs and files**
+  - *Jobs* shows all runs since you last looked, a job that ends while you look at it is no
+    longer "running", and runs that couldn't be read say so, with *Try again*.
+  - A log that has grown is shown up to its end.
+  - Errors no longer disappear when you open the drawer right after a page.
+  - A file that was uploaded is no longer reported as missing.
+- **Popup**: settings you change somewhere else while the theme editor is open are kept.
+- **Privacy blur**: pages no longer open blurred for a few seconds after you switched it off on
+  another BM.
+- *Auto-fix contrast* leaves no dark boxes when your system switches to light.
+
 ## [3.2.1] — 2026-12-23
 
 ### Fixed

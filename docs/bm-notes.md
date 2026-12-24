@@ -92,15 +92,36 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
   burst of sign-ins can get a 429.
 - It isn't documented for extensions and can change with any release, so a tool
   that uses it must still be useful when it fails.
+- A `*_search` without `select` gives only the ID and a link for each hit. `select: "(**)"` gives everything. Seen (26.10)
+- `libraries/<id>/content_search` and the list `sites/<site>/promotions` don't exist (404
+  `ResourcePathNotFoundException`), and the list `sites/<site>/campaigns` was a 403 for somebody whose
+  `campaign_search` worked. Seen (26.10)
 - `*_search` for promotions, campaigns, coupons, customer groups, source code
   groups, slots, stores and A/B tests (per site), products, categories and jobs.
   A `text_query` finds parts of words. `job_search` can only query `id`.
+- What runs when (Docs, the Data API's own description; the reading is Seen, 26.10):
+  `sites/<id>/campaign_search` has `start_date`, `end_date`, `coupons`,
+  `customer_groups`, `source_code_groups`, but can't sort by a date.
+  `promotion_campaign_assignment_search` and
+  `slot_configuration_campaign_assignment_search` have their own `schedule`, `enabled`
+  and `rank`; `coupons_based`, `customer_groups_based` and `source_code_based` set
+  to false mean that the campaign's are ignored. `promotion_search` has
+  `promotion_class` and `exclusivity`: `no` goes with any promotion, `class` with none
+  of its class, `global` with no other.
+- What you may do with a record: `OPTIONS` on its address gives an `Allow` header; BM's own
+  screens ask that too (`L.allows`). A campaign, a promotion and a coupon: GET, PUT, PATCH,
+  DELETE; a promotion in a campaign (`campaigns/<c>/promotions/<p>`): PUT, PATCH, DELETE.
+  Seen (26.10), for a user with rights to them; none of it was tried
+- Languages (the list is Seen, 26.10; the texts Docs): `sites/<id>/locale_info/locales`. A localized
+  text comes as one object with every language that has a value,
+  `{"default": …, "de": …}`; HTML texts as `{"source": …, "markup": …}`.
 - `system_object_definitions/<Type>/attribute_definitions?count=1000`, and
   `…/SitePreferences/attribute_groups?expand=definition` for every preference
   with its group in one call (about half a second).
   A preference can be in several groups, and a BM may have one group that
   holds nearly all of them. Seen (26.10)
-- `bm/v1/sites/<site>/content_assets?q=` and `…/pages?search_term=`.
+- `bm/v1/sites/<site>/content_assets?q=` and `…/pages?search_term=`. An empty `search_term` is a
+  400 (`StringConstraintViolationException`); leave it out to get every page. Seen (26.10)
 - Not allowed for BM's client: price books, inventory lists, the metadata API.
   There is no search for content (404 on `content_search`), libraries or custom
   object definitions.
@@ -117,8 +138,90 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
   gives every image of 200 products in 0.4 s, with `view_type`, `abs_url` and
   `dis_base_url`. `catalog_id` and `online_flag` can be queried; the site's
   catalog is `site_catalog_id` in `sites/<site>`. Seen (26.10)
+  Only `online_flag` `true` was seen; *Product images* asks for `false` too, to find
+  other users of a file. Unverified
 - With two app servers, one can start refusing a token the other still takes
   (`InvalidAccessTokenException` on every second call). A new token works. Seen
+
+### Site preferences
+
+- BM keeps a value for each type of instance: `sandbox`, `development`, `staging` or `production`
+  in the address. A sandbox without a value of its own gives development's (Docs). `current` works
+  for one site, and is a 400 (`IllegalEnumerationValueException`) for all sites. The badge
+  in BM's header says which one it is: `cc-Development` among its classes. Seen (26.10)
+- One preference on every site: `GET site_preferences/preference_groups/<group>/<instance>/preferences/c_<id>`.
+  `site_values` has only the sites with a value of their own, and is missing when there are none.
+  Text is a string, a number a number, yes/no a boolean, one of a list its value, several texts
+  an array. With `select`, ask for `site_values.(**)`: `site_values` alone is a 500 for every
+  preference that has a value on some site. `mask_passwords=true` hides passwords, not keys that
+  somebody keeps in a plain text preference. A whole group: `POST …/<instance>/preference_search`.
+  Seen (26.10); HTML and images weren't seen with a value
+- Its kind, default and the values to choose from:
+  `system_object_definitions/SitePreferences/attribute_definitions/c_<id>?expand=value`
+  (`value_type`, `default_value.value`, `value_definitions`, `mandatory`). In `attribute_groups` the
+  IDs come without `c_`, and `visible` was false for all of them. Seen (26.10)
+- Changing it on several sites in one go: `OPTIONS` says that `PATCH` is allowed on the address of
+  the one preference (Seen, 26.10), but the public description doesn't have it. The search sends
+  `{"site_values": {"RefArch": true}}`, only the sites that change, `null` for back to the default.
+  Unverified: the body, `null`, and whether the other sites are left alone. It reads all of them
+  again afterwards, so it notices
+- One site at a time: `PATCH sites/<site>/site_preferences/preference_groups/<group>/<instance>` with
+  `{"c_<id>": …}`. Docs; allowed too (Seen, 26.10)
+- BM's own screen for it: route `preference#edit_across_sites!id!c_<id>!instance_type!<instance>!group_id!<group>`.
+  Seen (26.10)
+
+### Categories and what's in them
+
+From the Data API's own description (`data-api.json` in Salesforce's npm package
+`@salesforce/b2c-tooling-sdk` 2.20.0). Docs; the reading was Seen (26.10), and
+whether BM's client may write here is Unverified. *Category map* depends on it.
+
+- `category_search` queries `id`, `name`, `description`, `creation_date`, `online`
+  and `catalog_id`, and gives `parent_category_id` and `position` (a number with
+  decimals, may be missing). SFRA's "show in menu" is the custom `c_showInMenu`:
+  selecting it on a BM without SFRA may be an error, so be ready to ask without.
+- `GET|PUT|PATCH|DELETE catalogs/<catalog>/categories/<id>`; `?levels=1` gives its
+  subcategories. Whether a new `position` moves the others along isn't said, so we
+  number all siblings 1, 2, 3 in that order, which is right either way.
+- Its products: `POST …/categories/<id>/category_product_assignment_search`
+  (`product_id`, `position`), and `PUT|PATCH|DELETE …/categories/<id>/products/<product>`.
+  Here `position` is a rank: setting it moves the others along, `null` takes it away.
+- `product_search` with `expand: ["categories"]` gives `assigned_categories` and
+  `primary_category_id`. Only products that are in the category themselves are found
+  with `category_id`, not those of its subcategories.
+- A product taken out of its primary category probably loses that mark, also when
+  it's added again. Unverified
+- Some changes want an `If-Match` with the `ETag` of what you read:
+  409 `IfMatchRequiredException`, 412 `InvalidIfMatchException`. `L.send` does that.
+- A `PATCH` on a locked catalog or category: `ResourceLockedException`. Docs
+
+## Content libraries and Page Designer
+
+Page Designer's pages and components are content assets, but BM's list of content
+assets doesn't show them. No BM screen or report says where a page, picture or
+asset is used, or which pages are left over. Docs
+
+An export of the library (*Merchant Tools, Content, Import & Export*) has it all.
+From `library.xsd` in the same package (Docs); `test/pages.test.js` on the branch
+`parked/pages` has the shape:
+
+- Everything is a `<content content-id="…">`. `<type>` tells which kind: `page.…`,
+  `component.…`, `fragment.…` (a content block), none for a content asset.
+- `<content-links>` say what's inside, with a region (the last part of the link's
+  `type`) and a `<position>`. A component is in one place only, a content block can
+  be in many. Pages have no links to them.
+- `<data xml:lang>` is a component's settings as JSON. Images are
+  `{"image":{"path":"/images/a.jpg"}}`; links in text `$url('Page-Show','cid','about-us')$`.
+- `<config>` is JSON too: `visibility` is a list of rules with `schedule`
+  (`valid_from`, `valid_to`), `customer_group_ids`, `locale_ids` and
+  `campaign_qualifier`.
+- `<content-object-assignments>` are the categories or products a page is for,
+  `<aspect-type>` a page that BM fills in for each category or product.
+- `library-id` is missing for a site's own (private) library. Its static files are
+  then probably at `/on/demandware.static/-/Sites-<site>-Library/default/…`. Unverified
+- `GET libraries/<library>/content/<id>` has `creation_date` and `last_modified`.
+  Whether it answers for pages, and to BM's client, is Unverified.
+- Who made a page isn't in the export or the API. Docs
 
 ## Folders (WebDAV)
 
@@ -145,9 +248,21 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
   clients do. Files relies on it, tried only against a made-up server so far: Unverified.
   Whether BM limits the size of one `PUT`: Unverified
 
+The code, as *Code* reads it. Docs, tried only against a made-up BM so far: Unverified on a real one
+
+- `Cartridges/<version>/<cartridge>/cartridge/…`, `PROPFIND` with `Depth: infinity` for a whole version in one
+  answer. How long that takes with several thousand files: Unverified.
+- `code_versions` (Data API): `id`, `active`, `activation_time`, `last_modification_time`, `compatibility_mode`.
+- `sites/<id>?select=(cartridges)` gives the cartridge path. As text with `:` between the names.
+  Whether BM's own client may read these two for every user: Unverified. The tool goes on without them: the folder names are the
+  versions, and the path can be pasted.
+- Which file runs: the first cartridge on the path that has it, for `*/cartridge/…`, templates and controllers.
+  `module.superModule` is the same file further down. `modules` holds what `require("server")` finds. Docs
+- How the `.properties` files of several cartridges are put together: Unverified. We show the first one that has the key.
+
 Log files are `<level>-<server>-appserver-<yyyymmdd>.log`, one for each app
 server and day: `error`, `warn`, `info` (BM's own), `customerror`, `customwarn`,
-`custominfo` (the site's code), `jobs`, `syslog`, `api`. A logger with a file name
+`custominfo` (the site's code), `jobs`, `syslog`, `api`, and `quota` with what BM counted against its limits. A logger with a file name
 prefix writes `custom-<prefix>-…`, services write `service-<name>-…`, with all
 levels in one file. Job logs are in `Logs/jobs/<job>/`. Entries: Seen (26.10)
 
@@ -315,6 +430,14 @@ token. Seen (26.10) unless noted:
 - `…/attribute_definitions?count=1000&select=(**)` has everything BM exports,
   with `last_modified`, except a list's values: those only come when you ask for
   one attribute, with `?expand=value`. No values at all: the field is missing. Seen (26.10)
+- Reading the attributes of all types takes a request for each: 96 of them took 11 seconds.
+  `system_object_definitions?select=(total,data.(object_type,attribute_definition_count))`
+  has the counts of all types in one answer, and they were right for all. Custom types are in
+  there too, all under one `object_type`, so only their counts together say something. A type's
+  `last_modified` is no help: in 31 of 64 types an attribute was changed later than that. So
+  *Export* keeps the list and reads a type again when its count changes, when one of its
+  screens was open (`ViewObjectType…`, `ViewSystemObjectType-Edit`,
+  `ViewCustomObjectType-Edit`), or after half an hour. Seen (26.10)
 - `…/attribute_groups?expand=definition&select=(**)`: members in BM's order.
   `internal: true` is one of BM's own groups. The answer also has groups that BM
   neither shows nor exports, even several with the same ID. The real ones are on
@@ -357,6 +480,60 @@ token. Seen (26.10) unless noted:
 - These classic forms have no `csrf_token` field. BM's script puts it in
   (`new CSRFInjector('csrf_token', '…')`). In a page read with `DOMParser` the fields
   of such a form aren't its `elements`: the form is empty, they come after it. Seen (26.10)
+
+## Products and their export
+
+- In `product_search`, `online_flag`, `searchable`, `valid_from` and `valid_to` are objects that can differ by site
+  (`{"default": true, "default@RefArch": false}`); `valid_from` can have only a site's value. `available` is a plain
+  `true` or `false`. `expand` takes `images`, `categories`, `prices` and `availability`; the last two added nothing here,
+  `inventory` is a 400. Seen (26.10)
+- A variation has no `assigned_categories` there, and nothing says which product it belongs to.
+  `products/<id>?expand=all` has `master.master_id`. Seen (26.10)
+- Products mostly belong to a master catalog; a site's catalog only has them in its
+  categories. `product_search` gives the owner as `owning_catalog_id`, which can't be
+  queried. A `catalog_id` query with the site's catalog finds masters, but not their
+  variations, and can be sorted by `last_modified`. Seen (26.10)
+- `assigned_categories` names the categories of every catalog, each with its `catalog_id`. With several sites on one
+  master catalog, a product without one in this site's catalog is usually sold by another site. Seen (26.10)
+- `online_flag` can differ by site: `{ default: true, "default@RefArch": false }`. Seen (26.10)
+- `type` can have several flags: `master`, `variant`, `item`, `set`, `bundle`, and
+  `bundled` or `part_of_product_set` next to them. It can't be queried. Seen (26.10)
+- `products/<id>/variations` lists a master's variations.
+  `products/<id>?expand=sets,bundles` gives `set_products` and `bundled_products`. Seen (26.10)
+- The catalog export starts at `ViewCatalogImpex_52-Status` (menu entry
+  `prod-cat_impex`): `CatalogExport`, then *Select Catalog* and *Export Specific
+  Products* (`UpdateCatalog`), which post to `ViewCatalogExport_52-Dispatch`. The search
+  *By ID* (`findIDList`, `WFSimpleSearch_IDList`) takes one ID on each line and only
+  finds products the catalog owns. A catalog that owns none has no search there.
+  `PageSize=All` shows all rows. Tried with 199. Seen (26.10)
+- *Export Selected Products* (`ExportSelected`) writes exactly the ticked products, a
+  master without its variations, to `Impex/src/catalog/` under the name you gave. One
+  product was ready within seconds. Tried with one and with a product and its variation, not
+  with hundreds. Seen (26.10)
+- The XML names more images than the API gives, such as swatches. `path` starts at the
+  catalog's `static/default/`, after `base-path` in the header. The file is at
+  `/on/demandware.static/-/Sites-<catalog>/default/v<40 hex>/<path>`. Seen (26.10)
+- A site import ZIP has `catalogs/<catalog>/catalog.xml` and `catalogs/<catalog>/static/`.
+  File names with umlauts and the like make it fail. An upload can be 500 MB. Docs.
+- BM's own archives have a folder on top with the ZIP's name, and images under
+  `catalogs/<catalog>/static/default/`. So do ours, and *Site Import & Export* took one: a
+  product, its variation, 2 images and 2 categories, back into the BM it came from, in a second.
+  Afterwards only the product's `last_modified` was different. BM said *Success (8 warnings)*:
+  its own export writes `store-…-flag` fields that its import calls deprecated. The log is on
+  `ViewSiteImpex-Monitor`, linked in the list under *Status*. Not tried: another BM. Seen (26.10)
+- `product_search` with `expand: ["categories"]` gives `assigned_categories` and
+  `primary_categories` (`catalog_id`, `category_id`) for all sites' catalogs. Variations
+  have none of their own. Seen (26.10)
+- *Export Specific Products* adds the category assignments of the catalog it exports. Docs.
+  For a master catalog that's none of a site's: *Categories* writes those itself, as
+  `<category-assignment category-id product-id>` in `catalogs/<site catalog>/catalog.xml`,
+  after the products and before any `recommendation` (`catalog.xsd`). We leave out
+  `position`: the API doesn't give it, and a merge keeps what isn't in the file. Docs. What an import does with
+  a category that isn't there: Unverified
+- Except for price books, an import keeps what isn't in the file, in every mode. It does replace
+  lists, such as a product's images. Docs
+- The price book and inventory exports only take whole lists, not chosen products. The API
+  has no `pricebooks` (404) and refused `inventory_lists` (403). Seen (26.10)
 
 ## Screens' own names
 
@@ -478,6 +655,12 @@ press `find`. Seen (26.10)
 - Unified header search and workspaces (August), Utility Bar (September),
   collapsible left navigation (October). Docs
 - Product List search accepts up to 1000 product IDs. Docs
+- Product List has an *Export*: the search results, a whole catalog or up to 1000 ticked
+  products, one job for each catalog. *Import & Export* has *Export Specific Products*.
+  The XML only points to the image files; they aren't in it. Docs
+- Salesforce's Preferences API can set one custom site preference on several sites in one
+  call (`updateSitePreference`, a value for each site). A password can't be set to `****`.
+  Docs. BM's own API: see *Site preferences* above
 - Merchant Agent (AI assistant in BM) generally available from June 2026. Docs
 - Commerce Cloud is marketed as *Agentforce Commerce*; the product is still
   B2C Commerce. Docs
@@ -486,6 +669,10 @@ press `find`. Seen (26.10)
 
 ## Browser facts that matter here
 
+- BM's start page (`ViewApplication-BM`) sends no `Content-Security-Policy`, as a header or in the page, so it doesn't
+  refuse a frame of ours. Seen (26.10), on that page only
+- `showDirectoryPicker` (saving code to a folder) needs a click and a secure page. In a content script, and on BM's pages:
+  Unverified. Without it only the ZIP is offered.
 - Chrome's built-in model (Prompt API, Gemini Nano) needs roughly 22 GB of
   free disk and 16 GB RAM or a capable GPU; availability varies by version.
   Unverified (single source)
@@ -494,6 +681,10 @@ press `find`. Seen (26.10)
 
 ## Open questions
 
+- Does a catalog import in the mode *Merge* keep the languages of a text that aren't
+  in the file?
+- Does the locale fallback work the same for every attribute? It can be switched off
+  for a locale, and search refinements have none (Docs).
 - Whether every BM XHR counts as activity for the idle logout, and WebDAV
   requests too.
 - What Salesforce's terms say about an extension using BM's API with the user's

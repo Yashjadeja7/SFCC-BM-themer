@@ -50,7 +50,16 @@
       --bg0: #1a1c20; --on: #0d1b2a; --tint: rgba(106,174,240,.2);
       --shadow: 0 2px 6px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.35); }
     .dock { position: absolute; right: var(--dock-right, 12px); left: var(--dock-left, auto); bottom: 12px; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 6px; }
-    .layer { position: absolute; inset: 0; }
+    h2.sw { position: relative; }
+    h2.sw > .swb.swb { display: inline-flex; align-items: center; gap: 5px; margin: 0 -7px; padding: 2px 7px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; letter-spacing: inherit; white-space: nowrap; cursor: pointer; }
+    h2.sw > .swb.swb:hover, h2.sw > .swb.swb[aria-expanded=true] { background: var(--bg2); }
+    h2.sw > .swb.swb svg { width: 12px; height: 12px; fill: none; stroke: var(--mut); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    h2.sw > .swm { position: absolute; left: -7px; top: calc(100% + 6px); z-index: 60; display: flex; flex-direction: column; min-width: 236px; padding: 5px; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); font: 13px/18px system-ui, "Segoe UI", sans-serif; letter-spacing: 0; }
+    h2.sw > .swm button.swi { display: flex; align-items: center; justify-content: space-between; gap: 22px; width: 100%; margin: 0; padding: 7px 9px; border: 0; border-radius: 6px; background: none; color: var(--fg); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+    h2.sw > .swm button.swi:hover, h2.sw > .swm button.swi:focus-visible { background: var(--bg2); }
+    h2.sw > .swm small { color: var(--mut); font-size: 11.5px; }
+    h2.sw > .swm p { max-width: 240px; margin: 0; padding: 7px 9px; color: var(--warn); font-weight: 400; }
+    .layer { position: absolute; inset: 0; } .layer > * { isolation: isolate; }
     .chip { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
       background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
       font: inherit; cursor: pointer; white-space: nowrap; }
@@ -221,14 +230,41 @@
     const r = running[id];
     if (r && r.api.ask) r.api.ask({ type: "toggle" });
   }
-  // Dark mode on, and back to what it was. BM's own look is remembered for this
-  // tab only: anywhere else dark goes to light.
-  function flipDark() {
-    const OWN = "sfcc-was-own", d = settings.domains[host], dark = !d.original && isDark();
-    let own = false;
-    try { own = sessionStorage.getItem(OWN) === "1"; if (dark) sessionStorage.removeItem(OWN); else if (d.original) sessionStorage.setItem(OWN, "1"); } catch (e) {}
-    saveDomain((x) => { x.original = dark && own; x.theme.mode = dark ? "light" : "dark"; });
-  }
+  /* The name in a window's top bar. It leads to the other tools that are on, without
+     closing this one first. With unsaved work it stays open underneath. */
+  L.title = function (id, name) {
+    const h = document.createElement("h2"), others = L.EXPERIMENTS.filter((x) => x.id !== id && x.id !== "search" && L.tools && L.tools[x.id] && running[x.id] && running[x.id].api.ask);
+    if (!others.length) { h.textContent = name; return h; }
+    const b = document.createElement("button"); let m = null;
+    h.className = "sw"; b.type = "button"; b.className = "swb"; b.title = "Go to another tool"; b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
+    b.append(name); b.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>'); h.append(b);
+    const shut = () => { if (m) m.remove(); m = null; b.setAttribute("aria-expanded", "false"); };
+    const show = (note) => {
+      shut(); m = document.createElement("div"); m.className = "swm"; m.setAttribute("role", "menu"); m.setAttribute("aria-label", "Other tools");
+      if (note) { const p = document.createElement("p"); p.textContent = note; m.append(p); }
+      others.forEach((x) => { const i = document.createElement("button"), k = document.createElement("small"); i.type = "button"; i.className = "swi"; i.setAttribute("role", "menuitem"); k.textContent = L.KEYS[x.id] ? L.keyText(x.id) : ""; i.append(x.name, k); i.addEventListener("click", () => go(x.id)); m.append(i); });
+      h.append(m); b.setAttribute("aria-expanded", "true"); m.querySelector(".swi").focus({ preventScroll: true });
+    };
+    const go = (to) => {
+      const me = running[id], it = running[to], box = h.closest("[role=dialog]"); if (!it) { shut(); return; }
+      let stay = false; try { stay = !!(me && me.api.busy && me.api.busy()); } catch (e) {}
+      shut(); if (me && !stay) me.api.ask({ type: "toggle" });
+      it.api.ask({ type: "open" });
+      // Both have unsaved work, and the other one is underneath.
+      if (stay && box && ui && [...ui.layer.children].filter((x) => x.getClientRects().length).pop() === box) show("It's open under this window. Save or discard what you have here first.");
+    };
+    b.addEventListener("click", () => { if (m) shut(); else show(); });
+    h.addEventListener("keydown", (e) => {
+      if (!m) { if (e.key === "ArrowDown") { e.preventDefault(); e.stopPropagation(); show(); } return; }
+      const l = [...m.querySelectorAll(".swi")], i = l.indexOf(e.target);
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(); b.focus(); }
+      else if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); l[(i + (e.key === "ArrowDown" ? 1 : -1) + l.length) % l.length].focus(); }
+      else if (e.key === "Tab") shut();
+    });
+    h.addEventListener("focusout", (e) => { if (m && !h.contains(e.relatedTarget)) shut(); });
+    return h;
+  };
+  const flipDark = () => saveDomain((x) => E.flipDark(x, matchMedia("(prefers-color-scheme: dark)").matches));
   window.addEventListener("keydown", (e) => {
     const id = L.keyFor(e);
     if (!id || !alive() || !hasKey(id)) return;
@@ -240,6 +276,22 @@
   let mine = {}, pack = {};
   const useParts = () => L.setParts(mine, settings && settings.rulePack ? pack : {});
   const packParts = (p) => { const n = E.normalizePack(p); return n ? n.parts : {}; };
+
+  // The tools look those places up when they start, so start them again. One with
+  // unsaved work first gets to finish it.
+  let again = new Set(), waiting = 0;
+  function restart(later) {
+    clearTimeout(waiting); waiting = 0;
+    if (!alive()) return;
+    const n = again.size;
+    again.forEach((id) => {
+      const r = running[id], busy = r && r.api.busy;
+      if (busy && busy()) return;
+      again.delete(id); stop(id);
+    });
+    if (!later || again.size < n) sync();
+    if (again.size) waiting = setTimeout(restart, 2000, true);
+  }
 
   function load() {
     try {
@@ -260,10 +312,8 @@
       if (ch.sfccThemerLabs) state = ch.sfccThemerLabs.newValue || {};
       if (ch.sfccThemerParts) mine = E.normalizeParts(ch.sfccThemerParts.newValue);
       if (ch.sfccThemerPack) pack = packParts(ch.sfccThemerPack.newValue);
-      // The tools look things up when they start: start them again.
-      if (useParts()) Object.keys(running).forEach(stop);
-      else if (!ch.sfccThemer && !ch.sfccThemerLabs) return;
-      sync();
+      if (useParts()) { again = new Set(Object.keys(running)); restart(); }
+      else if (ch.sfccThemer || ch.sfccThemerLabs) sync();
     });
   } catch (e) {}
   // Answer the popup: which experiments run here, and what the page found.

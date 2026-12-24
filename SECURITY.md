@@ -27,6 +27,12 @@ session and their rights:
   if the user's BM rights allow it, but never the log folders.
 - ***Export* makes BM write a file** into its Impex folder, for what the user chose.
 
+- **It can keep copies of the BM's code on the computer** (*Code*, off until switched on for a BM), in the
+  extension's own storage, and write the code into a folder the user picks.
+- **It can run tools that somebody else wrote** (*Your own tools*, off until switched on), in a sandboxed page
+  without any connection. They only read, only the kinds of things the user agreed to, and never customers, orders,
+  users, site preferences or jobs.
+
 What it stores and requests is in [PRIVACY.md](PRIVACY.md). Things worth reporting include:
 
 - anything that saves, uploads, replaces, deletes or exports in BM without the user pressing
@@ -37,6 +43,10 @@ What it stores and requests is in [PRIVACY.md](PRIVACY.md). Things worth reporti
   on the computer, other than in a file the user downloaded;
 - text or files from BM (a log line, a file name, a product name, the HTML in *Quick preview*)
   that run as script;
+- a page or a file name from BM that reaches the copies of the code, or makes *Code* write outside the chosen folder or
+  over a file it didn't write;
+- a way for a tool in *Your own tools* to get out of its box: to send something anywhere, to reach BM's page or the
+  user's session, to read what wasn't agreed to, or to change anything;
 - a way for a page, a shared theme code or the downloaded rule pack to inject arbitrary CSS
   or script, or to load remote resources;
 - the extension running on sites outside its declared host permissions, or changing a BM the

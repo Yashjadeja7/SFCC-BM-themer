@@ -147,7 +147,8 @@
       }
 
       function setActive(on) {
-        if (on === active) return;
+        // Off, and it was off here already: the flag can still be there from before it was switched off on another BM.
+        if (on === active) { if (!on) { setBootFlag(false); dropBoot(); } return; }
         active = on;
         setBootFlag(on);
         if (!on) {

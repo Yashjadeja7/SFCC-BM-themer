@@ -28,7 +28,8 @@ Press **Ctrl+K** (⌘K on a Mac) on any BM screen.
   opens the form with the ID and name filled in. Saving is up to you.
 - **Search one kind.** *pref: wishlist* looks only in site preferences. Or press Tab on a
   result to stay with its kind. Type *attributes* and press Tab to list all of them, from A
-  to Z; *aatributes* and *properties* work too.
+  to Z; *aatributes* and *properties* work too. *custom preference wishlist* and Tab searches the
+  preferences for *wishlist*. The line at the bottom says what Tab will do.
 - **Spelling doesn't have to be right.** *prefrences* and *voucher* find what you meant. There's
   no AI in it: the word list is in [`labs/search-lib.js`](labs/search-lib.js), one line for each
   meaning, and additions are welcome.
@@ -37,8 +38,21 @@ Press **Ctrl+K** (⌘K on a Mac) on any BM screen.
 - **It learns what you mean.** Pick a result a few times after typing the same letters and it
   comes first for them, after one letter if that's enough. What you stop using fades. This stays
   on your computer; Shift+Delete on a result forgets it.
+- **Your own words, if you want.** Two switches in the search's settings (the sliders next to what
+  you type), both off at first. *Learn my own words*: when *nightly* finds nothing and you then
+  open Jobs, it asks whether to remember *nightly* for it. *Share between my BMs*: what it learned
+  about menu screens, commands and tools on one BM counts on your others too.
 - **Go through results.** Open one, press Ctrl+K again, and the same search is back for two
   minutes. Ctrl+Enter opens a result in a new tab, Ctrl+C copies its ID.
+- **Follow the connections.** Press → on a result to see what it's connected
+  to: a product's categories, a category's products, a campaign's promotions, coupons and
+  customer groups. → again goes on from there, ← goes back.
+- **Change a site preference without opening it.** Switch on *Change site preferences here* in the
+  search's settings, then press → on a preference: its value on every site, side by side. Change
+  one site, a few, or all of them in the top row. Nothing changes in BM until you press *Save*. It
+  stops if somebody else changed the same value meanwhile, and *Undo* puts it back. Passwords,
+  HTML and images are left to BM's own screen. A text that looks like a key or a password is covered
+  until you press *Show it*.
 
 It reads through your own BM session, so it finds what you may see and nothing else. Orders,
 customers, price books and content slots aren't searched yet.
@@ -105,6 +119,28 @@ name:
 
   ![The errors from all log files in one list](store/screenshot-4-logs.png)
 
+  Next to an error it says what it usually means and shows the lines of code it names. After a
+  release, *New since … went live* lists only what began with it. *Quotas* shows which of BM's
+  limits are nearly reached. Paste a time into the filter to see what happened then.
+
+- **Code** (new, still being tried out): Alt+Shift+S. The code on your BM, to read like in an
+  editor, without a repository or a download. Folders and tabs, colours, a search through all files, and
+  Ctrl+P to go to a file, a function or a line. Point at a name to see what it is; Ctrl+click goes to
+  where it's made. Every file says in plain words what it's for, and which cartridge's copy
+  runs.
+  - *Page*: give it a page's address, or `Cart-Show`, and see what answers it: each step in
+    its order, in which cartridge, and the template at the end.
+  - *Changes*: what's different from another code version, line by line, or from another BM: which files,
+    and line by line if you keep copies there (below). Tick off what you've reviewed, leave notes on lines, and copy the review or a patch.
+  - *Copies on this computer* (off until you switch it on): BM forgets what a file looked like
+    once it's uploaded anew. With this on, the Code window remembers, says how many files changed
+    since you last looked, and shows each file's history.
+  - *Check*: cartridges that are missing, hooks and job steps without a script, controllers that lose
+    routes, and code worth a second look.
+  - *Copy or save*: a file, or a page with everything it runs, as text for an AI. Or all of it into a
+    folder for your editor or an AI agent; saving there again only brings what changed.
+
+  It only reads. Your BM user needs access to the folder *Cartridges* over WebDAV.
 - **Product images**: the online products of your site as pictures, with the ones that have
   no image, only one, or a file that isn't on the server a click away. Open a product to
   download its images, crop, trim, rotate or resize them, replace them, drop in new ones, or put
@@ -118,40 +154,71 @@ name:
 
   ![Products with no image or a missing file stand out](store/screenshot-5-images.png)
 
-- **Export**: two things BM only exports with a detour.
+- **Category map** (new, still being tried out): a catalog's categories drawn as a map. Press
+  one to see its products as pictures; press a product and every category it's in lights up.
+  Drag a category to another place, and products to another category or into another order,
+  paste a list of product IDs, or start a new category. It also shows which categories are
+  offline, hidden by an offline parent or empty, and which online products are in no category
+  at all. Everything waits until you press *Save to BM*, which first looks whether somebody
+  else changed the same categories, and *Undo* puts it back. If BM doesn't let you save there,
+  the same changes can be downloaded as a file for BM's catalog import.
+- **Campaign calendar** (new, still being tried out): campaigns, promotions and content slots
+  as bars on one calendar, in the site's time zone. See what runs now, what ends or starts in the
+  next two weeks, what has no end, and days on which no promotion runs. Press a promotion
+  to see why it doesn't run (switched off, in no campaign, its campaign is over or starts later, its own
+  dates never meet the campaign's), who gets it, and which promotions it can't be combined
+  with. Press a day to see only what runs then. It changes nothing.
+- **Your own tools** (new, still being tried out): anybody can make a tool. It's one JavaScript file: drop it in or
+  paste its code, see what it wants to read, add it, and it has a tile on *Home*, a place in the search and a
+  window that shows what it found as a table to sort, search and download. *Copy the guide* gives you
+  [everything an AI needs](tools/README.md) to write one for you. A tool runs in a sealed box: it only reads,
+  only what you allowed, never customers, orders or site preferences, and it can't send anything anywhere. The first one,
+  *Ready for the site?*, takes a list of product IDs and says which ones shoppers can't see yet, and why.
+- **Export**: three things BM only exports with a detour.
   *Metadata*: tick the attributes you need, across object types, or a whole system or custom
   object type, and get one XML file for BM's import. The last changed ones are on top. The
   attribute groups they're in come along complete, because an import replaces a group with what's
   in the file. If a group lists attributes that aren't in your file, it says so and adds them
   with a click. Show only system or only custom object types, and filter by group, by kind of
-  value or by when it changed. Open it from an object type's page, *Import & Export* or Ctrl+K.
+  value or by when it changed. *Compare with another BM* shows what that one doesn't have, or has
+  differently. Open it from an object type's page, *Import & Export* or Ctrl+K.
+  *Products*: tick products, or paste a list of IDs, and get one ZIP with their data and their
+  image files, laid out for BM's *Site Import & Export*. Variations, and the products in sets and
+  bundles, come along if you want. BM's own catalog export writes the data. Switch on *Categories*
+  and the ZIP also says which of the site's categories they're in; the other BM needs to have
+  those already. Prices and stock aren't in it.
   *Orders*: a button above the list on the *Orders* screen exports everything you searched for, or
   the orders you ticked, as BM's order XML, and an order's own page has one too. BM's own
   export writes the file, without changing the orders' export status or the inventory.
 - **Clocks**: BM doesn't say which time zone its dates are in. The instance
-  name in BM's header shows the time there; click it for every zone and a
-  converter. Under a campaign's start and end fields you see the same moment
+  name in BM's header shows the time there; click it for every zone. Paste any time there, even a
+  whole line of a log or the seconds since 1970, to see when that was for you and for the site, and which
+  errors there were. Under a campaign's start and end fields you see the same moment
   in your time. Job and order lists show your time under each date.
 - **Quick preview**: see a content asset's HTML with your site's own
   stylesheet and images, at desktop, tablet and phone width, before saving.
   JSON in text boxes is checked.
 - **Privacy blur**: hides customer data and keys while you share your screen.
   It goes by BM's labels ("Phone:", "Email"), and you can click any value to
-  blur or show it. What it hides (names, email and phone, addresses, passwords) is set right on
-  its tile.
+  blur or show it. What it hides (names, email and phone, addresses, passwords) is set under
+  *Tools* in the popup.
 
 | Shortcut | |
 | --- | --- |
 | Ctrl+K | Search everything |
 | Ctrl+J | Logs, jobs and files |
 | Alt+Shift+F | Find a field |
+| Alt+Shift+S | Code |
 | Alt+Shift+I | Product images |
+| Alt+Shift+C | Category map |
+| Alt+Shift+K | Campaign calendar |
 | Alt+Shift+E | Export |
+| Alt+Shift+O | Your own tools |
 | Alt+Shift+H | Clocks |
 | Alt+Shift+B | Privacy blur on or off |
 | Alt+Shift+D | Dark mode on or off |
 
-On a Mac it's ⌘K, ⌘J and ⌥⇧ with the letter. A shortcut does nothing while its tool is off.
+In a tool's window, press its name to go to another one. On a Mac it's ⌘K, ⌘J and ⌥⇧ with the letter. A shortcut does nothing while its tool is off.
 
 It works alongside **Demandware With Ease**, including its smart search.
 
@@ -183,9 +250,9 @@ Open a Business Manager tab, click the toolbar icon, and choose **Tools and a th
 
 | Where | What it does |
 | --- | --- |
-| **Home** | The search, *BM's own* look, *Light*, *Dark* or *Auto*, *Privacy blur* with what it hides, *Logs*, *Images*, *Export* and *Smooth page changes*. A tool that's off is an outline; press it to use it. |
-| **Theme** | The look and the themes. The pencil and the bin next to the theme you're using edit and delete it; *New* makes one. *Fix a page that's hard to read* has *Scan page*, *Pick element* and *Auto-fix contrast* (off by default). *Share* gives you your own themes as a code. |
-| **Tools** | Every tool with its switch, and its shortcut if it has one. Press one for what it does and its options. *Search everything* and *Find a field* are on, the others are off until you open them or switch them on. |
+| **Home** | The search, a tile for every tool you switched on that opens on the page, *Dark mode* and *Smooth page changes*. |
+| **Theme** | *Use a theme* on or off (off is BM's own look; your theme is kept), *Light*, *Dark* or *Auto*, and the themes. The pencil and the bin next to the theme you're using edit and delete it; *New* makes one. *Fix a page that's hard to read* has *Scan page*, *Pick element* and *Auto-fix contrast* (off by default). *Share* gives you your own themes as a code. |
+| **Tools** | Every tool with its switch, and its shortcut if it has one. Press one for what it does and its options. *Search everything* and *Find a field* are on, the others are off until you switch them on. You open them from *Home* or with their shortcut. |
 | **Settings** | A switch that turns everything off at once, your Business Managers, *When BM changes* with *Rule updates* (off by default), and *Open in a tab*, where all four pages are side by side. |
 
 Swipe between the pages, drag with the mouse, or press a name.
@@ -207,9 +274,11 @@ transitions.
 | `manifest.json` | Extension manifest (MV3) |
 | `shared.js` | Colour maths, presets and the CSS generator, shared by page and popup |
 | `content.js` | Injects and updates the theme in every frame; page scan and element picker |
-| `background.js` | Adds the theme to BM tabs that were already open when the extension was installed or updated |
-| `labs/` | The tools: one file each, `core.js` starts and stops them and has the shortcuts, `api.js` is how they talk to BM, and `lib.js` holds the list of places in BM they use (`BM_PARTS`) |
+| `background.js` | Adds the theme to BM tabs that were already open when the extension was installed or updated, and keeps the copies of code (`labs/keep.js`) |
+| `labs/` | The tools: one file each, `core.js` starts and stops them and has the shortcuts, `api.js` is how they talk to BM, and `lib.js` holds the list of places in BM they use (`BM_PARTS`). The Code window is `code.js`, with `source.js` (reading it from BM), `code-view.js` (drawing it), `code-out.js` (saving it), and the logic in `syntax-lib.js`, `review-lib.js` and `code-lib.js` |
 | `popup.html` / `.css` / `.js`, `popup-theme.js`, `popup-labs.js` | The popup: its pages and Settings, themes and the theme editor, Home and Tools |
+| `tools/` | Tools that people made and that come with the extension, and [how to make one](tools/README.md) |
+| `box.html`, `box.js` | The sealed box such a tool runs in. `labs/own.js` is its window, `labs/own-lib.js` the rules |
 | `icons/` | The logo (`icon.svg`, `icon-small.svg` for 16 pixels) and the PNGs made from it |
 | `rules/` | The optional shared rule pack and how to contribute to it |
 | `test/` | Tests for the logic (`node --test`) |
@@ -222,10 +291,12 @@ never raw CSS, so a rule can't load anything or change other properties.
 
 Everything runs locally. Settings are stored in `chrome.storage.local`, and a copy of the
 current domain's theme CSS is cached in that BM site's `localStorage` so the first frame is
-already themed. The search, the logs, the images, the export and Clocks talk to the BM you're signed in to, and nothing else. The only
+already themed. The search, the logs, the code, the images, the category map, the campaign calendar, your own tools, the export and Clocks talk to the BM you're signed in to, and nothing else. The only
 other network request is the optional rule-update download (off by default), which sends nothing. Full details in [PRIVACY.md](PRIVACY.md).
 
 ## Contributing
+
+**Made a tool that others could use?** Put its file in [`tools/`](tools/README.md#share-it-with-everybody) and open a pull request.
 
 `node --test` runs the tests for the logic behind the tools and the settings (Node
 20 or later, nothing to install). What we know about how Business Manager

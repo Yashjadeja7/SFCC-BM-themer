@@ -19,7 +19,7 @@
     { k: "cmd", name: "Commands", one: "command", as: ["command", "commands", "new", "create"] },
     { k: "tool", name: "Tools", one: "tool", as: ["tool", "tools"] },
     { k: "menu", name: "Menu", one: "menu", as: ["menu", "screen", "module"] },
-    { k: "pref", name: "Site preferences", one: "site preference", as: ["pref", "prefs", "prf", "preference", "preferences", "site preferences", "custom preferences"] },
+    { k: "pref", name: "Site preferences", one: "site preference", as: ["pref", "prefs", "prf", "preference", "preferences", "site preferences", "custom preferences", "custom site preferences"] },
     { k: "promo", name: "Promotions", one: "promotion", as: ["promo", "promos", "promotion", "promotions"] },
     { k: "campaign", name: "Campaigns", one: "campaign", as: ["campaign", "campaigns", "cmp"] },
     { k: "coupon", name: "Coupons", one: "coupon", as: ["coupon", "coupons"] },
@@ -253,6 +253,32 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
   // isn't a slip for something else.
   function tabScope(text, fit) { const x = kindNamed(text); return x && (x.sure || !(fit >= 0.75)) ? x.k : ""; }
 
+  // Menu entries that are the list of a kind: Tab on "Promotions" is for the
+  // promotions, not for the menu.
+  const LISTED = { "site-prefs_custom_prefs": "pref", marketing_promotions: "promo", marketing_campaigns: "campaign", marketing_coupons: "coupon", "prod-cat_products": "product", "prod-cat_catalogs": "catalog",
+    library_content: "content", content_pages: "page", customers_groups: "group", sourcecode: "source", marketing_storelocations: "store", jobschedules: "job", studio_system_obj: "field" };
+  const RECORDS = (k) => !/^(?:menu|cmd|tool|site|ask)$/.test(k);
+  /* What Tab does with what's typed: { k: the kind to search, rest: the text to
+     keep, all: it's about the kind itself }, or null.
+       - a kind by name: "custom preferences", all of them;
+       - a kind and more: "custom preference wishlist", or the other way round;
+       - else the kind of the row that's lit up, and for a screen that lists a kind
+         ("Promotions") that kind. Nothing cleverer: what else was found depends on which
+         lists have arrived, and then Tab would go somewhere else each time.
+     fit: how well the best result fits. */
+  function tabTo(text, fit, it, chosen) {
+    const raw = String(text || "").trim(), whole = tabScope(raw, fit);
+    if (whole && !chosen) return { k: whole, rest: "", all: true };
+    const t = [...raw.matchAll(/\S+/g)];
+    if (!chosen && !(fit >= 0.95) && t.length > 1 && !VERBS.has(t[0][0].toLowerCase())) for (let n = Math.min(3, t.length - 1); n; n--) {
+      const front = kindNamed(raw.slice(0, t[n].index)), end = kindNamed(raw.slice(t[t.length - n].index));
+      if (front && front.sure && RECORDS(front.k)) return { k: front.k, rest: raw.slice(t[n].index) };
+      if (end && end.sure && RECORDS(end.k)) return { k: end.k, rest: raw.slice(0, t[t.length - n].index).trim() };
+    }
+    if (!it) return null;
+    return it.k === "menu" && LISTED[it.id] ? { k: LISTED[it.id], rest: "", all: true } : { k: it.k, rest: raw };
+  }
+
   const meant = (text) => { const ws = words(text), q = ws.filter((w) => !FILLER.has(w)); return q.length ? q : ws; };
   function readQuery(text) {
     const q = meant(text);
@@ -410,6 +436,58 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return by.size ? by : null;
   }
 
+  /* ---------- taught: the user's own words ----------
+     Off until it's switched on in the search's settings. A word that found
+     nothing, for what was opened after it. It can be anything, also somebody's
+     name, so it's only kept when the user says so: labs/search.js asks. */
+  const TAUGHT = 100;
+  const tidy = (text) => String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+  function normalizeWords(list) {
+    return (Array.isArray(list) ? list : []).filter((r) => r && kind(r.k) && typeof r.q === "string" && joined(r.q) && typeof r.id === "string" && typeof r.t === "string" && Number.isFinite(r.at)).map((r) => {
+      const o = { q: tidy(r.q).slice(0, 60), at: r.at };
+      KEEP.forEach((f) => { if (typeof r[f] === "string") o[f] = r[f].slice(0, 200); });
+      return o;
+    }).slice(0, TAUGHT);
+  }
+  // What found nothing so far, key by key: the longest of it, not what's left
+  // while it's being deleted.
+  const missed = (was, text) => was && joined(was).startsWith(joined(text)) ? was : tidy(text);
+  // The word to ask about, or "". `typed` is what then found `it`.
+  function toTeach(miss, typed, it) {
+    const q = joined(miss), then = joined(typed);
+    if (q.length < 3 || VERBS.has(words(miss)[0]) || !letters(miss, it)) return "";
+    // Typing on, or putting a slip right, is still the same word.
+    return then && (then.startsWith(q) || q.startsWith(then) || near(q, then)) ? "" : tidy(miss);
+  }
+  const sameWord = (a, b) => joined(a.q) === joined(b.q) && sameItem(a, b);
+  function teach(list, text, it, now, site) {
+    const l = normalizeWords(list);
+    if (!letters(text, it)) return l;
+    const o = Object.assign({ q: tidy(text), at: now }, bare(it, site));
+    return normalizeWords([o].concat(l.filter((e) => !sameWord(e, o))));
+  }
+  const unteach = (list, word) => list.filter((e) => !sameWord(e, word));
+
+  /* ---------- shared: between the BMs somebody works in ----------
+     Off until it's switched on too. Each BM keeps a list of its own; the others'
+     are only read along, and only what's the same in every BM: a product or a
+     promotion belongs to one customer. all: { host: list }. */
+  const COMMON = { menu: 1, cmd: 1, tool: 1 };
+  const common = (it) => !!it && !!COMMON[it.k];
+  const fromOthers = (all, host, clean) => Object.keys(all || {}).filter((x) => x !== host).flatMap((x) => clean(all[x]).filter(common));
+  // Each word is scored like a second title of its item, so the start of it or
+  // a typing slip will do, and so does the word next to the real name.
+  const TITLES = new WeakMap();
+  function taught(list) {
+    const by = new Map();
+    for (const e of list) {
+      let x = TITLES.get(e);
+      if (!x) { TITLES.set(e, x = { k: "menu", id: "", t: e.q, w: e.t }); prep(x); }
+      by.set(keyOf(e), (by.get(keyOf(e)) || []).concat(x));
+    }
+    return by;
+  }
+
   // Nothing matches as words: then the letters in their order, from the start of
   // a word and close together. "cstgrp" is Customer Groups.
   function inOrder(it, q) {
@@ -430,8 +508,9 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
   // says something: BM's menu, most used first, last found first.
   const AS_IS = { menu: 1, cmd: 1, product: 1, category: 1, content: 1, page: 1 };
   const ABC = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-  // items: everything known. o: { scope, app, recent, favs, typed, now, per }; per: how
-  // many of a kind, 5 or, when only one kind is searched, 60.
+  // items: everything known. o: { scope, app, recent, favs, typed, words, now, per };
+  // words: the user's own; per: how many of a kind, 5 or, when only one kind is
+  // searched, 60.
   // -> { flat, sections: [{ key, name, items, total, k, fit }] }, best section first
   // within a fixed order: where you are now, commands, the rest of the menu,
   // then records. The single best match goes on top when it clearly wins.
@@ -448,11 +527,14 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     const hits = [], recent = o.recent && o.recent.length ? new Map(o.recent.map((x) => [keyOf(x), x])) : null;
     const favs = o.favs && o.favs.length ? new Set(o.favs.map(keyOf)) : null, habit = habits(o.typed, text, now);
     for (const it of pool) if (!it._) prep(it);       // first, so that every word has its number
+    const own = o.words && o.words.length ? taught(o.words) : null;
     look(Q);
     const to = Q.q[0] === "switch" && Q.q.length > 1 ? look({ q: Q.q.slice(1), raw: Q.q.slice(1).join("") }) : null;
     for (const it of pool) {
       let s = it.k === "cmd" ? scoreCommand(it, Q) : score(it, Q);
       if (!s && to && it.k === "site") s = score(it, to);
+      const also = own && own.get(keyOf(it));
+      if (also) for (const x of also) s = Math.max(s, score(x, Q));
       if (s < 0.2) continue;
       const sure = habit && habit.get(keyOf(it)) || 0;
       const fit = sure >= 0.5 ? Math.max(s, 0.75) : s;       // how well it matches, without the nudges
@@ -613,5 +695,12 @@ replication replicate publish`.split("\n").map((l) => l.split(" "));
     return before.map((k) => sections.find((s) => s.key === k)).filter(Boolean).concat(sections.filter((s) => !before.includes(s.key)));
   }
 
-  L.search = { KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, normalizeTyped, learn, unlearn, settle };
+  // A short code for a menu: which entries it has, not in which order.
+  function menuCode(ids) {
+    let n = 5381;
+    for (const c of [...new Set(ids.map(String))].sort().join("|")) n = (n * 33 ^ c.codePointAt(0)) >>> 0;
+    return n.toString(36);
+  }
+
+  L.search = { menuCode, KINDS, COMMANDS, kind, words, address, appRoute, readScope, tabScope, tabTo, find, warm, commandText, marks, menuItems, commandItems, toolItems, siteItems, prefItems, fieldItems, record, text, sameItem, normalizeRecent, remember, normalizeFavs, toggleFav, normalizeTyped, learn, unlearn, normalizeWords, missed, toTeach, teach, unteach, sameWord, common, fromOthers, settle };
 })(typeof window !== "undefined" ? window : this);

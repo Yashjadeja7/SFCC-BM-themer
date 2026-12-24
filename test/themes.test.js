@@ -179,3 +179,39 @@ test("the popup is readable in the colours of any theme", () => {
     least(v["--on-fill"], v["--fill"], 4.5); least(v["--on-fill"], v["--fill-hover"], 4.5);
   }
 });
+
+test("settings changed in two places at once: both changes stay", () => {
+  const look = (mode) => ({ theme: { mode } }), own = (id, name) => ({ id, name, accent: "#336699" });
+  const base = settings({ domains: { [HOST]: look("light"), "gone.demandware.net": look("light") }, customThemes: [own("c-a", "One")], labs: {} });
+  const merge = (mine, theirs) => {
+    const m = E.clone(base), t = E.clone(base); mine(m); theirs(t);
+    return E.normalizeSettings(E.mergeSettings(base, m, t)).settings;
+  };
+  let s = merge((x) => { x.domains[HOST].theme.accent = "#aa0000"; x.customThemes[0].name = "Mine"; },
+    (x) => { x.domains["new.demandware.net"] = E.clone(x.domains[HOST]); delete x.domains["gone.demandware.net"]; x.labs.logs = true; x.domains[HOST].theme.mode = "dark"; x.customThemes.push(E.normalizeCustom(own("c-b", "Two"))); });
+  assert.deepEqual(Object.keys(s.domains), [HOST, "new.demandware.net"]);
+  assert.equal(s.labs.logs, true);
+  assert.deepEqual([s.domains[HOST].theme.accent, s.domains[HOST].theme.mode], ["#aa0000", "dark"]);
+  assert.deepEqual(s.customThemes.map((t) => t.name), ["Mine", "Two"]);
+  s = merge((x) => { x.enabled = false; x.domains["gone.demandware.net"].label = "Mine"; }, (x) => { delete x.domains["gone.demandware.net"]; });
+  assert.equal(s.enabled, false);
+  assert.deepEqual(Object.keys(s.domains), [HOST], "what's removed there doesn't come back");
+  assert.equal(merge((x) => { x.domains[HOST].theme.accent = "#aa0000"; }, (x) => { x.domains[HOST].theme.accent = "#00aa00"; }).domains[HOST].theme.accent, "#aa0000", "the same thing in both: ours");
+  assert.deepEqual(merge(() => {}, () => {}), base);
+});
+
+test("switching dark mode twice always gives back what was there", () => {
+  const at = (c, systemDark) => (c.original ? "own " : "") + c.theme.mode;
+  for (const systemDark of [true, false]) for (const [name, start] of [["own light", { original: true, theme: { mode: "light" } }], ["own dark", { original: true, theme: { mode: "dark" } }], ["own auto", { original: true, theme: { mode: "auto" } }], ["auto", { theme: { mode: "auto" } }], ["light", { theme: { mode: "light" } }], ["dark", { theme: { mode: "dark" } }]]) {
+    const c = settings({ domains: { [HOST]: start } }).domains[HOST], dark = () => !c.original && (c.theme.mode === "dark" || c.theme.mode === "auto" && systemDark), was = dark();
+    E.flipDark(c, systemDark); assert.equal(dark(), !was, name + " once, system " + systemDark);
+    const kept = E.normalizeSettings({ version: 2, domains: { [HOST]: JSON.parse(JSON.stringify(c)) } }).settings.domains[HOST];
+    assert.equal(kept.back, c.back, "it's stored");
+    E.flipDark(c, systemDark); assert.equal(at(c), name, name + " twice, system " + systemDark);
+  }
+  // The computer went from dark to light meanwhile: the switch still does what it says.
+  const c = settings({ domains: { [HOST]: { theme: { mode: "auto" } } } }).domains[HOST];
+  E.flipDark(c, true); assert.equal(c.theme.mode, "light");
+  E.flipDark(c, false); assert.equal(c.theme.mode, "dark");
+  E.flipDark(c, false); assert.equal(c.theme.mode, "auto");
+});

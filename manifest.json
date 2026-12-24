@@ -43,24 +43,62 @@
         "shared.js",
         "labs/lib.js",
         "labs/search-lib.js",
+        "labs/near-lib.js",
+        "labs/prefs-lib.js",
         "content.js",
         "labs/logs-lib.js",
+        "labs/errors-lib.js",
+        "labs/code-lib.js",
+        "labs/syntax-lib.js",
+        "labs/review-lib.js",
         "labs/images-lib.js",
         "labs/export-lib.js",
+        "labs/tree-lib.js",
+        "labs/plan-lib.js",
+        "labs/own-lib.js",
         "labs/core.js",
         "labs/api.js",
         "labs/clocks.js",
+        "labs/near.js",
+        "labs/prefs.js",
         "labs/search.js",
         "labs/fields.js",
         "labs/privacy.js",
         "labs/preview.js",
         "labs/files.js",
+        "labs/source.js",
+        "labs/code-view.js",
+        "labs/code-out.js",
+        "labs/code.js",
         "labs/logs.js",
         "labs/images.js",
+        "labs/tree.js",
+        "labs/plan.js",
+        "labs/own.js",
         "labs/export.js"
       ],
       "run_at": "document_start",
       "all_frames": true
+    }
+  ],
+  "sandbox": {
+    "pages": [
+      "box.html"
+    ]
+  },
+  "content_security_policy": {
+    "sandbox": "sandbox allow-scripts; default-src 'none'; script-src 'self' blob:; worker-src blob:; base-uri 'none'; form-action 'none'"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "box.html",
+        "tools/*"
+      ],
+      "matches": [
+        "https://*.commercecloud.salesforce.com/*",
+        "https://*.demandware.net/*"
+      ]
     }
   ],
   "commands": {

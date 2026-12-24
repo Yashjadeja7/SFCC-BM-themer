@@ -1,14 +1,19 @@
 /* Tools: how they read from the BM you're signed in to. Used by Search
-   everything, Logs, jobs and files, and Product images.
+   everything, Logs, jobs and files, Product images and the Category map.
 
      L.api(path, body, signal)   the API BM's own screens use (/s/-/dw/…)
+     L.send(method, path, body)  the same, to change something there: only for
+                                 the Save and Undo buttons in labs/tree.js
+                                 and labs/prefs.js
+     L.allows(path)              what BM lets you do there: ["GET", "PATCH"]
      L.dav.list / .read / .blob  BM's folders (Logs, Impex, …) over WebDAV
      L.dav.write / .remove       the only two that change something there: for
                                  the Upload and Undo buttons in labs/files.js
      L.bases()                   where BM's two applications are, for links
      L.mem                       chrome.storage.session, gone with the browser
+     L.kept(name, ms, load)      what hardly changes, asked once in a while
 
-   The rest only reads: lists and searches from the API, PROPFIND and GET from
+   The others only read: lists and searches from the API, PROPFIND and GET from
    the folders. BM decides what each user may see, and where they may write. */
 (function () {
   "use strict";
@@ -32,6 +37,21 @@
     drop: (key) => { try { chrome.storage.session.remove(key, () => void chrome.runtime.lastError); } catch (e) {} }
   };
 
+  // The menu only has what this user may open, so it tells who's asking: what was
+  // read for one user isn't shown to the next. "" without a menu.
+  function who() {
+    try { const l = JSON.parse(document.querySelector(L.part("menu.data")).textContent); return Array.isArray(l) && l.length && L.search ? L.search.menuCode(l.map((e) => e.id)) : ""; } catch (e) { return ""; }
+  }
+  // Something small that hardly changes: from memory when it's not older than
+  // `ms`, else from BM. What goes wrong isn't remembered.
+  async function kept(name, ms, load) {
+    const key = ["sfccKept", location.host, who(), name].join("|"), had = await mem.get(key);
+    if (had && Date.now() - had.at < ms) return had.v;
+    const v = await load();
+    mem.set(key, { at: Date.now(), v });
+    return v;
+  }
+
   /* ---------- BM's API ---------- */
   // The same sign-in BM's screens do (lwccomponents/ecom-request-decorator.js):
   // the session cookie buys a short-lived token. BM's client ID is read from
@@ -42,9 +62,13 @@
     const any = document.querySelector('script[src*="/on/demandware.static/Sites-Site/-/default/"], link[href*="/on/demandware.static/Sites-Site/-/default/"]');
     const dir = any && /^.*?\/on\/demandware\.static\/Sites-Site\/-\/default\/[^/]+\//.exec(any.src || any.href);
     if (!dir || new URL(dir[0]).origin !== location.origin) throw new Error("no BM files");
+    // The folder's name changes with each release, so this can be kept.
+    const key = "sfccClient|" + dir[0], had = await mem.get(key);
+    if (had) return client = had;
     const js = await (await fetch(dir[0] + "lwccomponents/ecom-request-decorator.js")).text();
     const id = /client_id['"]\s*,\s*['"]([\w-]{20,60})['"]/.exec(js);
     if (!id) throw new Error("no client");
+    mem.set(key, id[1]);
     return client = id[1];
   }
   async function signIn() {
@@ -59,19 +83,42 @@
   // A token lives on after you sign out. This asks whether you still are.
   const stillIn = () => Date.now() - seen < 8000 ? Promise.resolve() : again();
   const apiTurn = queue(6);
-  const api = (path, body, signal) => apiTurn(async () => {
+  const ask = (method, path, body, signal, more) => apiTurn(async () => {
     for (let tries = 0; ; tries++) {
       await signedIn();
       const mine = token;
-      const r = await fetch("/s/-/dw/" + path, { signal, method: body ? "POST" : "GET",
-        headers: Object.assign({ Authorization: "Bearer " + mine }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
+      const r = await fetch("/s/-/dw/" + path, { signal, method,
+        headers: Object.assign({ Authorization: "Bearer " + mine }, body ? { "Content-Type": "application/json" } : {}, more), body: body ? JSON.stringify(body) : undefined });
       // One of BM's servers can stop accepting a token the others still take.
       // Get a new one, unless another request already did.
       if (r.status === 401 && tries < 2) { if (token === mine) token = ""; continue; }
-      if (!r.ok) throw Object.assign(new Error("api"), { status: r.status });
-      return await r.json();
+      return r;
     }
   });
+  const api = async (path, body, signal) => {
+    const r = await ask(body ? "POST" : "GET", path, body, signal);
+    if (!r.ok) throw Object.assign(new Error("api"), { status: r.status });
+    return await r.json();
+  };
+  // Only asks; null when BM doesn't say.
+  async function allows(path, signal) {
+    const r = await ask("OPTIONS", path, null, signal), l = r.ok && r.headers.get("allow");
+    return l ? l.split(",").map((x) => x.trim().toUpperCase()) : null;
+  }
+  // fault: BM's name for what's wrong ("CategoryNotFoundException"), said: its text.
+  // more: headers of its own.
+  async function send(method, path, body, more) {
+    let r = await ask(method, path, body, null, more), f = r.ok ? null : await faultOf(r);
+    // Some things may only be changed by who says which version they have seen.
+    if (f && (r.status === 409 || r.status === 412) && /match|state|precondition/i.test(f.type)) {
+      const now = await ask("GET", path), doc = now.ok ? await now.json() : {}, tag = now.headers.get("etag");
+      if (tag || doc._resource_state) { r = await ask(method, path, body && doc._resource_state ? Object.assign({}, body, { _resource_state: doc._resource_state }) : body, null, Object.assign({}, more, tag ? { "If-Match": tag } : null)); f = r.ok ? null : await faultOf(r); }
+    }
+    if (f) throw Object.assign(new Error("api"), { status: r.status, fault: f.type, said: f.message });
+    const t = await r.text();
+    try { return t ? JSON.parse(t) : null; } catch (e) { return null; }
+  }
+  async function faultOf(r) { let f = null; try { f = (await r.json()).fault; } catch (e) {} return { type: String(f && f.type || ""), message: String(f && f.message || "").slice(0, 300) }; }
 
   /* ---------- BM's folders ---------- */
   // Paths are relative to /Sites/: "Logs/", "Impex/src/feed.xml".
@@ -82,11 +129,12 @@
   // its own box for that. So first make sure that you're signed in. (Asking
   // from background.js instead doesn't work: BM refuses an extension's origin
   // with a 403, whatever the user may see.)
+  const EXACT = new TextDecoder("utf-8", { ignoreBOM: true });
   const davFetch = (path, o, signal) => davTurn(async () => {
     await stillIn();
     const r = await fetch(davUrl(path), Object.assign({ signal, cache: "no-store", redirect: "error" }, o));
     if (!r.ok) throw Object.assign(new Error("folder"), { status: r.status });
-    return o.blob ? r.blob() : { whole: r.status === 200, text: await r.text() };
+    return o.blob ? r.blob() : { whole: r.status === 200, text: o.exact ? EXACT.decode(await r.arrayBuffer()) : await r.text() };
   });
   // With progress, which fetch can't tell. part: 0-1.
   const davWrite = (path, blob, part, signal) => davTurn(async () => {
@@ -106,9 +154,10 @@
     url: davUrl,
     // deep: everything below it too, in one answer. 0: only whether it's there.
     list: async (path, deep, signal) => L.logs.parseDav((await davFetch(path, { method: "PROPFIND", headers: { Depth: deep === 0 ? "0" : deep ? "infinity" : "1" } }, signal)).text),
-    // Bytes from..to of a file. whole: BM sent all of it instead.
-    read: async (path, from, to, signal) => {
-      const r = await davFetch(path, { headers: { Range: "bytes=" + from + "-" + Math.max(from, to - 1) } }, signal);
+    // Bytes from..to of a file. whole: BM sent all of it instead. exact: with the
+    // invisible mark that some files begin with (BOM), for comparing and saving them.
+    read: async (path, from, to, signal, exact) => {
+      const r = await davFetch(path, { exact, headers: { Range: "bytes=" + from + "-" + Math.max(from, to - 1) } }, signal);
       return { text: r.text, whole: r.whole };
     },
     blob: (path, signal) => davFetch(path, { blob: true }, signal),
@@ -137,5 +186,5 @@
   }
 
   // Tools that can be opened from the search: id -> { items: [{ id, t, w }], open(id) }.
-  Object.assign(L, { api, queue, signedIn, mem, dav, bases, siteId, tools: {} });
+  Object.assign(L, { api, send, allows, queue, signedIn, mem, who, kept, dav, bases, siteId, tools: {} });
 })();

@@ -10,6 +10,10 @@ const I = window.SFCCLABS.images;
 const eq = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m || "not the same");
 
 /* ---------- the sheet ---------- */
+test("a file that was there is believed for half an hour", () => {
+  const T = 1e12, kept = { "/a.jpg": T, "/b.jpg": T - 29 * 60e3, "/c.jpg": T - 30 * 60e3, "/d.jpg": T + 1, "/e.jpg": "x" };
+  eq(I.recent(kept, T), { "/a.jpg": T, "/b.jpg": T - 29 * 60e3 }); eq(I.recent(undefined, T), {});
+});
 const img = (n, host) => ({ abs_url: "https://" + (host || "static.example") + "/on/demandware.static/-/Sites-cat/default/images/" + n + ".jpg", dis_base_url: "https://" + (host || "static.example") + "/dw/image/v2/X/on/demandware.static/-/Sites-cat/default/images/" + n + ".jpg" });
 const product = (id, groups, o) => Object.assign({ id, name: { default: "Product " + id }, type: { item: true }, image_groups: groups }, o);
 
@@ -154,4 +158,14 @@ test("a ZIP others can open", () => {
     assert.deepEqual([...buf.subarray(local + 30 + n, local + 30 + n + size)], [...f.bytes]);
     o += 46 + n;
   }
+});
+
+test("The list of products fits in memory and comes back as it was", () => {
+  const at = (view, n) => ({ abs_url: "https://demo.example/on/demandware.static/-/Sites-m/default/dw0a1b2c3d/images/" + view + "/P" + n + ".jpg", dis_base_url: "https://demo.example/dw/image/v2/AAAA/on/demandware.static/-/Sites-m/default/dw0a1b2c3d/images/" + view + "/P" + n + ".jpg" });
+  const list = Array.from({ length: 300 }, (_, n) => I.product({ id: "P" + n, name: { default: "Product " + n }, image_groups: ["large", "medium", "small"].map((v) => ({ view_type: v, images: [at(v, n), at(v, n + "_1")] })) }, "https://demo.example"));
+  list.push(I.product({ id: "none", name: "No image" }, "https://demo.example"), I.product({ id: "one", name: "Only one", image: at("large", "ö 1") }, "https://demo.example"),
+    I.product({ id: "away", name: "Elsewhere", image_groups: [{ view_type: "large", images: [{ abs_url: "https://pics.example/a.jpg" }] }] }, "https://demo.example"));
+  const small = JSON.stringify(I.pack(list));
+  assert.deepEqual(JSON.parse(JSON.stringify(I.unpack(JSON.parse(small)))), JSON.parse(JSON.stringify(list)));
+  assert.ok(small.length < JSON.stringify(list).length / 4, "a quarter of the size at most");
 });

@@ -12,14 +12,15 @@
    wrong halfway, it puts the old files back.
 
    Read: the site's products from BM's API, whether each first image is there
-   (HEAD), and BM's product page for the addresses above. Nothing is stored.
-   The part without a page is in images-lib.js. */
+   (HEAD), and BM's product page for the addresses above. Nothing is stored on
+   the computer; which files were there stays in the browser's memory for half an
+   hour. The part without a page is in images-lib.js. */
 (function () {
   "use strict";
   const L = window.SFCCLABS;
   if (!L || !L.register || !L.images || !L.api) return;
   const I = L.images, DATA = "data/v99_9/", enc = encodeURIComponent;
-  const MOST = 5000, CHECKED = 1500, PART = 120, ZIP_SIZE = 1e9, ZIP_FILES = 60000, POOL = 500, KEPT = 31 * 864e5, UPLOAD = 100 * 1024 * 1024;
+  const MOST = 5000, HIDDEN = 5000, CHECKED = 1500, PART = 120, ZIP_SIZE = 1e9, ZIP_FILES = 60000, POOL = 500, KEPT = 31 * 864e5, STILL = 15 * 60e3, FRESH = 2 * 60e3, UPLOAD = 100 * 1024 * 1024;
   const OK = ["image/jpeg", "image/png", "image/webp", "image/gif"];
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const said = (text) => Object.assign(new Error(text), { said: text });
@@ -174,6 +175,7 @@
       const signal = ctx.signal;
       const WHAT = [["all", "All"], ["gone", "File missing"], ["none", "No image"], ["one", "Only one image"], ["pool", "From the pool"]];
       let box = null, style = null, els = {}, back = null, work = null, frame = 0, apps = {}, pickFile = null;
+      let hidden = null, newer = null, reads = null, catalog = ""; // products that aren't online, and the online ones read again: see othersOf()
       let list = [], gone = new Set(), site = "", total = 0, reading = false, checked = 0, toCheck = 0, problem = "", what = "all", view = "", q = "", shown = 0, drawn = "";
       let P = null, E = null;                      // the open product, the open editor
       let zipping = null, line = [], told = "", tellT = 0; // the download that's running, those after it, what became of it
@@ -182,20 +184,46 @@
       let pool = [], waiting = new Map(), held = null, T = null; // the image pool, how many a product gets, what's being dragged, its strip
 
       /* ---------- reading the products ---------- */
-      async function read() {
-        const ac = work = new AbortController(), go = ac.signal;
-        list = []; gone = new Set(); fresh.forEach((f) => URL.revokeObjectURL(f.url)); fresh = new Map(); changed = new Map(); tiles = new Map(); total = checked = toCheck = 0; problem = ""; reading = true;
+      const found = (online, start, go) => {
+        const is = (f, v) => ({ term_query: { fields: [f], operator: "is", values: [v] } });
+        return L.api(DATA + "product_search", { query: { bool_query: { must: [is("catalog_id", catalog), is("online_flag", online)] } }, start, count: 200, expand: ["images"], sorts: [{ field: "id", sort_order: "asc" }], select: "(total,hits.(id,name,type.(**),image.(**),image_groups.(**)))" }, go);
+      };
+      const productsOf = (j) => (j.hits || []).map((x) => I.product(x, location.origin)).filter(Boolean);
+      // What was read and checked stays in the browser's memory for a while (STILL),
+      // so opening this again asks BM nothing. Saving always asks BM first.
+      const memory = (what) => ["sfccImages", ctx.host, L.who(), site, what].join("|");
+      let readAt = 0, checkedAll = false, keepT = 0;
+      function remember(all) {
+        if (!readAt || reading || problem) return;
+        if (all) { const v = { at: readAt, total, catalog, list: I.pack(list) }; if (JSON.stringify(v).length < 3.5e6) L.mem.set(memory("list"), v); else L.mem.drop(memory("list")); }
+        L.mem.set(memory("files"), { at: readAt, gone: [...gone], changed: [...changed], all: checkedAll });
+      }
+      const rememberSoon = () => { if (!keepT) keepT = setTimeout(() => { keepT = 0; if (box) remember(false); }, 1500); };
+      async function restore(go) {
+        const l = memory("list"), f = memory("files"), had = await L.mem.all([l, f]), x = had[l], y = had[f];
+        if (go.aborted) return true;
+        if (!x || !x.list || Date.now() - x.at > STILL) return false;
+        try { list = I.unpack(x.list); } catch (e) { list = []; return false; }
+        readAt = x.at; total = x.total; catalog = x.catalog; reading = false;
+        if (y && y.at === x.at) { gone = new Set(y.gone); changed = new Map(y.changed); checkedAll = !!y.all; }
+        toCheck = Math.min(CHECKED, list.length); if (checkedAll) checked = toCheck;
+        match(); paint(); if (!checkedAll) check(go);
+        return true;
+      }
+      async function read(again) {
+        const ac = work = new AbortController(), go = ac.signal; hidden = newer = null;
+        list = []; gone = new Set(); fresh.forEach((f) => URL.revokeObjectURL(f.url)); fresh = new Map(); changed = new Map(); tiles = new Map(); total = checked = toCheck = 0; problem = ""; reading = true; readAt = 0; checkedAll = false;
         paint();
+        if (!again && await restore(go)) return;
         try {
           const s = await L.api(DATA + "sites/" + enc(site) + "?select=" + enc("(site_catalog_id)"), null, go);
           if (!s.site_catalog_id) throw said("This site has no catalog.");
-          const is = (f, v) => ({ term_query: { fields: [f], operator: "is", values: [v] } });
-          const query = { bool_query: { must: [is("catalog_id", s.site_catalog_id), is("online_flag", true)] } };
+          catalog = s.site_catalog_id;
           const parts = [];
           const page = async (start) => {
-            const j = await L.api(DATA + "product_search", { query, start, count: 200, expand: ["images"], sorts: [{ field: "id", sort_order: "asc" }], select: "(total,hits.(id,name,type.(**),image.(**),image_groups.(**)))" }, go);
+            const j = await found(true, start, go);
             total = j.total || 0;
-            parts[start / 200] = (j.hits || []).map((x) => I.product(x, location.origin)).filter(Boolean);
+            parts[start / 200] = productsOf(j);
             list = parts.flat().filter(Boolean);
             paint();
           };
@@ -207,8 +235,34 @@
           if (e.name === "AbortError") return;
           problem = e.said || (e.status === 401 ? "BM says you're signed out." : e.status === 403 ? "You don't have access to this site's products." : "Couldn't read the products.");
         }
-        reading = false; match(); paint();
-        if (!problem) check(go);
+        reading = false; if (!problem) { readAt = Date.now(); remember(true); } match(); paint();
+        if (!problem) check(go, again);
+      }
+      // All products that are online, or that aren't. -> null when there are too many
+      // of them or BM didn't say.
+      const everyOne = async (online, most) => {
+        const go = work.signal, one = await found(online, 0, go), rest = [];
+        if (one.total > most) return null;
+        for (let n = 200; n < one.total; n += 200) rest.push(found(online, n, go));
+        return [one].concat(await Promise.all(rest)).flatMap(productsOf);
+      };
+      // Products that aren't online aren't in the list, but a file can be theirs too.
+      // Read once, and only when a file is about to be replaced.
+      const offline = () => hidden = hidden || everyOne(false, HIDDEN).catch(() => { hidden = null; return null; });
+      // The list on the screen can be from a while ago. Before saying that nobody else
+      // shows a file, look at it as it is now.
+      function online() {
+        if (Date.now() - readAt < FRESH) return Promise.resolve(list);
+        if (!newer || Date.now() - newer.at > FRESH) { const me = newer = { at: Date.now() }; me.list = everyOne(true, MOST).catch(() => { if (newer === me) newer = null; return null; }); }
+        return newer.list;
+      }
+      // How many other products show this file. -> a number, or null: can't tell.
+      async function othersOf(path, id) {
+        await reads;
+        const n = I.usedBy(list, path, id);
+        if (n || problem || total > MOST) return n || null;
+        const [on, off] = await Promise.all([online(), offline()]);
+        return on && off && I.usedBy(on, path, id) + I.usedBy(off, path, id);
       }
       // Look at a file itself, past the caches. -> its status. The CDN then gets
       // the whole file from BM, so only for pictures you see, never for a list.
@@ -222,33 +276,44 @@
       const looked = (s) => {
         if (!s.here || fresh.has(s.path) || changed.has(s.path)) return;
         const go = work.signal;
-        turn(async () => { if (!go.aborted && !changed.has(s.path) && await look(s.file, s.path, go) === 200 && changed.get(s.path)) paint(); }).catch(() => {});
+        turn(async () => { if (!go.aborted && !changed.has(s.path) && await look(s.file, s.path, go) === 200) { rememberSoon(); if (changed.get(s.path)) paint(); } }).catch(() => {});
       };
       const at = (url, path) => changed.get(path) ? I.dated(url, changed.get(path)) : url;
       // BM knows the name of an image, not whether its file was ever uploaded.
-      async function check(go) {
-        const todo = list.filter((p) => p.file.startsWith(location.origin + "/")).slice(0, CHECKED);
-        toCheck = todo.length;
-        const next = todo.values();
+      // A file that was there half an hour ago isn't asked for again, unless you
+      // press Read again; one that was missing always is.
+      async function check(go, again) {
+        const todo = list.filter((p) => p.file.startsWith(location.origin + "/")).slice(0, CHECKED), name = (p) => p.file.slice(location.origin.length);
+        const key = "sfccFiles|" + ctx.host, had = again ? {} : I.recent(await L.mem.get(key), Date.now()), found = {};
+        if (go.aborted) return;
+        // The ones you see are looked at anyway (looked): leave those for last.
+        const ask = todo.slice(PART).concat(todo.slice(0, PART)).filter((p) => !had[name(p)]);
+        toCheck = todo.length; checked = toCheck - ask.length; paint();
+        const next = ask.values();
         await Promise.all([1, 2, 3, 4, 5, 6].map(async () => {
           for (const p of next) {
-            try { const r = await fetch(p.file, { method: "HEAD", signal: go }); if (r.status === 404) gone.add(p.id); } catch (e) { if (go.aborted) return; }
+            if (!changed.has(p.path)) try { const r = await fetch(p.file, { method: "HEAD", signal: go }); if (r.status === 404) gone.add(p.id); else if (r.ok) found[name(p)] = Date.now(); } catch (e) { if (go.aborted) return; }
             if (++checked % 40 === 0 || checked === toCheck) paint();
           }
         }));
+        if (Object.keys(found).length) L.mem.set(key, Object.assign(I.recent(await L.mem.get(key), Date.now()), found));
+        if (go.aborted) return;
+        checkedAll = true; remember(false);
       }
 
       /* ---------- the sheet ---------- */
       const paint = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); }); };
       const pick = (id) => id === "pool" ? I.pick(list.filter((p) => waiting.has(p.id)), "all", "", gone, q) : I.pick(list, id, view, gone, q);
       const now = () => pick(what);
+      const ago = () => { const n = readAt ? Math.round((Date.now() - readAt) / 60e3) : 0; return n ? "As of " + n + (n === 1 ? " minute" : " minutes") + " ago" : ""; };
       // What's going on, next to the buttons. By itself, as it changes with every file.
       function status() {
         if (!box) return;
         els.stop.hidden = !zipping;
         els.say.classList.toggle("bad", !!problem);
         els.say.textContent = problem || (zipping ? "Downloading " + zipping.done.toLocaleString("en") + " of " + zipping.all.toLocaleString("en") + (zipping.sum > 1e6 ? ", " + I.size(zipping.sum) : "") + (line.length ? ", then " + line.length + " more" : "") + "…" : told || (reading ? "Reading products" + (total ? ", " + list.length + " so far" : "") + "…" : checked < toCheck ? "Checking files, " + checked + " of " + toCheck + "…"
-          : total > MOST ? "The first " + MOST + " of " + total + " products" : toCheck === CHECKED && list.length > CHECKED ? "Files checked for the first " + CHECKED : ""));
+          : total > MOST ? "The first " + MOST + " of " + total + " products" : toCheck === CHECKED && list.length > CHECKED ? "Files checked for the first " + CHECKED : ago()));
+        els.again.hidden = reading || !ago();
       }
       function draw() {
         if (!box) return;
@@ -557,38 +622,45 @@
       const touched = (note) => { P.bad = ""; P.note = note || ""; P.asked = false; P.undo = null; tidy(); side(); };
       // Forget files that nothing shows any more.
       const tidy = () => { const used = new Set(paths(P.work)); [...P.blobs].forEach(([k, b]) => { if (!used.has(k)) { URL.revokeObjectURL(b.url); P.blobs.delete(k); } }); };
+      // While BM is asked for names, the list and the files don't belong together yet.
+      // busy: until then nothing can be saved, discarded or added.
+      const tellOf = (me) => (text) => { if (P === me) { me.busy = text; side(); } };
       async function replace(cur, file, type) {
-        const me = P, no = wrong(file); if (no) { P.bad = no; side(); return; }
-        const others = I.usedBy(list, cur.path, P.p.id), mine = P.blobs.has(cur.path);
-        let note = "";
-        if (I.typeOf(cur.path) === type && (!others || mine || P.lost.has(cur.path))) put(cur.path, file);
+        const me = P, tell = tellOf(me); if (me.busy) return;
+        const no = wrong(file); if (no) { P.bad = no; side(); return; }
+        const mine = P.blobs.has(cur.path) || P.lost.has(cur.path);
+        let note = "", others = 0;
+        if (!mine) { tell("Looking which other products show this image…"); others = await othersOf(cur.path, me.p.id); if (P !== me) return; }
+        if (I.typeOf(cur.path) === type && others === 0) put(cur.path, file);
         else {
           // Another kind of file, or one that other products show too: a file of its own.
+          tell("Looking for a free name…");
           const folder = I.folderOf(cur.path), path = I.join(folder, await I.freeName(I.fileName(I.nameOf(cur.path), type), taken(P, folder, mineToo)));
           if (P !== me) return;
           I.levels(P.work).forEach((l) => l.views.forEach((v) => v.children.forEach((i) => { if (i.path === cur.path) i.path = path; })));
           put(path, file); if (paths(P.spec).includes(cur.path) || P.swap.has(cur.path)) P.swap.add(path);
-          if (others && !mine) note = I.nameOf(cur.path) + " is also on " + others + (others === 1 ? " other product" : " other products") + ", so this one gets " + I.nameOf(path) + ".";
+          if (others !== 0) note = I.nameOf(cur.path) + (others ? " is also on " + others + (others === 1 ? " other product" : " other products") : " may be on other products too") + ", so this one gets " + I.nameOf(path) + ".";
         }
-        touched(note);
+        me.busy = ""; touched(note);
       }
       async function add(g, files) {
-        const me = P, gs = groups(); if (!me.work) return; g = g || gs.find((x) => x.items.length) || gs[0];
+        const me = P, tell = tellOf(me), gs = groups(); if (!me.work || me.busy) return; g = g || gs.find((x) => x.items.length) || gs[0];
         if (!g || !g.view) return;
         const folder = folderFor(P.p, g.view);
-        let bad = "";
+        let bad = "", n = 0;
         for (const f of files) {
+          tell("Adding " + (files.length > 1 ? ++n + " of " + files.length : f.name) + "…");
           const no = wrong(f); if (no) { bad = no; continue; }
           const path = I.join(folder, await I.freeName(I.fileName(f.name, f.type), taken(P, folder, mineToo)));
           if (P !== me) return;
           put(path, f); g.view.children.push(I.image(path));
           P.at = { g: gs.indexOf(g) < 0 ? groups().findIndex((x) => x.view === g.view) : gs.indexOf(g), i: g.view.children.length - 1 };
         }
-        touched(); if (bad) { P.bad = bad; side(); }
+        me.busy = ""; touched(); if (bad) { P.bad = bad; side(); }
       }
       function remove(cur) { cur.g.items.splice(cur.i, 1); if (P.at) P.at.i = Math.max(0, cur.i - 1); touched(); }
       function move(cur, to, gi) { const [x] = cur.g.items.splice(cur.i, 1); cur.g.items.splice(to, 0, x); P.at = { g: gi == null ? P.at.g : gi, i: to }; touched(); }
-      function discard() { P.blobs.forEach((b) => URL.revokeObjectURL(b.url)); P.blobs.clear(); P.work = copyOf(P.spec); P.note = P.undo ? "BM still has the new file. Undo puts the old one back." : ""; P.bad = ""; P.asked = false; P.at = null; side(); }
+      function discard() { P.blobs.forEach((b) => URL.revokeObjectURL(b.url)); P.blobs.clear(); P.work = copyOf(P.spec); P.note = !P.undo ? "" : P.undo.unsure ? "BM may have the new images all the same. Undo puts the old ones back." : "BM still has the new file. Undo puts the old one back."; P.bad = ""; P.asked = false; P.at = null; side(); }
 
       /* ---------- saving, the way BM's image manager does ---------- */
       const errorOf = (j) => { const e = j && (j.error || j.errors && Object.values(j.errors)[0]); return typeof e === "string" ? " It said: " + e.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/ ([.,!])/g, "$1").trim().slice(0, 200).replace(/([^.!?])$/, "$1.") : ""; };
@@ -614,21 +686,24 @@
       // list as it should be. -> { spec, old, slow }: the list as BM has it now, the
       // files that were replaced. When it goes wrong halfway the old files go back;
       // those that couldn't are the error's lost. sent: the files that did arrive.
+      // unsure: the answer got lost, and BM may have saved it. Then nothing goes back.
+      // t remembers what was tried (tried) and the files from before it (kept), so
+      // saving again or Undo works whichever it was.
       async function commit(t, files, work, tell) {
         const old = [], sent = []; let n = 0, slow = false, listed = false;
         try {
           const cur = await readSpec(t.m); let spec = cur;
-          if (!I.sameLayout(cur, t.spec)) throw said("Someone changed this product's images meanwhile. Nothing was saved. Close it and open it again.");
+          if (![t.spec, t.tried].some((s) => s && I.sameLayout(cur, s))) throw said("Someone changed this product's images meanwhile. Nothing was saved. Close it and open it again.");
           for (const f of files) {
             tell("Uploading " + I.nameOf(f.path) + (files.length > 1 ? ", " + ++n + " of " + files.length : "") + "…");
             const own = fresh.get(f.path); let was;
-            try { was = own && Date.now() - own.n < 60e3 ? own.blob : await fileNow(t.m, f.path); } catch (e) { throw said("Couldn't keep a copy of " + I.nameOf(f.path) + ", so it wasn't replaced."); }
+            try { was = t.kept && t.kept.get(f.path) || (own && Date.now() - own.n < 60e3 ? own.blob : await fileNow(t.m, f.path)); } catch (e) { throw said("Couldn't keep a copy of " + I.nameOf(f.path) + ", so it wasn't replaced."); }
             if (was) old.push({ path: f.path, blob: was });
             if (!await send(t, f.path, f.blob)) slow = true;
             sent.push(f.path);
           }
-          if (!I.sameLayout(work, t.spec)) {
-            tell("Saving the image list…"); listed = true;
+          if (!I.sameLayout(work, cur)) {
+            tell("Saving the image list…"); listed = cur;
             // The list as BM has it now, with our images in it: BM gives its parts new IDs each time.
             const body = copyOf(cur), mine = I.levels(work); I.levels(body).forEach((l, a) => l.views.forEach((v, b) => { v.children = copyOf(mine[a].views[b].children); }));
             const r = await fetch(t.m.save, { method: "POST", body: new URLSearchParams({ imageMatrixFormJSON: JSON.stringify(body) }) }), j = await json(r);
@@ -638,6 +713,13 @@
           return { spec, old, slow };
         } catch (e) {
           let text = e.said || (e.status === 401 ? "BM says you're signed out." : "Couldn't save.");
+          // The list was on its way: what counts is what BM has now.
+          if (listed) {
+            let now = null;
+            for (let n = 2; n && !now; n--) try { now = await readSpec(t.m); } catch (x) { if (n > 1) await wait(1500); }
+            if (now && I.sameLayout(now, work)) return { spec: now, old, slow };
+            if (!now || !I.sameLayout(now, listed)) { t.tried = copyOf(work); t.kept = new Map(old.map((f) => [f.path, f.blob])); throw Object.assign(said(text + " BM may have saved it all the same."), { lost: old, sent, unsure: true }); }
+          }
           // Not half of it: put back what was replaced before it went wrong.
           const lost = [];
           if (old.length) tell("That didn't work. Putting the old files back…");
@@ -648,18 +730,19 @@
         }
       }
       async function save(back) {
-        const me = P, before = P.spec, files = [...P.blobs].map(([path, b]) => ({ path, blob: b.blob }));
-        const tell = (text) => { if (P === me) { me.busy = text; side(); } };
+        const me = P; if (me.busy) return;
+        const before = P.spec, list = copyOf(P.work), files = [...P.blobs].map(([path, b]) => ({ path, blob: b.blob })), tell = tellOf(me);
         me.bad = me.note = ""; me.asked = false; tell("Saving…");
         try {
-          const r = await commit(me, files, me.work, tell);
-          me.spec = r.spec; me.undo = { spec: before, files: r.old };
+          const r = await commit(me, files, list, tell);
+          me.tried = me.kept = null; me.spec = r.spec; me.undo = back && back.unsure ? null : { spec: before, files: r.old };
           me.note = r.slow ? "Saved. BM still shows the old file; that can take a few minutes." : back ? "The old images are back." : "";
           me.blobs.forEach((b) => URL.revokeObjectURL(b.url)); me.blobs.clear(); me.work = copyOf(me.spec);
           seen(me.p, me, files);
         } catch (e) {
           me.bad = e.said || "Couldn't save."; const lost = e.lost || [];
-          if (lost.length) { me.undo = { spec: before, files: lost }; me.bad += " Discard, then press Undo to put " + (lost.length === 1 ? "it" : "them") + " back."; }
+          if (e.unsure) { me.undo = { spec: before, files: lost, unsure: true }; me.bad += " Save again, or Discard and then Undo to go back."; }
+          else if (lost.length) { me.undo = { spec: before, files: lost }; me.bad += " Discard, then press Undo to put " + (lost.length === 1 ? "it" : "them") + " back."; }
         }
         me.busy = "";
         if (P === me) side();
@@ -669,19 +752,19 @@
       // here: BM's cache can give the old one for the same address for weeks.
       function seen(p, t, files) {
         const stamp = Date.now(), was = p.shots;
-        files.forEach((f) => { const o = fresh.get(f.path); if (o) URL.revokeObjectURL(o.url); fresh.set(f.path, { n: stamp, blob: f.blob, url: URL.createObjectURL(f.blob) }); });
+        files.forEach((f) => { const o = fresh.get(f.path); if (o) URL.revokeObjectURL(o.url); fresh.set(f.path, { n: stamp, blob: f.blob, url: URL.createObjectURL(f.blob) }); changed.set(f.path, stamp); });
         p.shots = []; p.views = {};
         I.levels(t.spec).forEach((l) => l.views.forEach((v) => {
           const id = String(v.id); if (v.children.length) p.views[id] = Math.max(p.views[id] || 0, v.children.length);
           v.children.forEach((i) => { if (!p.shots.some((s) => s.view === id && s.path === i.path)) { const file = I.dated(t.m.base + safePath(i.path), stamp); p.shots.push(was.find((s) => s.view === id && s.path === i.path) || { view: id, file, here: true, path: i.path, small: file }); } });
         }));
         const first = p.shots[0]; p.n = Math.max(0, ...Object.values(p.views)); p.file = first ? first.file : ""; p.path = first ? first.path : ""; p.small = first ? first.small : "";
-        gone.delete(p.id);
+        gone.delete(p.id); remember(true);
         if (first && !fresh.has(first.path)) fetch(first.file, { method: "HEAD", cache: "no-store" }).then((r) => { if (r.status === 404) { gone.add(p.id); paint(); } }, () => {});
       }
       function undo() {
         const u = P.undo; P.undo = null; P.work = copyOf(u.spec);
-        u.files.forEach((f) => put(f.path, f.blob)); save(true);
+        u.files.forEach((f) => put(f.path, f.blob)); save(u);
       }
 
       /* ---------- the pool: new images for many products ---------- */
@@ -746,7 +829,8 @@
             if (!v) throw said("BM has no “" + to + "” view type for this product.");
             const folder = folderFor(p, v);
             for (const x of items) files.push({ path: x.up || I.join(folder, await I.freeName(I.fileName(x.file.name, x.file.type), taken(t, folder, (path) => files.some((f) => f.path === path)))), blob: x.file });
-            v.children[first ? "unshift" : "push"](...files.map((f) => I.image(f.path)));
+            // Not twice, when BM had saved an earlier try after all.
+            v.children[first ? "unshift" : "push"](...files.filter((f) => !v.children.some((c) => c.path === f.path)).map((f) => I.image(f.path)));
             const r = await commit(t, files, work, at);
             items.forEach((x, i) => { x.up = files[i].path; });
             undo.push({ p, items, before: t.spec, after: r.spec }); ok += items.length;
@@ -767,7 +851,7 @@
           if (T.stop || !box) { left.push(x); continue; }
           T.busy = "Putting back product " + ++n + " of " + todo.length + "…"; tray();
           try {
-            const t = await connect(x.p); if (!I.sameLayout(t.spec, x.after)) throw said("Someone changed " + x.p.name + " meanwhile, so it stays as it is.");
+            const t = await connect(x.p); if (!I.sameLayout(t.spec, x.after) && !I.sameLayout(t.spec, x.before)) throw said("Someone changed " + x.p.name + " meanwhile, so it stays as it is.");
             const r = await commit(t, [], x.before, () => {}); seen(x.p, { m: t.m, spec: r.spec }, []); pool.push(...x.items);
           } catch (e) { left.push(x); why = e.said || "Couldn't undo it all."; }
         }
@@ -905,13 +989,14 @@
         els.view = h("select"); els.view.setAttribute("aria-label", "View type"); els.view.addEventListener("change", () => { view = els.view.value; draw(); });
         els.say = h("span", "pi-say"); els.say.setAttribute("role", "status");
         els.stop = h("button", "btn", "Stop"); els.stop.type = "button"; els.stop.hidden = true; els.stop.addEventListener("click", () => { if (zipping) zipping.stop(); });
+        els.again = h("button", "btn", "Read again"); els.again.type = "button"; els.again.title = "Ask BM for the products and their images as they are now"; els.again.addEventListener("click", () => { if (!reading) leave(() => { drop(); reads = read(true); }); });
         els.copy = h("button", "btn", "Copy IDs"); els.copy.type = "button"; els.copy.title = "One on each line, for the search on BM's Products screen"; els.copy.addEventListener("click", copy);
         els.get = h("button", "btn"); els.get.type = "button"; els.get.append(icon("down"), "Download"); els.get.setAttribute("aria-haspopup", "true"); els.get.addEventListener("click", menu);
         get.style.position = "relative"; get.append(els.get);
         const x = h("button", "btn only flat"); x.type = "button"; x.title = "Close (Esc)"; x.setAttribute("aria-label", "Close"); x.append(icon("x")); x.addEventListener("click", shut);
         els.pool = h("button", "btn"); els.pool.type = "button"; els.pool.dataset.k = "pool"; els.pool.append(icon("pool"), "Image pool"); els.pool.title = "Add new images to many products at once"; els.pool.addEventListener("click", () => { if (T.busy || pool.length) T.open = true; else T.open = !T.open; tray(); });
         els.tray = h("section", "pi-tray"); els.tray.hidden = true; els.tray.setAttribute("aria-label", "Image pool");
-        row.append(h("h2", "", "Product images"), find, els.say, els.stop, els.copy, get, els.pool, x);
+        row.append(L.title("images", "Product images"), find, els.say, els.stop, els.again, els.copy, get, els.pool, x);
         w.append(...els.what, els.view);
         top.append(row, w);
         els.grid = h("div", "pi-grid"); els.grid.addEventListener("scroll", more, { passive: true });
@@ -945,13 +1030,13 @@
         T = { open: false, view: "", first: "", busy: "", stop: false, asked: false, note: "", bad: "", undo: null };
         build();
         ctx.ui.dock.style.visibility = "hidden";
-        if (!site || site === "Site") { list = []; problem = "Choose a site first, in the picker above BM's menu."; draw(); } else read();
+        if (!site || site === "Site") { list = []; problem = "Choose a site first, in the picker above BM's menu."; draw(); } else reads = read();
         els.find.focus();
       }
       function close() {
         if (!box) return;
         shutEdit(); drop();
-        if (work) work.abort(); if (zipping) zipping.stop(); zipping = null; line = []; clearTimeout(tellT);
+        if (work) work.abort(); clearTimeout(keepT); keepT = 0; remember(false); if (zipping) zipping.stop(); zipping = null; line = []; clearTimeout(tellT);
         pool.forEach((x) => URL.revokeObjectURL(x.thumb)); fresh.forEach((f) => URL.revokeObjectURL(f.url));
         box.remove(); box = null; list = []; pool = []; waiting = new Map(); fresh = new Map(); held = null; tiles = new Map(); els = {}; pickFile = null;
         ctx.ui.dock.style.visibility = "";

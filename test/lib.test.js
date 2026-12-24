@@ -33,7 +33,7 @@ test("the short name of an instance", () => {
 test("shortcuts: one key for one thing, and only with Alt+Shift", () => {
   const press = (code, o) => L.keyFor(Object.assign({ code, altKey: true, shiftKey: true }, o));
   assert.equal(new Set(Object.values(L.KEYS)).size, Object.keys(L.KEYS).length);
-  for (const id of ["images", "export", "clocks", "dark"]) assert.equal(press("Key" + L.KEYS[id].slice(-1)), id);
+  for (const id of ["images", "tree", "plan", "export", "clocks", "dark"]) assert.equal(press("Key" + L.KEYS[id].slice(-1)), id);
   assert.equal(press("KeyF"), "", "Find a field takes care of its own");
   assert.equal(press("KeyE", { ctrlKey: true }), "");
   assert.equal(press("KeyE", { shiftKey: false }), "");
@@ -224,6 +224,14 @@ test("places in BM: the user's correction wins, bad ones don't get in", () => {
   assert.equal(L.setParts({}, {}), false);
   assert.equal(L.part("form.id"), "[data-dw-tooltip]");
   L.BM_PARTS.forEach((p) => assert.equal(E.safeSelector(p.s), p.s, p.id));
+  // What gets pressed isn't decided by a download, only by us or the user.
+  const press = { "app.new": "button.other" }, ours = L.part("app.new");
+  assert.equal(L.setParts({}, press), false);
+  assert.equal(L.part("app.new"), ours);
+  assert.equal(L.packPart(L.BM_PARTS.find((p) => p.id === "app.new"), press), "");
+  assert.equal(L.setParts(press, {}), true);
+  assert.equal(L.part("app.new"), "button.other");
+  L.setParts({}, {});
 });
 
 test("HTML notes", () => {
@@ -263,4 +271,22 @@ test("settings: dropped experiments go, bad values don't get in", () => {
 test("storefront pages and the Page Designer canvas are left alone", () => {
   ["/s/RefArch/home", "/s/RefArch", "/on/demandware.store/Sites-RefArch-Site/default/__SYSTEM__Page-Show"].forEach((p) => assert.equal(E.isStorefrontPath(p), true, p));
   ["/on/demandware.store/Sites-Site/default/ViewBM-Home", "/on/demandware.store/Sites-Site/default%3bapp%3d__bm_merchant%3bsite%3dRefArch/ViewBM-Home"].forEach((p) => assert.equal(E.isStorefrontPath(p), false, p));
+});
+
+test("a moment, however it's written", () => {
+  const at = Date.UTC(2026, 11, 24, 3, 12, 45), is = (s, ms, zone) => { const r = L.readMoment(s, "Europe/Berlin", at); assert.ok(r, "not read: " + s); assert.equal(new Date(r.ms).toISOString(), new Date(ms).toISOString(), s); if (zone !== undefined) assert.equal(r.zone, zone, s); };
+  is(String(at), at, "UTC"); is(String(at / 1000), at, "UTC");
+  is("[2026-12-24 03:12:45.123 GMT] ERROR PipelineCallServlet|12|Sites-RefArch-Site|Cart-Show|x custom [] it broke", at + 123, "UTC");
+  is("2026-12-24T03:12:45Z", at, "UTC"); is("2026-12-24T03:12:45.000+0000", at, "UTC"); is("2026-12-24T04:12:45+01:00", at, "UTC+1"); is("2026-12-23T22:12:45-05:00", at);
+  is("Thu, 24 Dec 2026 03:12:45 GMT", at, "UTC");
+  is("12/23/26 9:12:00 pm US/Central", at - 45e3, "US/Central");
+  is("12/24/2026 4:12 am", at - 45e3, ""); is("2026-12-24 04:12", at - 45e3, "");
+  is("4:12", at - 45e3, ""); is("16:12", at - 45e3 + 12 * 36e5, "");
+  assert.equal(L.readMoment("2027-03-28 02:30", "Europe/Berlin", at).status, "gap"); assert.equal(L.readMoment("2026-10-25 02:30", "Europe/Berlin", at).status, "overlap"); assert.equal(L.readMoment("2026-10-25 02:30 GMT", "Europe/Berlin", at).status, undefined);
+  // The zone in other ways, and the seconds without one.
+  ["2026-12-24 04:12:45 GMT+01:00", "2026-12-24 04:12:45 UTC+1", "2026-12-24 04:12:45 +0100", "24 Dec 2026 04:12:45 GMT+0100", "Thu Dec 24 2026 04:12:45 GMT+0100 (Central European Standard Time)", "24/Dec/2026:04:12:45 +0100", "2026-12-24T04:12:45+01", "4:12:45 GMT+1", "Dec 24, 2026 4:12:45 AM UTC+1"].forEach((s) => is(s, at, "UTC+1"));
+  is("2026-12-23 21:12:45 GMT-06:00", at, "UTC−6"); is("12/23/2026 10:12:45 pm EST", at, "EST (UTC−5)"); is("2026-12-24 08:42:45 GMT+05:30", at, "UTC+5:30"); is("2026-12-24 04:12:45 CET", at, "CET (UTC+1)"); is("22:12:45 EST", at, "EST (UTC−5)");
+  is("2026-12-24 04:12:45", at, ""); is("2026-12-24 04:12:45,123", at + 123, ""); is("24 December 2026 04:12:45", at, ""); is("4:12:45", at, ""); is("2026-12-24 04:12:45 POST /x", at, ""); is("2026-12-24 04:12:45 -12 orders", at, "");
+  assert.equal(L.readMoment("2026-12-24 04:12 BST", "Europe/Berlin", at).unsure, "BST"); assert.equal(L.readMoment("2026-12-24 04:12:75", "UTC", at), null); assert.equal(L.readMoment("4:12 of them", "UTC", at), null); assert.equal(L.readMoment("30 Feb 2026 04:12", "UTC", at), null); assert.equal(L.readMoment("24 Foo 2026 04:12", "UTC", at), null);
+  ["", "Cart-Show", "00012345", "12345678901", "2026-13-40 03:12 GMT", "2026-12-24", "25:00", "TypeError: x is not a function"].forEach((s) => assert.equal(L.readMoment(s, "UTC", at), null, s));
 });
