@@ -126,7 +126,7 @@
     // The items you opened, what you typed for them, and in memory: the last
     // search and what was found.
     clear.addEventListener("click", () => { try {
-      chrome.storage.session.get(null, (r) => { const keys = Object.keys(r || {}).filter((k) => k.startsWith("sfccSearch")); if (keys.length) chrome.storage.session.remove(keys); });
+      chrome.storage.session.get(null, (r) => { const keys = Object.keys(r || {}).filter((k) => k.startsWith("sfcc")); if (keys.length) chrome.storage.session.remove(keys); });
       chrome.storage.local.remove(["sfccThemerRecent", "sfccThemerTyped", "sfccThemerWords"], () => P.toast("Forgotten. Your favourites stay."));
     } catch (e) {} });
     return [h("div", {}, [clear])];
@@ -135,7 +135,7 @@
   // Open a tool on the BM page and get out of its way. One that's off is
   // switched on first; the page needs a moment to start it.
   let opening = false;
-  async function openTool(id) {
+  async function openTool(id, mine) {
     if (opening) return;
     opening = true;
     const off = !isOn(id);
@@ -143,7 +143,7 @@
     let r = null;
     for (let i = 0; i < (off ? 12 : 1) && !(r && r.ok); i++) {
       if (off) await new Promise((ok) => setTimeout(ok, 100));
-      r = await P.sendToPage({ sfccLabs: 1, id: id, type: "open" });
+      r = await P.sendToPage(Object.assign({ sfccLabs: 1, id: id, type: "open" }, mine ? { tool: mine } : {}));
     }
     opening = false;
     if (r && r.ok) { P.leave(); return; }
@@ -151,13 +151,13 @@
     P.toast(P.NO_PAGE);
   }
 
-  // about: what it's for. keys: more shortcuts, next to the one in KEYS. open: it
-  // opens on the page, and what the button says. more(c): its options, shown
-  // while it's on. icon, hint: how the list shows it. home: its name on the first page.
+  // about: what it's for. keys: more shortcuts, next to the one in KEYS. home, open: it
+  // opens on the page, from a tile with this name on the first page, and what that does.
+  // more(c): its options, shown while it's on. icon, hint: how the list shows it.
   const TOOLS = {
     search: {
-      about: "Finds screens, site preferences, promotions, coupons, products and more. Type “new promotion” to start one. It learns which letters you type for what, on this computer only. Its settings are next to what you type: there it can learn your own words too. Ctrl+K takes the place of BM's app launcher.",
-      keys: [["Tab", "Search one kind, like attributes"], ["Ctrl D", "Keep a result as a favourite"], ["Shift Delete", "Forget a result"]],
+      about: "Finds screens, site preferences, promotions, coupons, products and more. Type “new promotion” to start one. It learns which letters you type for what, on this computer only. Its settings are next to what you type: there it can learn your own words too, and let you change site preferences without opening them. Ctrl+K takes the place of BM's app launcher.",
+      keys: [["Tab", "Search one kind, like attributes"], ["→", "See what a result is connected to"], ["Ctrl D", "Keep a result as a favourite"], ["Shift Delete", "Forget a result"]],
       open: "Open the search", more: searchOptions, icon: "i-scan", hint: "Go anywhere, find anything"
     },
     fields: {
@@ -165,24 +165,42 @@
       icon: "i-field", hint: "In long forms"
     },
     logs: {
-      about: "The errors from all log files in one list, new ones first. Each job with its last run, its log, and the files that changed while it ran. And BM's folders: look into a file, download it, or drop new ones in.",
+      about: "The errors from all log files in one list, new ones first, with what each usually means, the lines of code it names, and what began after the last release. The API quotas that are nearly used up. Each job with its last run, its log, and the files that changed while it ran. And BM's folders: look into a file, download it, or drop new ones in.",
       open: "Open the logs", icon: "i-logs", hint: "Errors, jobs and files", home: "Logs"
+    },
+    code: {
+      about: "The code on this BM, to read like in an editor: folders, tabs, colours, a search through all files, and jumping to where something is made. Give it a page's address to see which code answers it. Compare it with another version or another BM, tick off what you've reviewed and leave notes. It can keep copies on this computer, so you can see what was changed later, and save the code to a folder for an editor or an AI. It changes nothing in BM.",
+      open: "Open the code", icon: "i-layers", hint: "Read, compare and review it", home: "Code"
     },
     images: {
       about: "All online products of the site you're on, as pictures. Find the ones with no image or a missing file, and download images of one product or all. Open a product to crop, replace, add or reorder its images, or drop new ones for many products into the image pool. Nothing changes in BM until you press Save there.",
       open: "Open product images", icon: "i-image", hint: "Find and replace", home: "Images"
     },
+    tree: {
+      about: "A catalog's categories as a map. Press one to see its products, press a product to see every category it's in. Drag categories and products to where they belong, paste a list of IDs, and find what's empty, hidden or in no category at all. Nothing changes in BM until you press Save there, and Undo puts it back.",
+      open: "Open the category map", icon: "i-tree", hint: "Categories and products", home: "Category map"
+    },
+    plan: {
+      about: "Campaigns, promotions and content slots on one calendar: what runs now, what ends soon, and when nothing runs at all. Press a promotion to see why it isn't shown, who gets it, and which others it can't be combined with. Press a day to see only what runs then. It changes nothing.",
+      open: "Open the calendar", icon: "i-plan", hint: "What runs when", home: "Campaigns"
+    },
     export: {
-      about: "Metadata: tick attributes or whole object types and download them as one XML file, with the groups they're in. Products: tick products and download their data and images as one ZIP that another BM can import. Orders: the Orders list has a button that exports the whole list, the orders you ticked, or the one you have open. The orders stay as they are.",
+      about: "Metadata: tick attributes or whole object types and download them as one XML file, with the groups they're in, or see what another BM doesn't have. Products: tick products and download their data and images as one ZIP that another BM can import. Orders: the Orders list has a button that exports the whole list, the orders you ticked, or the one you have open. The orders stay as they are.",
       open: "Open the export", icon: "i-export", hint: "Metadata, products, orders", home: "Export"
     },
-    clocks: { about: "Click the instance name in BM's header for every time zone and a converter. Date fields and lists have your time under them.", open: "Open the time zones", more: clockOptions, icon: "i-clock", hint: "Dates in your time" },
+    clocks: { about: "Click the instance name in BM's header for every time zone. Paste any time there, even a whole line of a log, to see when that was for you and for the site. Date fields and lists have your time under them.", open: "Open the time zones", more: clockOptions, icon: "i-clock", hint: "Dates in your time", home: "Time zones" },
     preview: { about: "Text boxes that hold HTML, such as a content asset's body, get a Preview button. It uses the site's own stylesheet and images. Text boxes with JSON are checked too.", icon: "i-code", hint: "HTML as shoppers see it" },
-    privacy: { about: "Blurs customer data on the page while you share your screen or take a screenshot.", more: privacyOptions, icon: "i-hide", hint: "Hide customer data" }
+    privacy: { about: "Blurs customer data on the page while you share your screen or take a screenshot.", more: privacyOptions, icon: "i-hide", hint: "Hide customer data" },
+    own: {
+      about: "A tool is one JavaScript file. Write one, have Claude or another AI write it with our guide, or take one that others made. You see what it wants to read before you add it. It can't change anything in BM, it never sees customers or orders, and it can't send anything anywhere.",
+      open: "Open your own tools", icon: "i-own", hint: "Made by you, others or an AI", home: "Your own tools"
+    }
   };
   const keyText = L.keyText, keyOf = (id) => L.KEYS[id] ? keyText(id) : "";
 
-  /* ---------- the page with all tools ---------- */
+  /* ---------- the page with all tools ----------
+     Only for switching them on and off, and their options. Opening one is what the
+     first page is for. */
   const isOn = (id) => !!(P.settings.labs && P.settings.labs[id]);
   function toggle(id, on) {
     // Whoever switches this on is about to share their screen: blur at once.
@@ -204,11 +222,6 @@
   function unfolded(x) {
     const t = TOOLS[x.id], c = P.cfg(), on = isOn(x.id), out = [h("p", { class: "hint", text: t.about })];
     if (t.keys) out.push(h("dl", { class: "keys" }, [].concat(...t.keys.map(([k, what]) => [h("dt", {}, [h("kbd", { text: keyText(k) })]), h("dd", { text: what })]))));
-    if (t.open && c) {
-      const go = h("button", { type: "button", class: "btn small", text: t.open, "data-key": "go:" + x.id });
-      go.addEventListener("click", () => openTool(x.id));
-      out.push(h("div", {}, [go]));
-    }
     return out.concat(on && c && t.more ? t.more(c) : []).filter(Boolean);
   }
   function toolRow(x) {
@@ -228,11 +241,11 @@
   }
 
   /* ---------- the first page ----------
-     Like a phone's quick settings, and always the same places: a tool that's off
-     keeps its tile, drawn as an outline, and pressing that switches it on. */
+     Like a phone's quick settings: the search, a tile for every tool that's on and
+     opens on the page, in the same order as in the list, and the switches people use. */
   function tile(o) {
-    const b = h("button", { type: "button", class: "tile" + (o.big ? " big" : "") + (o.off ? " ghost" : ""), title: o.title, "data-key": "tile:" + o.id }, [P.icon(o.icon),
-      h("span", { class: "tile-text" }, [h("span", { class: "tile-name", text: o.name }), o.news ? h("span", { class: "news", text: o.news }) : null, h("span", { class: "tile-sub", text: o.sub })]), o.off ? h("span", { class: "plus" }, [P.icon("i-plus")]) : null]);
+    const b = h("button", { type: "button", class: "tile" + (o.big ? " big" : "") + (o.ghost ? " ghost" : ""), title: o.title, "data-key": "tile:" + o.id }, [P.icon(o.icon),
+      h("span", { class: "tile-text" }, [h("span", { class: "tile-name", text: o.name }), o.news ? h("span", { class: "news", text: o.news }) : null, h("span", { class: "tile-sub", text: o.sub })])]);
     b.addEventListener("click", o.press);
     return b;
   }
@@ -244,21 +257,33 @@
     return b;
   }
   function drawHome() {
-    const box = $("shade"), had = box.contains(document.activeElement) ? document.activeElement.dataset.key : "", smooth = P.settings.smoothNav !== false;
-    const tiles = L.EXPERIMENTS.filter((x) => TOOLS[x.id].home).map((x) => {
-      const t = TOOLS[x.id], off = !isOn(x.id), errors = x.id === "logs" && !off && newErrors;
-      return tile({ id: x.id, name: t.home, icon: t.icon, off, big: x.id === "logs", news: errors ? P.plural(errors, "new error", "new errors") : "",
-        sub: off ? "Off" : keyOf(x.id), title: off ? "Switch on: " + t.hint.toLowerCase() : t.open, press: () => openTool(x.id) });
+    const box = $("shade"), had = box.contains(document.activeElement) ? document.activeElement.dataset.key : "";
+    const listed = L.EXPERIMENTS.filter((x) => TOOLS[x.id].home && isOn(x.id)), roomFor = () => Math.max(0, (isOn("logs") ? 9 : 10) - listed.length);
+    const tiles = listed.map((x) => {
+      const t = TOOLS[x.id], errors = x.id === "logs" && newErrors;
+      return tile({ id: x.id, name: t.home, icon: t.icon, big: x.id === "logs", news: errors ? P.plural(errors, "new error", "new errors") : "", sub: x.id === "own" && mine.length > roomFor() ? "All " + mine.length + " of them" : keyOf(x.id), title: t.open, press: () => openTool(x.id) });
     });
-    const sw = h("input", { type: "checkbox", role: "switch", id: "smooth", "data-key": "smooth" });
-    sw.checked = smooth;
-    sw.addEventListener("change", () => { P.settings.smoothNav = sw.checked; P.save(); });
-    const modes = h("div", { class: "modes", "data-modes": "", "data-at": "home", role: "group", "aria-label": "How BM looks" });
-    P.theme.modeButtons(modes);
-    box.replaceChildren(searchPill(), modes, h("div", { class: "tiles" }, tiles),
-      h("label", { class: "plain", for: "smooth", title: "Fade between BM's screens instead of a white flash" }, [P.icon("i-fade"), h("span", { class: "grow", text: "Smooth page changes" }), h("span", { class: "switch" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])]));
-    P.theme.markModes();
+    // The tools you added yourself: a tile each, the newest first, as many as fit without
+    // scrolling. The others are behind Your own tools, which says how many there are.
+    if (isOn("own")) tiles.push(...mine.slice(0, roomFor()).map((x) => tile({ id: "own:" + x.id, name: x.name, icon: "i-own", sub: "Your own tool", title: x.about, press: () => openTool("own", x.id) })));
+    if (!tiles.length) tiles.push(tile({ id: "none", name: "Add tools", icon: "i-plus", ghost: true, sub: "Logs, images, export and more", title: "Choose which tools you want", press: () => P.goTab("tools") }));
+    const line = (id, pic, text, note, title, on, change) => {
+      const sw = h("input", { type: "checkbox", role: "switch", id, "data-key": id });
+      sw.checked = on;
+      sw.addEventListener("change", () => change(sw.checked));
+      return h("label", { class: "plain", for: id, title }, [P.icon(pic), h("span", { class: "grow" }, [text, note ? h("span", { class: "aside", text: note }) : null]), h("span", { class: "switch" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])]);
+    };
+    const dark = P.theme.dark();
+    box.replaceChildren(searchPill(), h("div", { class: "tiles" + (tiles.length > 7 ? " many" : "") }, tiles),
+      line("dark", "i-moon", "Dark mode", dark.auto ? "Follows your computer" : keyText("dark"), "Themes and more are under Theme", dark.on, P.theme.flipDark),
+      line("smooth", "i-fade", "Smooth page changes", "", "Fade between BM's screens instead of a white flash", P.settings.smoothNav !== false, (on) => { P.settings.smoothNav = on; P.save(); }));
     if (had) P.focusKey(had);
+  }
+  // The tools that were added in Your own tools (labs/own.js).
+  const OWN = "sfccThemerOwn";
+  let mine = [];
+  function readMine() {
+    try { chrome.storage.local.get(OWN, (r) => { mine = Object.values(L.own.stored(r && r[OWN])).sort((a, b) => b.at - a.at).map((x) => x.tool); render(); }); } catch (e) {}
   }
   // What the Logs tool counted on the last BM page (labs/logs.js).
   let newErrors = 0;
@@ -296,7 +321,7 @@
     if (!list) return;
     const usePack = P.settings && P.settings.rulePack;
     list.replaceChildren(...L.BM_PARTS.map((p) => {
-      const base = (usePack && packParts[p.id]) || p.s, mine = parts[p.id];
+      const base = (usePack && L.packPart(p, packParts)) || p.s, mine = parts[p.id];
       const found = h("span", { class: "part-n", role: "status" });
       const input = h("input", { type: "text", class: "text-input", spellcheck: "false", autocomplete: "off", "aria-label": "Selector for " + p.name });
       input.value = mine || base;
@@ -362,6 +387,7 @@
 
   function wire() {
     if (P.host) readNews();
+    readMine();
     $("partsBtn").addEventListener("click", () => P.openPage("parts"));
     $("usualBtn").addEventListener("click", () => {
       P.settings.labs = Object.assign({}, P.settings.labs, { search: true, fields: true, logs: true });

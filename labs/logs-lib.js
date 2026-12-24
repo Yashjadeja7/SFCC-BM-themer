@@ -80,6 +80,9 @@
     return !!k && (warn || k.level !== "warn");
   });
 
+  // What BM counted: "quota-<server>-appserver-20261223.log".
+  const pickQuotas = (files, since) => files.filter((f) => !f.dir && f.size > 0 && f.at >= since && /^quota-.+\.log$/.test(f.name));
+
   /* ---------- what's in a log file ---------- */
   const HEAD = /^\[(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3}) GMT\] ?/;
   const LEVEL = /^(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\s+/;
@@ -142,6 +145,15 @@
   function codeOf(e) {
     for (const l of [e.text.slice(0, 2000)].concat(e.more)) { const m = CODE.exec(l); if (m) return m[1] + (m[2] ? ":" + m[2] : ""); }
     return "";
+  }
+  // The place a line of a stack trace names, or "".
+  const placeIn = (line) => { const m = CODE.exec(line); return m ? m[1] + (m[2] ? ":" + m[2] : "") : ""; };
+  // Did this error begin after the code went live? -> { after, quiet }: how long
+  // after, and for how long before that it didn't happen. from: how far back the
+  // logs were read. Less than a quarter of an hour before says nothing.
+  function sinceLive(g, live, from) {
+    if (!live || g.first <= live || live - from < 15 * 60e3) return null;
+    return { after: g.first - live, quiet: live - from };
   }
   // "Order 00012 failed" and "Order 00013 failed" are the same error.
   const norm = (s) => String(s).slice(0, 400).toLowerCase().replace(/[\w-]*\d[\w-]*/g, "#").replace(/\s+/g, " ").trim();
@@ -241,6 +253,15 @@
     });
     return [...by.values()];
   }
+  // How long the job usually takes, when this run took at least twice that and a
+  // minute more; else 0. Four good runs before it say what's usual.
+  const lasted = (r, now) => r.end || r.state !== "running" ? r.ms : Math.max(r.ms, (now || Date.now()) - r.start);
+  function slower(runs, r, now) {
+    const ok = runs.filter((x) => x !== r && x.state === "ok" && x.ms).map((x) => x.ms).sort((a, b) => a - b), usual = ok.length >= 4 ? ok[Math.floor(ok.length / 2)] : 0, ms = lasted(r, now);
+    return usual && ms >= 2 * usual && ms - usual >= 60e3 ? usual : 0;
+  }
+  // The other jobs' runs that were going on between two moments.
+  const during = (runs, from, to, job) => runs.filter((r) => r.start && r.job !== job && r.start <= to && (r.end || Infinity) >= from).sort((a, b) => a.start - b.start);
   // What changed in a folder while a job ran. File times are whole seconds,
   // and the last file is closed a moment after the last step.
   function filesOf(files, r, now) {
@@ -270,5 +291,5 @@
     try { return decodeURIComponent(id); } catch (e) { return id; }
   }
 
-  L.logs = { parseDav, ROOTS, writable, inside, crumbs, apiPath, sorted, sameFile, plan, tooBig, logFile, pickLogs, parseLog, group, slots, isError, publicLines, mask, report, run, jobs, filesOf, size, took, has, jobIn };
+  L.logs = { parseDav, ROOTS, writable, inside, crumbs, apiPath, sorted, sameFile, plan, tooBig, logFile, pickLogs, pickQuotas, placeIn, sinceLive, slower, lasted, during, parseLog, group, slots, isError, publicLines, mask, report, run, jobs, filesOf, size, took, has, jobIn };
 })(typeof window !== "undefined" ? window : globalThis);

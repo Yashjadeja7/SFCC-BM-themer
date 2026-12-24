@@ -363,3 +363,25 @@ test("only letters, in their order, when nothing else matches", () => {
   assert.equal(first("cdply"), "menu:studio_code_deployment");
   assert.equal(S.find(ALL, "xqzt", {}).flat.length, 0);
 });
+test("a menu's code tells other rights apart, not another order", () => {
+  assert.equal(S.menuCode(["a", "b", "c"]), S.menuCode(["c", "a", "b", "a"]));
+  assert.notEqual(S.menuCode(["a", "b"]), S.menuCode(["a", "b", "c"]));
+  assert.match(S.menuCode(MENU.map((x) => x.id)), /^[0-9a-z]{1,7}$/);
+});
+
+test("Tab goes to what was meant, else to the kind of the row that's lit up", () => {
+  const menu = [["Custom Preferences", "site-prefs_custom_prefs"], ["Custom Site Preference Groups", "site_pref_groups"], ["Promotions", "marketing_promotions"], ["Shipping Methods", "orders_shipmethods"]].map(([n, id]) => ({ k: "menu", id, t: n, s: "Site Preferences", app: "merchant", appName: "Merchant Tools" }));
+  const list = menu.concat({ k: "pref", id: "shippingLimit", t: "Shipping limit", s: "Checkout" }, { k: "pref", id: "wishlistOn", t: "Wishlist enabled", s: "Account" }, { k: "cmd", id: "new-promotion", t: "New promotion", noun: "promotion", s: "", w: "create" });
+  const tab = (q, n) => { const r = S.find(list, q, {}), t = S.tabTo(q, Math.max(0, ...r.sections.map((s) => s.fit)), r.flat[n || 0], n !== undefined); return t && [t.k, t.rest]; };
+  ["cust", "custom", "custom p", "custom pref", "custom preference", "custom preferences", "Custom Site Preferences", "custom site preference"].forEach((q) => eq(tab(q), ["pref", ""], q));
+  eq(tab("custom preference wishlist"), ["pref", "wishlist"]);
+  eq(tab("custom site preference Wishlist on"), ["pref", "Wishlist on"]);
+  eq(tab("wishlist preference"), ["pref", "wishlist"]);
+  eq(tab("coupon SUMMER20"), ["coupon", "SUMMER20"]);
+  eq(tab("customer group vip"), ["group", "vip"]);
+  eq(tab("promo"), ["promo", ""]);
+  eq(tab("shipping"), ["menu", "shipping"], "the menu's row is lit up"); eq(tab("shipping", 0), ["menu", "shipping"]);
+  eq(tab("wishlist enabled"), ["pref", "wishlist enabled"]);
+  eq(tab("new promotion summer"), ["cmd", "new promotion summer"]);
+  assert.equal(tab("zzz"), null);
+});

@@ -11,8 +11,10 @@
      - long ones (products, categories, content, pages): asked as you type.
    Lists come from the API BM's own screens use, with the user's own session,
    so BM decides what each user may see. This file only reads: the API is
-   asked for lists and searches, nothing else. Nothing is requested before the
-   search is opened. What's found and how it's ranked is in search-lib.js. */
+   asked for lists and searches, nothing else. (A preference's values are read
+   and changed by labs/prefs.js, which this file only shows.) Nothing is
+   requested before the search is opened. What's found and how it's ranked is in
+   search-lib.js. */
 (function () {
   "use strict";
   const L = window.SFCCLABS;
@@ -39,8 +41,10 @@
     { k: "catalog", keep: 60 * MIN, load: async () => ((await api(DATA + "catalogs?count=200&select=" + encodeURIComponent("(total,data.(id,name))"))).data || []).map((h) => S.record("catalog", h)).filter(Boolean) },
     { k: "field", keep: 240 * MIN, load: async () => {
       const types = [["Product", "Product"], ["Category", "Category"], ["Content", "Content"], ["Promotion", "Promotion"], ["Campaign", "Campaign"], ["Coupon", "Coupon"], ["Order", "Order"], ["Profile", "Customer"], ["Store", "Store"]];
+      let bad = null, got = 0;
       const all = await Promise.all(types.map(([t, name]) => api(DATA + "system_object_definitions/" + t + "/attribute_definitions?count=1000&select=" + encodeURIComponent("(total,data.(id,display_name))"))
-        .then((j) => S.fieldItems(t, name, j.data), (e) => { if (e.status === 401) throw e; return []; })));
+        .then((j) => { got++; return S.fieldItems(t, name, j.data); }, (e) => { if (e.status === 401) throw e; bad = e; return []; })));
+      if (!got) throw bad;
       return all.flat();
     } }
   ];
@@ -97,6 +101,7 @@
     .sp-top input::placeholder { color: var(--mut); opacity: 1; }
     .sp-scope { display: inline-flex; align-items: center; gap: 6px; flex: none; border: 0; border-radius: 9px; padding: 5px 6px 5px 10px; font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: var(--sel); cursor: pointer; }
     .sp-scope svg { width: 14px; height: 14px; }
+    .sp-name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sp-list { overflow-y: auto; overscroll-behavior: contain; padding: 2px 8px 8px; border-top: 1px solid var(--hair); scrollbar-width: thin; scrollbar-color: var(--rim) transparent; }
     .sp-list:empty { display: none; }
     .sp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 10px 3px; font-size: 12px; font-weight: 600; color: var(--mut); }
@@ -125,6 +130,7 @@
     .sp-foot .bad { color: var(--warn); }
     .sp-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sp-keys { display: flex; gap: 14px; flex: none; }
+    .sp-do { cursor: pointer; } .sp-do:hover { color: var(--fg); text-decoration: underline; }
     .sp kbd { font: inherit; font-weight: 600; color: var(--fg); }
     .sp-gear { display: flex; flex: none; border: 0; border-radius: 9px; margin-right: -6px; padding: 6px; background: none; color: var(--mut); cursor: pointer; }
     .sp-gear:hover { background: var(--sel); color: var(--fg); } .sp-gear svg { width: 18px; height: 18px; }
@@ -150,6 +156,7 @@
     @media (prefers-reduced-motion: reduce) { .sp, .sp-box, .sp-ask { animation: none; } .sp-sw input, .sp-sw input::after { transition: none; } }
     @media (prefers-reduced-transparency: reduce) { .sp-box { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
   `;
+  const CSS_ = STYLE + (L.prefStyle || "");
   const MARK = "data-sfcc-found";
   const pageCSS = (c) => `[${MARK}]{outline:2px solid ${c}!important;outline-offset:-2px!important;scroll-margin:120px}`;
 
@@ -170,27 +177,36 @@
 
       let box = null, input, list, status, scopeEl, hints, style = null, back = null;
       const FIRST = 60;          // rows of one kind; more come when you scroll to them
-      let named = "", limit = FIRST;      // named: the kind that was typed ("attributes"), for Tab
+      let limit = FIRST;
       let scope = "", sel = -1, moved = false, view = [], flat = [], recent = [], favs = [], shown = { on: "", keys: [] };
-      let menu = [], urls = {}, bases = {}, site = "", fixed = [], failed = "", note = null, want = null, down = null, pool = null, frame = 0, drawn = { key: "", end: "", n: 0 };
+      let menu = [], urls = {}, bases = {}, site = "", fixed = [], failed = "", rights = "", note = null, want = null, down = null, pool = null, frame = 0, drawn = { key: "", end: "", n: 0 }, answer = null;   // answer: what the open result is connected to
       const lists = {};           // kind -> { items, at, more, loading }
       const live = {};            // kind -> { q, all, total, count }: the last question
+      const asked = {};           // kind -> { site, l: the last questions, newest first }: not asked again for a while
       const found = {};           // kind -> { site, items }: what the answers brought, newest first
+      const broke = {};           // kind -> when BM couldn't give it: left out, and left alone for half a minute
       const RECENT = "sfccThemerRecent", FAVS = "sfccThemerFavs", TYPED = "sfccThemerTyped", WORDS = "sfccThemerWords";
       let habits = [];            // which letters were typed for what: S.learn
       // The user's own words (S.teach), off until they switch it on. miss: what
       // found nothing since the search was opened.
-      let own = [], miss = "", setup = false, setEl, gear, tops, card = null;
+      let own = [], miss = "", setEl, gear, tops, card = null;
+      let face = 0;               // what the box shows. 0: the search, 1: its settings, 2: a preference's values
       const learnsWords = () => !!(ctx.state && ctx.state.searchWords === true);
       // What the search learned on the user's other BMs, read along when they
       // switch that on. theirs: what of it is in the menu here.
       let others = { typed: [], words: [] }, theirs = others;
       const shares = () => !!(ctx.state && ctx.state.searchShare === true);
+      // What a result is connected to: labs/near.js.
+      const near = L.nearby({ ctx, site: () => site, changed });
+      const deep = () => !!near.at();                   // looking at what one thing is connected to
+      // A preference's values, to change them here: labs/prefs.js. Off until it's switched on.
+      let ed = null, edEl, edTop, about = null, warned = false, st = {};
+      const canSet = (it) => !!it && it.k === "pref" && !!L.prefEditor && !!ctx.state && ctx.state.searchPrefs === true;
 
       /* ---------- the page's own data ---------- */
       const json = (part) => { try { return JSON.parse(document.querySelector(L.part(part)).textContent); } catch (e) { return null; } };
       function readPage() {
-        const entries = json("menu.data") || [], st = json("page.state") || {};
+        const entries = json("menu.data") || []; st = json("page.state") || {};
         menu = S.menuItems(entries.length ? entries : fromLinks());
         urls = {}; bases = {};
         (entries.length ? entries : fromLinks()).forEach((e) => {
@@ -201,6 +217,7 @@
           if (app && !bases[app] && u.origin === location.origin) bases[app] = u.pathname.replace(/[^/]+$/, "");
         });
         site = st.siteId || ctx.place.site || "";
+        rights = entries.length ? S.menuCode(entries.map((e) => e.id)) : "";
         fixed = menu.concat(S.commandItems(menu), S.toolItems(L.tools), S.siteItems(st.availableSites, site)); pool = null;
       }
       // The classic look has no such list: take the links of its menu.
@@ -210,7 +227,9 @@
       }).filter((e, i, all) => e.id && e.name && e.name.length < 60 && all.findIndex((x) => x.id === e.id) === i);
 
       /* ---------- lists ---------- */
-      const cacheKey = (src) => ["sfccSearch", ctx.host, src.per === "site" ? site : "*", src.k].join("|");
+      // The menu only has what this user may open. Someone who signs in with other
+      // rights has another one, and gets lists of their own.
+      const cacheKey = (src) => ["sfccSearch", ctx.host, rights, src.per === "site" ? site : "*", src.k].join("|");
       async function readList(src) {
         if (src.load) return { items: await src.load(), more: false };
         const page = (start) => api(DATA + src.path.replace("{site}", encodeURIComponent(site)), { query: { match_all_query: {} }, start, count: 200, select: "(total,hits.(" + src.pick + "))" });
@@ -223,13 +242,14 @@
       async function fillLists() {
         const srcs = LISTS.filter((s) => s.per !== "site" || site), now = site;
         const cold = srcs.filter((s) => !lists[s.k] || lists[s.k].site !== site);
-        const asked = LIVE.filter((s) => !found[s.k] || found[s.k].site !== site);
-        if (cold.length || asked.length) {
+        const ask = LIVE.filter((s) => !found[s.k] || found[s.k].site !== site);
+        if (cold.length || ask.length) {
           cold.forEach((s) => { lists[s.k] = { items: [], at: 0, more: false, loading: false, site }; });
-          const had = await mem.all(cold.concat(asked).map(cacheKey));
+          const had = await mem.all(cold.concat(ask).map(cacheKey).concat(ask.map((s) => cacheKey(s) + "|asked")));
           if (site !== now) return;
-          cold.forEach((s) => { const h = had[cacheKey(s)]; if (h && Array.isArray(h.items)) Object.assign(lists[s.k], { items: h.items, at: h.at, more: h.more }); });
-          asked.forEach((s) => { const h = had[cacheKey(s)]; found[s.k] = { site, items: h && Array.isArray(h.items) && Date.now() - h.at < 60 * MIN ? h.items : [] }; });
+          cold.forEach((s) => { const h = had[cacheKey(s)]; if (h && Array.isArray(h.items)) Object.assign(lists[s.k], { items: h.items, at: h.at, more: h.more, refused: !!h.refused }); });
+          ask.forEach((s) => { const l = had[cacheKey(s) + "|asked"]; if (Array.isArray(l) && !asked[s.k]) asked[s.k] = { site, l }; });
+          ask.forEach((s) => { const h = had[cacheKey(s)]; found[s.k] = { site, items: h && Array.isArray(h.items) && Date.now() - h.at < 60 * MIN ? h.items : [] }; });
         }
         const old = srcs.filter((s) => !lists[s.k].loading && Date.now() - lists[s.k].at >= s.keep);
         old.forEach(fill);
@@ -242,11 +262,12 @@
         l.loading = true;
         try {
           const got = await readList(src);
-          Object.assign(l, got, { at: Date.now() });
+          Object.assign(l, got, { at: Date.now(), refused: false }); delete broke[src.k];
           mem.set(cacheKey(src), { at: l.at, more: l.more, items: got.items.map(bare) });
         } catch (e) {
-          trouble(e, l);
-          if (l.denied) mem.set(cacheKey(src), { at: l.at, more: false, items: [] });      // don't ask again on every page
+          trouble(e, src.k);
+          // Don't ask again on every page, but access can be given any moment.
+          if (refused(e)) { Object.assign(l, { at: Date.now() - src.keep + 5 * MIN, more: false, items: [], refused: true }); mem.set(cacheKey(src), { at: l.at, more: false, items: [], refused: true }); }
         }
         l.loading = false;
         changed();
@@ -255,7 +276,9 @@
       // Products and the like are kept once found: next time they're there at once.
       function keep(k, items) {
         const f = found[k] = found[k] && found[k].site === site ? found[k] : { site, items: [] }, ids = new Set(items.map((x) => x.id + "|" + (x.g || "")));
-        f.items = items.concat(f.items.filter((x) => !ids.has(x.id + "|" + (x.g || "")))).slice(0, 300);
+        const all = items.concat(f.items.filter((x) => !ids.has(x.id + "|" + (x.g || ""))));
+        f.items = all.slice(0, 600);
+        if (all.length > 600 && asked[k]) asked[k].l = [];           // some of what they found is gone
         const src = LIVE.find((s) => s.k === k);
         if (src) mem.set(cacheKey(src), { at: Date.now(), items: f.items.map(bare) });
       }
@@ -268,37 +291,53 @@
         idle();
       }
       const idle = () => requestIdleCallback(() => { if (box && !S.warm(everything(), 6)) idle(); });
+      const refused = (e) => !!e && (e.status === 403 || e.status === 404 || e.status === 400);
+      const NOTHING = "Couldn't read BM's records. Only the menu is searched.";
       // A list this user may not read is simply left out. Anything else is said.
-      function trouble(e, l) {
-        if (e && e.name === "AbortError") return;
-        if (e && e.status === 403 || e && e.status === 404 || e && e.status === 400) { if (l) { l.denied = true; l.at = Date.now(); } return; }
-        failed = e && e.status === 401 ? "BM says you're signed out. Only the menu is searched." : "Couldn't read BM's records. Only the menu is searched.";
+      // One that went wrong is left out too: the others go on. k: its kind, if it's one.
+      function trouble(e, k) {
+        if (e && e.name === "AbortError" || refused(e)) return;
+        if (e && e.status === 401) failed = "BM says you're signed out. Only the menu is searched.";
+        else if (k) broke[k] = Date.now();
+        else failed = NOTHING;
       }
+      // Why nothing can be asked, or "".
+      const dead = () => failed || (LISTS.every((s) => broke[s.k] || s.per === "site" && !site) ? NOTHING : "");
 
       /* ---------- asked as you type ---------- */
       const askable = () => LIVE.concat(LISTS.filter((s) => s.path && lists[s.k] && lists[s.k].more).map((s) => ({ k: s.k, per: s.per, ask: byWords(s.path, s.ask, s.pick) })));
       let timer = 0, going = null, waiting = 0;
+      // Backspace, the same words again or on the next page: BM answered that
+      // already, and what it found was kept.
+      const ASKED = 5 * MIN;
+      const known = (k, q, count) => { const a = asked[k]; return a && a.site === site ? a.l.find((x) => Date.now() - x.at < ASKED && (x.all ? q.startsWith(x.q) : x.q === q && x.count >= count)) : null; };
+      function note_(k) {
+        const a = asked[k] = asked[k] && asked[k].site === site ? asked[k] : { site, l: [] }, x = Object.assign({ at: Date.now() }, live[k]);
+        a.l = [x].concat(a.l.filter((y) => y.q !== x.q && Date.now() - y.at < ASKED)).slice(0, 40);
+        const src = LIVE.find((s) => s.k === k); if (src) mem.set(cacheKey(src) + "|asked", a.l);
+      }
       function askLive() {
         clearTimeout(timer); timer = 0;
         if (going) { going.abort(); going = null; waiting = 0; }
         const q = input.value.trim();
-        if (q.length < 2 || failed) return;
+        if (q.length < 2 || dead() || deep()) return;
         const words = S.words(q);
         if (!scope && /^(new|create|add|make|switch)$/.test(words[0] || "")) return;      // a command, not a search
         timer = setTimeout(() => {
           timer = 0;
           const ac = going = new AbortController();
-          askable().filter((s) => !scope || s.k === scope).forEach((s) => {
-            const was = live[s.k];
+          askable().filter((s) => (!scope || s.k === scope) && !(Date.now() - broke[s.k] < 30e3)).forEach((s) => {
+            const was = known(s.k, q, scope ? 50 : 12) || live[s.k];
             // All of "sum" is known, so "summer" is in there already.
             const count = scope ? 50 : 12;
-            if (was && was.site === site && (was.all ? q.startsWith(was.q) : was.q === q && was.count >= count)) return;
+            if (was && was.site === site && (was.all ? q.startsWith(was.q) : was.q === q && was.count >= count)) { live[s.k] = was; return; }
             waiting++;
             s.ask(q, site, ac.signal, count).then((j) => {
               const items = (j.hits || []).map((x) => S.record(s.k, x)).filter(Boolean);
-              live[s.k] = { q, site, count, total: j.total || 0, all: (j.total || 0) <= (j.hits || []).length };
+              live[s.k] = { q, site, count, total: j.total || 0, all: (j.total || 0) <= (j.hits || []).length }; delete broke[s.k];
               if (items.length) keep(s.k, items);
-            }).catch((e) => { if (e.name !== "AbortError") { trouble(e); live[s.k] = { q, site, count, total: 0, all: true }; } })
+              note_(s.k);
+            }).catch((e) => { if (e.name !== "AbortError") { trouble(e, s.k); live[s.k] = { q, site, count, total: 0, all: refused(e), refused: refused(e) }; } })
               .finally(() => { if (going === ac) { waiting--; changed(); } });
           });
           render();
@@ -337,17 +376,17 @@
       const reading = () => LISTS.filter((s) => lists[s.k] && lists[s.k].loading && (!scope || s.k === scope));
       // Kinds of which not all are read: BM has to be asked for the others.
       const partial = (k) => LIVE.some((s) => s.k === k) || !!(lists[k] && lists[k].more);
-      const pending = () => !failed && !!(timer || waiting || reading().length);
+      const pending = () => !dead() && !!(timer || waiting || !answer && reading().length || answer && answer.busy);
       function render() {
         if (!box) return;
         const q = input.value, was = flat[sel], items = everything();
-        view = q.trim() || scope ? S.find(items, q, { scope, app: ctx.place.app, recent, favs, typed: habits.filter(here).concat(theirs.typed), words: learnsWords() ? own.filter(here).concat(theirs.words) : [], per: scope ? limit : 0 }).sections : start();
-        named = scope ? "" : S.tabScope(q, Math.max(0, ...view.map((s) => s.fit || 0)));
+        answer = near.view(q);
+        view = answer ? answer.sections : q.trim() || scope ? S.find(items, q, { scope, app: ctx.place.app, recent, favs, typed: habits.filter(here).concat(theirs.typed), words: learnsWords() ? own.filter(here).concat(theirs.words) : [], per: scope ? limit : 0 }).sections : start();
         const on = scope + "|" + q;
         if (q.trim() && shown.on === on) view = S.settle(view, shown.keys);
         shown = { on, keys: view.map((s) => s.key) };
         flat = view.flatMap((s) => s.items);
-        if (learnsWords() && q.trim() && !scope && !flat.length && !failed && !pending()) miss = S.missed(miss, q);
+        if (learnsWords() && q.trim() && !scope && !answer && !flat.length && !dead() && !pending()) miss = S.missed(miss, q);
         // Answers arrive while you look: what you chose stays chosen.
         const at = moved ? flat.findIndex((x) => same(x, was)) : -1;
         sel = at >= 0 ? at : flat.length ? 0 : -1;
@@ -368,13 +407,15 @@
         if (!q.trim()) return partial(scope) ? "There are more in BM. Type to search them all." : "";
         return totalOf(s) > s.total ? "The first " + s.total + " of " + totalOf(s) + ". Type more to narrow it down." : "";
       }
+      // A kind of record that this user may not read: that's not the same as "none".
+      const closed = (k) => [lists[k], live[k]].some((l) => l && l.site === site && l.refused);
       function draw(q) {
         let n = 0;
-        const empty = flat.length || !(q.trim() || scope) ? "" : pending() ? "Looking in BM…" : scope && !q.trim() && partial(scope) ? "Type to search " + S.kind(scope).name.toLowerCase() + "." : scope ? "No " + S.kind(scope).one + (q.trim() ? " matches “" + q.trim() + "”." : " to show.") : "Nothing in BM matches “" + q.trim() + "”." + (miss && miss === S.missed("", q) ? " Open it by another name, and you can keep this word for it." : "");
+        const empty = flat.length || answer || !(q.trim() || scope) ? "" : pending() ? "Looking in BM…" : scope && closed(scope) ? "BM doesn't let you read " + S.kind(scope).name.toLowerCase() + "." : scope && !q.trim() && partial(scope) ? "Type to search " + S.kind(scope).name.toLowerCase() + "." : scope ? "No " + S.kind(scope).one + (q.trim() ? " matches “" + q.trim() + "”." : " to show.") : "Nothing in BM matches “" + q.trim() + "”." + (miss && miss === S.missed("", q) ? " Open it by another name, and you can keep this word for it." : "");
         // The same as what's there: leave it alone. The same and more of it, in
         // a list of one kind: put the new rows under it.
-        const under = (s) => { const m = rest(s, q); return m ? [h("div", "sp-more", m)] : []; };
-        const key = JSON.stringify([q, scope, empty, view.map((s) => [s.key, totalOf(s), view.length > 1 ? s.items.length : 0]), flat.map((x) => [x.k, x.id, x.g, x.t, x.s, x.off, isFav(x)])]);
+        const under = (s) => { const m = s.more || rest(s, q); return m ? [h("div", "sp-more", m)] : []; };
+        const key = JSON.stringify([q, scope, empty, view.map((s) => [s.key, s.name, s.more, totalOf(s), view.length > 1 ? s.items.length : 0]), flat.map((x) => [x.k, x.id, x.g, x.t, x.s, x.off, isFav(x)])]);
         const was = drawn, end = view.map((s) => rest(s, q)).join();
         drawn = { key, end, n: flat.length };
         if (scope && view.length === 1 && !was.end && was.n && key.startsWith(was.key.slice(0, -2) + ",")) {
@@ -383,11 +424,11 @@
           const scroll = list.scrollTop;
           list.replaceChildren(...view.map((s) => {
             const g = h("div", s.key === "favs" ? "sp-favs" : ""), total = totalOf(s); g.setAttribute("role", "group"); g.setAttribute("aria-label", s.name);
-            const head = h("div", "sp-h"); head.append(h("span", "", s.name));
+            const head = h("div", "sp-h"); head.append(h("span", "", s.name)); head.hidden = !s.name;
             if (!scope && s.k && total > s.items.length) {
               const more = h("button", "", "All " + total); more.type = "button"; more.tabIndex = -1; more.dataset.k = s.k;
               head.append(more);
-            } else if (scope && !(partial(scope) && !q.trim())) head.append(h("span", "", String(total)));
+            } else if (answer) { if (total > 5) head.append(h("span", "", String(total))); } else if (scope && !(partial(scope) && !q.trim())) head.append(h("span", "", String(total)));
             g.append(head);
             s.items.forEach((it) => g.append(row(it, n++, q)));
             g.append(...under(s));
@@ -400,9 +441,12 @@
       }
       // The line at the bottom: what's going on, or what went wrong.
       function say() {
-        const names = reading().filter((s) => !lists[s.k].items.length).map((s) => S.kind(s.k).name.toLowerCase());
-        status.className = (note ? note.bad : failed) ? "bad" : "";
-        status.textContent = note ? note.text : failed || (want ? "Opening it when it's found…" : names.length ? "Reading " + names[0] + (names.length > 1 ? " and " + (names.length - 1) + " more" : "") + "…" : waiting ? "Looking in products and content…" : "");
+        const some = (l) => { const n = l.map((k) => S.kind(k).name.toLowerCase()); return n[0] + (n.length > 1 ? " and " + (n.length - 1) + " more" : ""); };
+        const now = reading().filter((s) => !lists[s.k].items.length).map((s) => s.k), off = Object.keys(broke);
+        const doing = want ? "Opening it when it's found…" : now.length ? "Reading " + some(now) + "…" : waiting ? "Looking in products and content…" : "";
+        const wrong = dead() || !doing && off.length > 0 && "Couldn't read " + some(off) + ". Everything else is searched.";
+        status.className = (note ? note.bad : wrong) ? "bad" : "";
+        status.textContent = note ? note.text : wrong || doing;
       }
       const marked = (el, text, ranges) => { let at = 0; ranges.forEach(([a, b]) => { el.append(text.slice(at, a), h("b", "", text.slice(a, b))); at = b; }); el.append(text.slice(at)); return el; };
       function row(it, i, q) {
@@ -414,6 +458,7 @@
         // Found by its ID or group rather than its name: show that.
         if (where) r.append(marked(h("span", "sp-s"), where, it.k === "menu" || it.k === "cmd" || hit.length >= S.words(q).length ? [] : S.marks(where, q)));
         r.append(h("span", "sp-off", !it.off ? "" : it.k === "category" ? "Offline" : "Off"));
+        if (it.goal) { r.append(h("span")); return r; }
         const star = h("span", "sp-star" + (isFav(it) ? " on" : "")); star.append(icon(STAR, "")); star.title = isFav(it) ? "Remove from favourites" : "Add to favourites";
         r.append(star);
         return r;
@@ -427,14 +472,18 @@
         lit = r;
         if (r) { r.setAttribute("aria-selected", "true"); input.setAttribute("aria-activedescendant", r.id); if (scroll) { if (i === 0) list.scrollTop = 0; else r.scrollIntoView({ block: "nearest" }); } }
         else input.removeAttribute("aria-activedescendant");
-        // A kind that was typed counts for more than the row you're on.
-        const k = named || (it ? it.k : "");
-        hints.tab.hidden = !!scope || !k;
-        if (k) hints.tab.lastChild.data = (named && !partial(k) ? " All " : " Only ") + S.kind(k).name.toLowerCase();
+        // What Tab will do. It says so before you press it.
+        const to = tab();
+        hints.tab.hidden = !to;
+        if (to) hints.tab.lastChild.data = (to.all && !partial(to.k) ? " All " : " Only ") + S.kind(to.k).name.toLowerCase();
         hints.copy.hidden = !copyable(it);
         hints.tabbed.hidden = hints.fav.hidden = !it;
+        hints.near.hidden = !near.can(it) && !canSet(it);
+        hints.near.lastChild.data = canSet(it) ? " Values" : " Connections";
+        hints.back.hidden = !deep();
         if (it) hints.fav.lastChild.data = isFav(it) ? " Unfavourite" : " Favourite";
       }
+      const tab = () => scope || deep() ? null : S.tabTo(input.value, Math.max(0, ...view.map((s) => s.fit || 0)), flat[sel], moved);
       function narrow(k, keep) {
         scope = k; moved = false; sel = -1; want = null; limit = FIRST;
         if (!keep) input.value = "";
@@ -444,6 +493,58 @@
         input.placeholder = k ? "Search " + S.kind(k).name.toLowerCase() : "Search Business Manager";
         list.scrollTop = 0;
         askLive(); render(); input.focus();
+      }
+
+      /* ---------- what it's connected to (labs/near.js) ---------- */
+      function trail() {
+        const it = near.at();
+        scopeEl.replaceChildren(); scopeEl.hidden = !it;
+        if (it) { const t = near.trail(); scopeEl.append(icon(ICON[it.k] || ICON.menu, ""), h("span", "sp-name", it.t), icon("M7 7l10 10M17 7 7 17", "")); scopeEl.title = t.join(" › "); scopeEl.setAttribute("aria-label", "Connected to " + it.t + ". Go back."); }
+        input.placeholder = it ? "What it's connected to" : scope ? "Search " + S.kind(scope).name.toLowerCase() : "Search Business Manager";
+      }
+      function into(it) {
+        if (!near.can(it)) return false;
+        near.into(bare(it), { q: input.value, scope, it: bare(it) });
+        scope = ""; moved = false; sel = -1; note = want = null; limit = FIRST; input.value = ""; list.scrollTop = 0;
+        askLive(); trail(); render();
+        return true;
+      }
+      function outOf() {
+        const from = near.back(); if (!from) return;
+        note = want = null; limit = FIRST; list.scrollTop = 0;
+        input.value = from.q;
+        if (near.at()) { scope = ""; trail(); } else narrow(from.scope, true);
+        askLive(); render();
+        const i = flat.findIndex((x) => same(x, from.it)); if (i >= 0) { moved = true; choose(i, true); }
+        input.focus();
+      }
+
+      /* ---------- a preference's values (labs/prefs.js) ---------- */
+      function turn(n) {
+        face = n; warned = false;
+        tops.forEach((t, i) => { t.hidden = i !== n; });
+        list.hidden = status.parentNode.hidden = n !== 0; setEl.hidden = n !== 1; edEl.hidden = edTop.foot.hidden = n !== 2;
+      }
+      const onward = (it) => canSet(it) ? values(it) : into(it);
+      function values(got) {
+        const it = about = bare(got);
+        keepOpened(it, deep() ? "" : input.value);
+        edTop.name.textContent = edTop.name.title = it.t;
+        turn(2); ed.open(it);
+      }
+      const held = () => face === 2 && (ed.busy() || ed.dirty());
+      const nag = () => { warned = true; ed.warn(); };
+      // With changes that aren't saved it takes a second Escape.
+      function leave_() {
+        if (ed.busy()) return;
+        if (ed.dirty() && !warned) { warned = true; ed.warn(true); return; }
+        ed.close(); about = null; turn(0); render(); input.focus();
+      }
+      function valuesKey(e) {
+        if (e.key === "Escape") { e.preventDefault(); leave_(); return; }
+        warned = false;
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ed.save(); }
+        else if (e.key === "Tab") cycle(e);
       }
 
       /* ---------- going there ---------- */
@@ -460,12 +561,13 @@
       async function open(newTab, chosen) {
         const it = chosen || flat[sel], typed = box ? input.value : "";
         if (!it) return;
-        const word = learnsWords() ? S.toTeach(miss, typed, it) : "", away = !opensTab(it);
+        const letters = deep() ? "" : typed;               // what's typed there isn't a name for it
+        const word = learnsWords() && !deep() ? S.toTeach(miss, typed, it) : "", away = !opensTab(it);
         if (it.k === "tool") {                             // ours, on this page
           const t = L.tools[it.g];
-          keepOpened(it, typed);
+          if (!it.goal) keepOpened(it, letters);
           close();
-          if (t) t.open(it.id);
+          if (t) t.open(it.id, it.goal);
           if (word) askWord(word, it, site);
           return;
         }
@@ -475,8 +577,8 @@
         // New, put the text in the form.
         const c = it.k === "cmd" && S.COMMANDS.find((x) => x.id === it.id);
         const then = it.k === "pref" ? { do: "pref", id: it.id } : it.k === "field" ? { do: "type", type: it.g, id: it.id } : c ? { do: "new", id: c.id, text: S.commandText(typed, c.id, scope === "cmd"), path: new URL(url, location.href).pathname } : null;
-        keepOpened(it, typed);
-        if (it.k !== "cmd" && it.k !== "site" && (typed.trim() || scope)) mem.set(LAST, { at: Date.now(), q: typed, scope }); else mem.drop(LAST);
+        keepOpened(it, letters);
+        if (it.k !== "cmd" && it.k !== "site" && (typed.trim() || scope || deep())) mem.set(LAST, { at: Date.now(), q: typed, scope, path: deep() ? near.path() : undefined }); else mem.drop(LAST);
         // The page it leads to asks. Another program's page can't, so then this one does.
         if (word && away) mem.set(ASK, { at: Date.now(), word, site, it: bare(it) });
         if (then) await leave(then); else if (word) await new Promise((ok) => setTimeout(ok, 40));
@@ -493,7 +595,8 @@
         pool = null; if (then) then();
       }); } catch (e) {} };
       // Read again first: another tab may have changed the list.
-      function favour(it) {
+      function favour(got) {
+        const it = plainly(got);
         try { chrome.storage.local.get(FAVS, (r) => {
           const all = Object.assign({}, r && r[FAVS]), was = S.normalizeFavs(all[ctx.host]), now = S.toggleFav(was, it, site);
           if (!now) { note = { bad: true, text: "30 favourites is the most. Remove one first." }; if (box) say(); return; }
@@ -515,7 +618,9 @@
         chrome.storage.local.set({ [RECENT]: all, [TYPED]: known });
         if (box) render();
       }); } catch (e) {} };
-      const keepOpened = (it, text) => { const at = Date.now(), on = site; change((l, t) => [it.k === "cmd" ? l : S.remember(l, it, at, on), S.learn(t, text, it, at, on)]); };
+      // Without what an answer said about it ("Ends today"): that isn't so tomorrow.
+      const plainly = (it) => !answer || OWN[it.k] ? it : everything().find((x) => same(x, it)) || Object.assign({}, it, { s: it.w || (it.k === "job" ? "" : it.s) });
+      const keepOpened = (got, text) => { const it = plainly(got), at = Date.now(), on = site; change((l, t) => [it.k === "cmd" ? l : S.remember(l, it, at, on), S.learn(t, text, it, at, on)]); };
       function forget(it) {
         change((l, t) => [l.filter((x) => !same(x, it)), S.unlearn(t, it)]);
         if (own.concat(theirs.words).some((e) => same(e, it))) dropWords(it, (l) => l.filter((e) => !same(e, it)));
@@ -536,7 +641,7 @@
         (everywhere ? Object.keys(all) : [ctx.host]).forEach((x) => { all[x] = fn(S.normalizeWords(all[x])); });
         own = S.normalizeWords(all[ctx.host]); others.words = S.fromOthers(all, ctx.host, S.normalizeWords); pool = null;
         chrome.storage.local.set({ [WORDS]: all });
-        if (box) { render(); if (setup) drawSetup(); }
+        if (box) { render(); if (face === 1) drawSetup(); }
       }); } catch (e) {} };
       // Shared words are gone everywhere, or they'd come right back.
       const dropWords = (it, fn) => saveWords(fn, shares() && S.common(it));
@@ -544,7 +649,7 @@
       // "Remember “nightly” for Jobs?" Nothing is kept without a yes, and it goes
       // by itself after 15 seconds in view.
       function askWord(word, it, on) {
-        const ui = ctx.ui; style = style || ui.css(STYLE);
+        const ui = ctx.ui; style = style || ui.css(CSS_);
         if (card) card.remove();
         const c = card = h("div", "sp-ask"), text = h("span"), yes = h("button", "btn primary", "Remember"), no = h("button", "btn", "No");
         let left = 15;
@@ -571,9 +676,7 @@
         if (learnsWords() && Date.now() - a.at < 30e3) askWord(a.word, a.it, a.site);
       }
       function setUp(on) {
-        setup = on;
-        tops[0].hidden = list.hidden = status.parentNode.hidden = on;
-        tops[1].hidden = setEl.hidden = !on;
+        turn(on ? 1 : 0);
         if (on) { drawSetup(); setEl.querySelector("input").focus(); } else { render(); input.focus(); }
       }
       // One switch. A change shows at once; ctx has it only after storage answers.
@@ -601,23 +704,27 @@
         setEl.replaceChildren(
           toggle("searchWords", "Learn my own words", "When a word finds nothing and you then open something by another name, you’re asked whether to remember the word for it. Your words stay on this computer."),
           toggle("searchShare", "Share between my BMs", "What the search learns on one BM also counts on your others: for menu screens, commands and tools. Products, promotions and other records stay with their own BM."),
+          ...(L.prefEditor ? [toggle("searchPrefs", "Change site preferences here", "Press → on a site preference to see its value on every site, and change it for one, a few or all of them. Nothing changes in BM until you press Save, and Undo puts it back.")] : []),
           ...(on || rows.length ? [h("h3", "", "Your words")] : []), ...(rows.length ? rows : on ? [h("p", "", "None yet.")] : []), ...(rows.length && !on ? [h("p", "", "Not used while Learn my own words is off.")] : []));
         if (held) setEl.querySelector('[data-key="' + held + '"]').focus();
       }
       function setupKey(e) {
         if (e.key === "Escape") { e.preventDefault(); setUp(false); return; }
-        if (e.key !== "Tab") return;
-        // Tab stays in the box, which is on top of the page.
-        const all = [...box.querySelectorAll(".sp-set input, .sp-set button, .sp-done")], at = all.indexOf(ctx.ui.root.activeElement);
-        e.preventDefault(); all[(at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+        if (e.key === "Tab") cycle(e);
+      }
+      // Tab stays in the box, which is on top of the page.
+      function cycle(e) {
+        const all = [...box.querySelectorAll("button, input, select, textarea")].filter((x) => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length), at = all.indexOf(ctx.ui.root.activeElement);
+        e.preventDefault(); if (all.length) all[at < 0 ? e.shiftKey ? all.length - 1 : 0 : (at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
       }
       // The search you opened something from is back for two minutes, selected:
       // press Down for the next result, or just type a new one.
       const LAST = "sfccSearchLast|" + ctx.host;
       async function again() {
         const l = await mem.get(LAST);
-        if (!l || Date.now() - l.at > 2 * MIN || !box || setup || input.value || scope || moved) return;
+        if (!l || Date.now() - l.at > 2 * MIN || !box || face || input.value || scope || moved) return;
         input.value = l.q;
+        if (l.path) { near.restore(l.path); trail(); render(); return; }
         if (l.scope) narrow(l.scope, true); else { askLive(); render(); }
         input.select();
       }
@@ -732,27 +839,35 @@
       /* ---------- the box ---------- */
       function build() {
         const ui = ctx.ui;
-        style = style || ui.css(STYLE);
+        style = style || ui.css(CSS_);
         box = h("div", "sp");
         const b = h("div", "sp-box"); b.setAttribute("role", "dialog"); b.setAttribute("aria-modal", "true"); b.setAttribute("aria-label", "Search Business Manager");
         const top = h("div", "sp-top");
         scopeEl = h("button", "sp-scope"); scopeEl.type = "button"; scopeEl.hidden = true;
-        scopeEl.addEventListener("click", () => narrow("", true));
+        scopeEl.addEventListener("click", () => deep() ? outOf() : narrow("", true));
         input = h("input"); input.type = "text"; input.placeholder = "Search Business Manager"; input.spellcheck = false; input.autocomplete = "off"; input.maxLength = 100;
         [["role", "combobox"], ["aria-expanded", "true"], ["aria-controls", "sp-list"], ["aria-autocomplete", "list"], ["aria-label", "Search Business Manager"]].forEach(([k, v]) => input.setAttribute(k, v));
         gear = h("button", "sp-gear"); gear.type = "button"; gear.title = "Search settings"; gear.setAttribute("aria-label", "Search settings"); gear.append(icon(GEAR, ""));
         gear.addEventListener("click", () => setUp(true));
         top.append(icon("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4", "sp-lens"), scopeEl, input, gear);
         const top2 = h("div", "sp-top"), done = h("button", "sp-done", "Done"); done.type = "button"; done.addEventListener("click", () => setUp(false));
-        top2.append(h("h2", "", "Search settings"), done); top2.hidden = true; tops = [top, top2];
+        top2.append(h("h2", "", "Search settings"), done); top2.hidden = true;
+        const top3 = h("div", "sp-top"), go = h("button", "sp-chev"), name = h("h2", "long"), there = h("button", "sp-done", "Open in BM"); top3.hidden = true;
+        go.type = there.type = "button"; go.title = "Back to the search"; go.setAttribute("aria-label", go.title); go.append(icon("M15 5l-7 7 7 7", ""));
+        go.addEventListener("click", leave_); there.addEventListener("click", () => { if (held()) nag(); else open(false, about); });
+        top3.append(go, name, there); edTop = { name, foot: h("div", "sp-foot sp-act") }; edTop.foot.hidden = true; tops = [top, top2, top3];
+        edEl = h("div", "sp-ed"); edEl.tabIndex = -1; edEl.hidden = true;
+        ed = L.prefEditor ? L.prefEditor({ body: edEl, foot: edTop.foot, sites: () => Array.isArray(st.availableSites) ? st.availableSites : [], site: () => site, production: () => st.isProductionInstance }) : null;
         setEl = h("div", "sp-set"); setEl.hidden = true;
         list = h("div", "sp-list"); list.id = "sp-list"; list.setAttribute("role", "listbox"); list.setAttribute("aria-label", "Results");
         const foot = h("div", "sp-foot"), keys = h("div", "sp-keys");
         status = h("span"); status.setAttribute("role", "status");
         const mac = /Mac/.test(navigator.platform);
         hints = {};
-        [["tab", "Tab", "Only this kind"], ["copy", mac ? "⌘ C" : "Ctrl C", "Copy ID"], ["tabbed", mac ? "⌘ Enter" : "Ctrl Enter", "New tab"], ["fav", mac ? "⌘ D" : "Ctrl D", "Favourite"]].forEach(([id, k, t]) => { const s = hints[id] = h("span"); s.append(h("kbd", "", k), " " + t); keys.append(s); });
+        [["back", "←", "Back"], ["near", "→", "Connections"], ["tab", "Tab", "Only this kind"], ["copy", mac ? "⌘ C" : "Ctrl C", "Copy ID"], ["tabbed", mac ? "⌘ Enter" : "Ctrl Enter", "New tab"], ["fav", mac ? "⌘ D" : "Ctrl D", "Favourite"]].forEach(([id, k, t]) => { const s = hints[id] = h("span"); s.append(h("kbd", "", k), " " + t); keys.append(s); });
         foot.append(status, keys);
+        // With the mouse too.
+        [[hints.near, () => { if (flat[sel]) onward(flat[sel]); }], [hints.back, outOf]].forEach(([el, fn]) => { el.className = "sp-do"; el.addEventListener("click", fn); });
         // One set of listeners for all rows. A row can be redrawn between press
         // and release, so what was pressed is what opens.
         const rowAt = (e) => { const r = e.target.closest && e.target.closest(".sp-r"); return r ? +r.dataset.n : -1; };
@@ -768,18 +883,18 @@
           else if (down) open(e.ctrlKey || e.metaKey, down);
         });
         list.addEventListener("auxclick", (e) => { if (e.button === 1 && down) open(true, down); });
-        b.append(top, top2, list, setEl, foot);
+        b.append(top, top2, top3, list, setEl, edEl, foot, edTop.foot);
         box.append(b);
-        box.addEventListener("mousedown", (e) => { if (e.target === box) { e.preventDefault(); close(); } else if (e.target !== input) e.preventDefault(); });
+        box.addEventListener("mousedown", (e) => { if (e.target === box) { e.preventDefault(); if (held()) nag(); else close(); } else if (face !== 2 && e.target !== input) e.preventDefault(); });
         input.addEventListener("input", () => {
-          const s = !scope && S.readScope(input.value);
+          const s = !scope && !deep() && S.readScope(input.value);
           moved = false; note = want = null; limit = FIRST;
           if (s) { input.value = s.rest; narrow(s.k, true); return; }
           list.scrollTop = 0;
           askLive(); render();
         });
         // BM's and other extensions' shortcuts stay out of it.
-        ["keydown", "keyup", "keypress"].forEach((t) => box.addEventListener(t, (e) => { if (t === "keydown") (setup ? setupKey : key)(e); e.stopPropagation(); }));
+        ["keydown", "keyup", "keypress"].forEach((t) => box.addEventListener(t, (e) => { if (t === "keydown") [key, setupKey, valuesKey][face](e); e.stopPropagation(); }));
         ui.layer.append(box);
       }
       function key(e) {
@@ -797,11 +912,14 @@
         else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "c" || e.key === "C") && input.selectionStart === input.selectionEnd && copyable(flat[sel])) copy(flat[sel].id);
         else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "d" || e.key === "D")) { if (flat[sel]) favour(flat[sel]); }
         else if (e.key === "Delete" && e.shiftKey && input.selectionStart === input.value.length) { if (flat[sel]) forget(flat[sel]); }
+        // At the end of what's typed, Right goes on to what this is connected to.
+        else if (e.key === "ArrowRight" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && input.selectionStart === input.value.length && flat[sel] && (near.can(flat[sel]) || canSet(flat[sel]))) onward(flat[sel]);
+        else if (deep() && (e.key === "ArrowLeft" || e.key === "Backspace") && !input.selectionEnd && !input.selectionStart) outOf();
+        else if (e.key === "Tab" && deep()) { if (e.shiftKey) outOf(); }
         else if (e.key === "Tab") {
-          const it = flat[sel];
+          const to = tab();
           if (e.shiftKey) { if (scope) narrow("", true); }
-          else if (named) narrow(named);                     // empty when there's a scope
-          else if (it && !scope) narrow(it.k, true);
+          else if (to) { input.value = to.rest; narrow(to.k, true); }
         } else if (e.key === "Backspace" && scope && !input.value) narrow("", true);
         else return;
         e.preventDefault();
@@ -818,13 +936,13 @@
         if (box) say();
       }
       function show_() {
-        if (box) { input.select(); input.focus(); return; }
+        if (box) { if (!face) { input.select(); input.focus(); } return; }
         back = document.activeElement;
-        failed = ""; note = want = down = lit = null; drawn = { key: "", end: "", n: 0 }; named = ""; limit = FIRST; shown = { on: "", keys: [] }; scope = ""; sel = -1; moved = false; miss = ""; setup = false;
-        readPage();
+        failed = ""; Object.keys(broke).forEach((k) => delete broke[k]); note = want = down = lit = null; drawn = { key: "", end: "", n: 0 }; limit = FIRST; shown = { on: "", keys: [] }; scope = ""; sel = -1; moved = false; miss = ""; face = 0; about = null;
+        readPage(); answer = null; near.clear();
         build(); render();
         input.focus();
-        requestAnimationFrame(() => { if (box && !setup) input.focus(); });
+        requestAnimationFrame(() => { if (box && !face) input.focus(); });
         readRecent(render);
         fillLists();
         again();
@@ -834,7 +952,8 @@
         clearTimeout(timer); timer = 0; want = null;
         if (going) { going.abort(); going = null; waiting = 0; }
         if (frame) { cancelAnimationFrame(frame); frame = 0; }
-        box.remove(); box = null;
+        if (ed) ed.close();
+        box.remove(); box = ed = null; face = 0;
         if (back && back.isConnected && back.focus) try { back.focus({ preventScroll: true }); } catch (e) {}
       }
 
@@ -842,15 +961,17 @@
       window.addEventListener("keydown", (e) => {
         if (!isKey(e) || (!box && inEditor())) return;
         e.preventDefault(); e.stopImmediatePropagation();
-        if (box) close(); else show_();
+        if (held()) nag(); else if (box) close(); else show_();
       }, { capture: true, signal });
+      window.addEventListener("beforeunload", (e) => { if (held()) { e.preventDefault(); e.returnValue = ""; } }, { signal });
       ctx.ready(arrive);
       ctx.ready(askHere);
-      L.tools.search = { open: () => { show_(); setUp(true); }, items: [{ id: "settings", t: "Search settings", w: "options learn teach remember my own words synonyms" }] };
+      L.tools.search = { open: () => { show_(); setUp(true); }, items: [{ id: "settings", t: "Search settings", w: "options learn teach remember my own words synonyms change edit site preferences" }] };
 
       return {
         update(c) { ctx = Object.assign(ctx, { dcfg: c.dcfg, settings: c.settings, dark: c.dark, state: c.state }); },
-        stop() { close(); if (style) style.remove(); delete L.tools.search; },
+        busy: held,
+        stop() { close(); near.stop(); if (style) style.remove(); delete L.tools.search; },
         ask(msg) {
           if (msg.type === "open") { show_(); return { ok: true }; }
           return { ok: false };

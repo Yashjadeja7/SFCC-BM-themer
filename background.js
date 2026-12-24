@@ -4,6 +4,7 @@
    need a refresh before the theme shows. Inject the content scripts into those
    tabs instead. */
 "use strict";
+importScripts("labs/keep.js");
 
 chrome.runtime.onInstalled.addListener(async (details) => {
   if (details.reason !== "install" && details.reason !== "update") return;
@@ -37,6 +38,20 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 // The same for the shortcuts of the other tools (labs/core.js).
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (sender.id === chrome.runtime.id && msg && typeof msg.sfccKey === "string" && sender.tab) chrome.tabs.sendMessage(sender.tab.id, { sfccLabs: 1, key: msg.sfccKey }, { frameId: 0 }).catch(() => {});
+});
+// Tools › Code: the copies on this computer. A BM that's taken off the list takes
+// its copies along, and the notes and ticks.
+chrome.runtime.onMessage.addListener((msg, sender, answer) => {
+  if (sender.id !== chrome.runtime.id || !msg || typeof msg.sfccKeep !== "string") return;
+  self.SFCCKEEP.handle(msg).then((v) => answer({ v }), (e) => answer({ bad: String(e && e.message || e) }));
+  return true;
+});
+chrome.storage.onChanged.addListener((ch, area) => {
+  const x = area === "local" && ch.sfccThemer; if (!x || !x.oldValue || !x.oldValue.domains) return;
+  const now = x.newValue && x.newValue.domains || {};
+  const gone = Object.keys(x.oldValue.domains).filter((host) => !now[host]); if (!gone.length) return;
+  gone.forEach((host) => self.SFCCKEEP.handle({ sfccKeep: "drop", host }).catch(() => {}));
+  chrome.storage.local.get("sfccCodeReview", (r) => { const all = Object.assign({}, r && r.sfccCodeReview); if (!gone.some((host) => all[host])) return; gone.forEach((host) => { delete all[host]; }); chrome.storage.local.set({ sfccCodeReview: all }); });
 });
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === "open-search" && tab && tab.id) openSearch(tab.id);

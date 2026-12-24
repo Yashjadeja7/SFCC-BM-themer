@@ -223,5 +223,25 @@
     return [...parts, ...dir, bytes([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, dirSize], [4, at], [2, 0]])];
   }
 
-  L.images = { answer, dated, product, recent, viewTypes, pick, usedBy, usualFolder, usualView, matcher, manager, levels, isSpec, image, sameLayout, folderOf, nameOf, join, typeOf, fileName, freeName, size, trimBox, outcome, dragCut, shapeCut, crc32, zip };
+  /* The list of products, small enough to keep in the browser's memory. Their
+     addresses are nearly all the same but for the path: each kind of address is
+     written once, and a shot says which kind it is and its path. */
+  function pack(list) {
+    const kinds = [], known = new Map();
+    const around = (url, path) => { const i = path ? url.indexOf(path) : -1; return i < 0 ? null : [url.slice(0, i), url.slice(i + path.length)]; };
+    const one = (view, here, path, file, small) => {
+      const a = around(file, path), b = around(small, path);
+      if (!a || !b) return [view, here, path, file, small];
+      const k = JSON.stringify([view, here, ...a, ...b]);
+      if (!known.has(k)) { known.set(k, kinds.length); kinds.push([view, here, ...a, ...b]); }
+      return [known.get(k), path];
+    };
+    return { kinds, rows: list.map((p) => [p.id, p.name, p.n, p.views, p.shots.map((s) => one(s.view, s.here, s.path, s.file, s.small)), p.shots.length || !p.file ? 0 : one("", false, p.path, p.file, p.small)]) };
+  }
+  function unpack(o) {
+    const one = (x) => { if (x.length > 2) return { view: x[0], here: x[1], path: x[2], file: x[3], small: x[4] }; const k = o.kinds[x[0]]; return { view: k[0], here: k[1], path: x[1], file: k[2] + x[1] + k[3], small: k[4] + x[1] + k[5] }; };
+    return o.rows.map(([id, name, n, views, shots, alone]) => { const l = shots.map(one), f = l[0] || (alone ? one(alone) : { file: "", path: "", small: "" }); return { id, name, views, shots: l, n, file: f.file, path: f.path, small: f.small }; });
+  }
+
+  L.images = { pack, unpack, answer, dated, product, recent, viewTypes, pick, usedBy, usualFolder, usualView, matcher, manager, levels, isSpec, image, sameLayout, folderOf, nameOf, join, typeOf, fileName, freeName, size, trimBox, outcome, dragCut, shapeCut, crc32, zip };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -44,12 +44,20 @@
     .ck-diff { text-align: right; color: var(--mut); font-size: 11.5px; font-variant-numeric: tabular-nums; }
     .ck-sec { margin-top: 12px; }
     .ck-h { font-weight: 600; margin-bottom: 6px; }
-    .ck-conv { display: flex; gap: 6px; }
-    .ck-conv input { flex: 1; min-width: 0; }
-    .ck-conv select { max-width: 42%; }
-    .ck-out { margin-top: 6px; font-variant-numeric: tabular-nums; }
-    .ck-out div { display: flex; justify-content: space-between; gap: 8px; }
+    .ck-conv { position: relative; }
+    .ck-conv input { width: 100%; box-sizing: border-box; }
+    .ck-conv input.ck-text { padding-right: 34px; }
+    .ck-conv .ck-cal { position: absolute; right: 3px; top: 3px; bottom: 3px; width: 28px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--mut); cursor: pointer; display: grid; place-items: center; }
+    .ck-conv .ck-cal:hover { background: var(--bg2); color: var(--fg); }
+    .ck-conv .ck-cal svg { width: 15px; height: 15px; }
+    .ck-conv input.ck-pick { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; padding: 0; border: 0; }
+    .ck-as { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--mut); }
+    .ck-as select { flex: 1; min-width: 0; }
+    .ck-out { margin-top: 8px; font-variant-numeric: tabular-nums; }
+    .ck-out div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
     .ck-out b { font-weight: 600; }
+    .ck-out p { margin: 0 0 4px; color: var(--mut); }
+    .ck-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
     .ck-warn { margin-top: 6px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--warn); font-size: 12px; }
     .ck-ask { margin-bottom: 10px; }
     .ck-ask p { margin: 0 0 6px; }
@@ -67,6 +75,7 @@
     [hidden] { display: none !important; }
   `;
   const CLOCK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6V8l2.4 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  const CAL_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1zM2.5 6.8h11M5.3 2v2.6M10.7 2v2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (cls, text, fn) => { const b = el("button", cls, text); b.type = "button"; b.addEventListener("click", fn); return b; };
 
@@ -239,7 +248,7 @@
       }
       function drawPanel() {
         if (!panel) return;
-        const keep = convIn && { v: convIn.value, z: convZone.value, touched: convIn.touched };
+        const keep = convIn && { v: convIn.value, z: convZone.value, from: convIn.selectionStart, to: convIn.selectionEnd, on: panel.getRootNode().activeElement === convIn };
         const now = Date.now(), list = zones(), cur = pageZone();
         const head = el("h2", "", "Clocks ");
         const x = button("x", "×", () => closePanel(true)); x.setAttribute("aria-label", "Close");
@@ -266,32 +275,45 @@
         });
         panel.appendChild(rows);
 
-        const conv = el("div", "ck-sec"), row = el("div", "ck-conv"), out = el("div", "ck-out"), warn = el("div", "ck-warn");
-        conv.append(el("div", "ck-h", "Convert a time"), row, out, warn);
-        convIn = document.createElement("input"); convIn.type = "datetime-local"; convIn.setAttribute("aria-label", "Date and time");
+        // Any time, however it's written: a line of a log, an order's date, seconds since 1970.
+        const conv = el("div", "ck-sec"), row = el("div", "ck-conv"), as = el("label", "ck-as"), out = el("div", "ck-out"), warn = el("div", "ck-warn"), acts = el("div", "ck-acts");
+        conv.append(el("div", "ck-h", "What time is that?"), row, as, out, warn, acts);
+        convIn = document.createElement("input"); convIn.type = "text"; convIn.className = "ck-text"; convIn.maxLength = 400; convIn.autocomplete = "off"; convIn.spellcheck = false;
+        convIn.placeholder = "Paste a time, or a line of a log"; convIn.setAttribute("aria-label", "A time, in any form");
+        const pick = document.createElement("input"); pick.type = "datetime-local"; pick.className = "ck-pick"; pick.tabIndex = -1; pick.setAttribute("aria-hidden", "true");
+        const cal = button("ck-cal", "", () => { const w = L.wallOf(Date.now(), convZone.value), pad = (n) => String(n).padStart(2, "0"); if (!pick.value) pick.value = `${w.y}-${pad(w.mo)}-${pad(w.d)}T${pad(w.h)}:${pad(w.mi)}`; try { pick.showPicker(); } catch (e) { convIn.focus(); } });
+        cal.innerHTML = CAL_SVG; cal.title = "Pick a date and time"; cal.setAttribute("aria-label", cal.title);
+        pick.addEventListener("input", () => { if (pick.value) { convIn.value = pick.value.replace("T", " "); run(); } });
         convZone = document.createElement("select"); convZone.setAttribute("aria-label", "In which time zone");
-        list.forEach((z) => { const o = el("option", "", "in " + z.name); o.value = z.tz; convZone.appendChild(o); });
+        list.forEach((z) => { const o = el("option", "", z.name); o.value = z.tz; convZone.appendChild(o); });
         convZone.value = keep ? keep.z : (cur ? cur.tz : HERE);
         if (convZone.selectedIndex < 0) convZone.selectedIndex = 0;
-        const w = L.wallOf(now, convZone.value), pad = (n) => String(n).padStart(2, "0");
-        convIn.value = keep && keep.touched ? keep.v : `${w.y}-${pad(w.mo)}-${pad(w.d)}T${pad(w.h)}:${pad(w.mi)}`;
-        convIn.touched = !!(keep && keep.touched);
-        row.append(convIn, convZone);
+        convIn.value = keep ? keep.v : "";
+        row.append(convIn, pick, cal); as.append(el("span", "", "It's the time of"), convZone);
         const run = () => {
-          out.replaceChildren(); warn.hidden = true;
-          const p = L.findDates(convIn.value)[0], from = list.find((z) => z.tz === convZone.value);
-          if (!p || !from) return;
-          const r = L.wallToUtc(p, from.tz);
-          list.forEach((z) => { if (z === from) return; const d = el("div"); d.append(el("span", "", z.name), el("b", "", L.fmt(r.ms, z.tz, "full"))); out.appendChild(d); });
-          if (r.status !== "ok") {
-            warn.hidden = false;
-            warn.textContent = r.status === "gap" ? "This time doesn't exist in " + from.name + ": the clocks jump forward that day."
-              : "This happens twice in " + from.name + ": the clocks go back that day. The first is shown; the second is " + L.fmt(r.later, HERE, "full") + " for you.";
+          out.replaceChildren(); acts.replaceChildren(); warn.hidden = true;
+          const text = convIn.value.trim(), m = text ? L.readMoment(text, convZone.value, Date.now(), order) : null, from = list.find((z) => z.tz === convZone.value);
+          // It names its own zone, so there's nothing to choose.
+          as.hidden = !!(m && m.zone) || !text;
+          if (!text) return;
+          if (!m) { out.append(el("p", "", "There's no time in that. For example: 2026-12-24 03:12:45 GMT, 12/24/2026 3:12 pm, 15:12 or 1798081965.")); return; }
+          const rel = L.relText(m.ms, Date.now()); out.append(el("p", "", rel.charAt(0).toUpperCase() + rel.slice(1) + (m.how === "count" ? ", counted from 1970" : m.zone ? ", the text says " + L.zoneName(m.zone) : "")));
+          list.forEach((z) => { const d = el("div"); d.append(el("span", "", z.name), el("b", "", L.fmt(m.ms, z.tz, "full"))); out.appendChild(d); });
+          if (m.unsure) { warn.hidden = false; warn.textContent = m.unsure + " can mean different time zones. Here it's read as the time of " + from.name + ": choose another one if that isn't it."; }
+          if (m.status) {
+            const n = m.zone ? L.zoneName(m.zone) : from.name; warn.hidden = false;
+            warn.textContent = m.status === "gap" ? "This time doesn't exist in " + n + ": the clocks jump forward that day."
+              : "This happens twice in " + n + ": the clocks go back that day. The first is shown; the second is " + L.fmt(m.later, HERE, "full") + " for you.";
           }
+          const iso = new Date(m.ms).toISOString(), copy = (t, v) => { const b = button("ck-link", t, () => navigator.clipboard.writeText(v).then(() => { b.textContent = "Copied"; setTimeout(() => { b.textContent = t; }, 1200); }, () => { b.textContent = "Couldn't copy"; })); b.title = v; return b; };
+          acts.append(el("span", "mut", "Copy as"), copy("ISO", iso), copy("log time", iso.slice(0, 23).replace("T", " ") + " GMT"), copy("seconds", String(Math.floor(m.ms / 1000))));
+          const logs = L.tools && L.tools.logs, ago = Date.now() - m.ms;
+          if (logs && logs.at && ago > 0 && ago < 30 * DAY) { const b = button("btn", "Errors at that time", () => { closePanel(); logs.at(m.ms); }); b.style.flexBasis = "100%"; acts.append(b); }
         };
-        convIn.addEventListener("input", () => { convIn.touched = true; run(); }); convZone.addEventListener("change", run);
+        convIn.addEventListener("input", run); convZone.addEventListener("change", run);
         run();
         panel.appendChild(conv);
+        if (keep && keep.on) { convIn.focus({ preventScroll: true }); try { convIn.setSelectionRange(keep.from, keep.to); } catch (e) {} }
 
         const soon = [];
         list.forEach((z) => L.transitions(z.tz, now, 21).forEach((t) => soon.push({ z, t })));

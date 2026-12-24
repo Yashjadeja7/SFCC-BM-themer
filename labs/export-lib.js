@@ -84,10 +84,12 @@
   /* ---------- groups ---------- */
   const members = (g) => Array.isArray(g.attribute_definitions) ? g.attribute_definitions : [];
   // The API also lists groups that BM neither shows nor exports, some with an ID
-  // that's there twice. shown: the IDs on BM's own page, in BM's order.
+  // that's there twice. shown: the IDs on BM's own page, in BM's order. null: that
+  // page couldn't be read, so all of them. Each ID once, or an import would
+  // replace the group by its empty double.
   function realGroups(groups, shown) {
-    if (!shown) return groups.slice().sort((a, b) => (a.position || 0) - (b.position || 0));
-    return shown.map((id) => groups.filter((g) => g.id === id).sort((a, b) => members(b).length - members(a).length)[0]).filter(Boolean);
+    const ids = shown || [...new Set(groups.slice().sort((a, b) => (a.position || 0) - (b.position || 0)).map((g) => g.id))];
+    return ids.map((id) => groups.filter((g) => g.id === id).sort((a, b) => members(b).length - members(a).length)[0]).filter(Boolean);
   }
   // The groups these attributes are in.
   const groupsOf = (groups, ids) => groups.filter((g) => members(g).some((a) => ids.has(a.id)));
@@ -125,6 +127,20 @@
     const from = Math.max(now - KEEP, kept && kept[ALL] && kept[ALL].at || 0);
     return new Map([...marked].filter(([id, n]) => { const k = kept && kept[id]; return k && Array.isArray(k.list) && k.n === n && k.at > from && k.at <= now; }).map(([id]) => [id, kept[id]]));
   }
+  // Compared with another BM, by the list this browser made there: a function that
+  // says for an attribute "" (the same), "gone" (not there), "type" (its whole
+  // object type isn't there), "kind" (another kind of value) or "?" (not read there).
+  const READ = "*read";                  // { at, ids }: every object type of that BM
+  function against(other) {
+    const by = new Map(), all = other && other[READ] && other[READ].ids;
+    return (t, a) => {
+      const o = other && other[t.id]; if (!o || !Array.isArray(o.list)) return all && !all.includes(t.id) ? "type" : "?";
+      if (!by.has(t.id)) by.set(t.id, new Map(o.list.map((x) => [x.id, x])));
+      const x = by.get(t.id).get(a.id); return !x ? "gone" : x.type !== a.type ? "kind" : "";
+    };
+  }
+  // What only the other one has: ["Product.giftWrap"]. lists: Map: type -> its attributes here.
+  const onlyThere = (other, lists) => Object.keys(other || {}).filter((id) => Array.isArray(other[id].list) && lists.has(id)).sort().flatMap((id) => { const here = new Set(lists.get(id).map((a) => a.id)); return other[id].list.filter((a) => !here.has(a.id)).map((a) => id + "." + a.id); });
   // Another tab may have kept something newer, or marked a type since.
   function together(kept, more) {
     const out = Object.assign({}, kept);
@@ -271,5 +287,5 @@
   const productName = (ids, t) => (ids.length === 1 ? "product-" + (safe(ids[0]) || "1") : "products-" + ids.length) + "-" + stamp(t);
   const orderName = (nos, t) => (nos.length === 1 ? "order-" + (safe(nos[0]) || "1") : "orders-" + nos.length) + "-" + stamp(t) + ".xml";
 
-  L.impex = { esc, first, attribute, filter, kinds, attributeXml, hasValues, typeText, realGroups, groupsOf, members, absent, groupXml, header, marks, usable, together, touched, typeXml, metadata, whole, orderNos, orderIn, countIn, chosen, csrfIn, lost, productRow, idsIn, productQuery, chosenProducts, belongings, productIds, imagesOf, categoriesOf, withCategories, oddName, imageUrl, inZip, metaName, productName, orderName };
+  L.impex = { esc, first, attribute, filter, kinds, attributeXml, hasValues, typeText, realGroups, groupsOf, members, absent, groupXml, header, marks, usable, READ, against, onlyThere, together, touched, typeXml, metadata, whole, orderNos, orderIn, countIn, chosen, csrfIn, lost, productRow, idsIn, productQuery, chosenProducts, belongings, productIds, imagesOf, categoriesOf, withCategories, oddName, imageUrl, inZip, metaName, productName, orderName };
 })(typeof window !== "undefined" ? window : this);

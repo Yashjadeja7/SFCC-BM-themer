@@ -98,7 +98,7 @@ test("a group is whole, or it isn't written", () => {
 test("only the groups BM shows, in its order", () => {
   const a = attr("a"), list = [group("Two", [a], { position: 2 }), group("Ghost", [a], { position: 0 }), group("One", [], { position: 0 }), group("One", [a], { position: 1 })];
   eq(X.realGroups(list, ["One", "Two"]).map((g) => [g.id, X.members(g).length]), [["One", 1], ["Two", 1]], "an ID that's there twice: the one with something in it");
-  eq(X.realGroups(list, null).length, 4);
+  eq(X.realGroups(list, null).map((g) => [g.id, X.members(g).length]), [["Ghost", 1], ["One", 1], ["Two", 1]], "BM's page couldn't be read: each ID once, never the empty double");
   eq(X.groupsOf(X.realGroups(list, ["One", "Two"]), new Set(["a"])).map((g) => g.id), ["One", "Two"]);
   eq(X.groupsOf(list, new Set(["b"])), []);
 });
@@ -271,4 +271,13 @@ test("where things go in the ZIP", () => {
   assert.equal(X.inZip(root, "shirts-master"), root + "/catalogs/shirts-master/catalog.xml");
   assert.equal(X.inZip(root, "shirts-master", "images/a.jpg"), root + "/catalogs/shirts-master/static/default/images/a.jpg");
   assert.equal(X.imageUrl("shirts-master", "images/a b#1.jpg", 255), "/on/demandware.static/-/Sites-shirts-master/default/v" + "ff".padStart(40, "0") + "/images/a%20b%231.jpg");
+});
+
+test("what's missing on another BM", () => {
+  const a = (id, type) => ({ id, name: id, type, at: 1 }), P = { id: "Product" }, O = { id: "Order" }, L1 = { id: "Lookbook", custom: true };
+  const other = { [X.READ]: { at: 5, ids: ["Product", "Order"] }, Product: { at: 5, list: [a("same", "Text"), a("kind", "Text"), a("there", "Date")] } }, how = X.against(other);
+  assert.equal(how(P, a("same", "Text")), ""); assert.equal(how(P, a("here", "Text")), "gone"); assert.equal(how(P, a("kind", "Number")), "kind");
+  assert.equal(how(L1, a("x", "Text")), "type", "that BM has no such object type"); assert.equal(how(O, a("x", "Text")), "?", "it has it, but it wasn't read there");
+  assert.equal(X.against({ Product: other.Product })(L1, a("x", "Text")), "?", "without the list of its types nobody knows"); assert.equal(X.against(undefined)(P, a("x")), "?");
+  eq(X.onlyThere(other, new Map([["Product", [a("same", "Text"), a("kind", "Number")]]])), ["Product.there"]); eq(X.onlyThere(undefined, new Map()), []);
 });

@@ -40,9 +40,13 @@ jobs:
 
       - name: Build the zip
         run: |
-          files="manifest.json LICENSE $(jq -r '[.content_scripts[].js[], .action.default_popup, .icons[], (.background.service_worker // empty)] | unique | .[]' manifest.json)"
+          files="manifest.json LICENSE $(jq -r '[.content_scripts[].js[], .action.default_popup, .icons[], (.background.service_worker // empty), .sandbox.pages[]?] | unique | .[]' manifest.json)"
           # what popup.html loads: its styles, scripts and pictures
           for f in $(grep -oE '(src|href)="[^"#:]+\.(js|css|svg|png)"' popup.html | cut -d'"' -f2); do files="$files $f"; done
+          # what the background script loads itself
+          for f in $(grep -oE 'importScripts\([^)]*\)' background.js | grep -oE '"[^"]+"' | tr -d '"'); do files="$files $f"; done
+          # the sealed box for tools people made, and the tools that come with it
+          if [ -f box.js ]; then files="$files box.js $(find tools -type f)"; fi
           files=$(printf '%s\n' $files | sort -u)
           for f in $files; do [ -f "$f" ] || { echo "::error::$f is missing"; exit 1; }; done
           zip -X "sfcc-bm-themer-$VERSION.zip" $files

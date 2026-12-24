@@ -77,7 +77,7 @@
   function topBar(on, close, swap) {
     const top = h("div", "ex-top"), side = h("div", "ex-side"); side.setAttribute("role", "group"); side.ariaLabel = "What to export";
     [["metadata", "Metadata"], ["products", "Products"]].forEach(([id, name]) => { const b = button(name, "", () => { if (id !== on) swap(id); }); b.setAttribute("aria-pressed", String(id === on)); side.append(b); });
-    top.append(h("h2", "", "Export"), side, cross("Close (Esc)", close)); return top;
+    top.append(L.title("export", "Export"), side, cross("Close (Esc)", close)); return top;
   }
   // Keys stay in the window, which is on top of the page.
   const trap = (box, escape) => ["keydown", "keyup", "keypress"].forEach((k) => box.addEventListener(k, (e) => {
@@ -130,6 +130,7 @@
     .ex-by select { height: 30px; border-radius: 15px; padding: 0 8px 0 10px; }
     .ex-by select.on { background: var(--tint); border-color: var(--acc); font-weight: 600; }
     .ex-by .ex-link { margin-left: 4px; }
+    .ex-vs { flex-basis: 100%; margin: 0; color: var(--mut); } .ex-r .ex-how { color: var(--warn); }
     .ex-age { margin-left: auto; color: var(--mut); }
     .ex-bar h3 { margin: 0 8px 0 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 60px; }
     .ex-bar .ex-find { flex: 1; min-width: 130px; }
@@ -190,6 +191,8 @@
   function metadata(getCtx, signal, addStyle, swap) {
     let box = null, els = {}, back = null, work = null, apps = {};
     let types = [], data = new Map(), counts = new Map(), view = "", q = "", tq = "", grp = "", kind = "", side = "", days = 0, shown = 0, rows = [], problem = "", making = false, scan = null, later = 0, stale = false;
+    // Another BM to compare with, by the list this browser made there: { host, name, at, list, how }.
+    let vs = null, those = [];
     // What's ticked, by type. whole: everything it has when the file is made.
     const picked = new Map();
     const typeOf = (id) => types.find((t) => t.id === id);
@@ -268,6 +271,7 @@
     async function remember() {
       const more = {};
       types.forEach((t) => { const d = data.get(t.id), n = counts.get(t.id); if (d && d.read && !d.problem && n) more[t.id] = { at: d.at, n, u: t.uuid, list: d.list }; });
+      if (scan && scan.n >= scan.of) more[X.READ] = { at: Date.now(), ids: types.map((t) => t.id) };
       if (Object.keys(more).length) L.mem.set(KEPT(), X.together(await L.mem.get(KEPT()), more));
     }
     const soon = (list) => { if (list) stale = true; if (!later) later = setTimeout(() => { const l = stale; later = 0; stale = false; if (!box) return; if (l && view === EVERY) drawList(true); marks(); }, 150); };
@@ -280,6 +284,26 @@
     function age() {
       const at = scan && scan.n >= scan.of ? types.map((t) => known(t).at).filter(Boolean) : [];
       return at.length ? Math.floor((Date.now() - Math.min(...at)) / 60e3) : 0;
+    }
+
+    /* ---------- another BM ---------- */
+    async function readThose() {
+      const kept = await L.mem.all(null), doms = getCtx().settings.domains || {}, mine = "sfccTypes|"; if (!box) return;
+      those = Object.keys(kept).filter((k) => k.startsWith(mine) && k !== KEPT() && kept[k]).map((k) => { const host = k.slice(mine.length), l = kept[k]; return { host, list: l, at: Math.min(...Object.values(l).filter((x) => Array.isArray(x.list)).map((x) => x.at)), name: doms[host] && doms[host].label || L.envShort(host) || host.split(".")[0] }; }).filter((x) => isFinite(x.at));
+      const o = (v, n) => { const e = h("option", "", n); e.value = v; return e; };
+      els.vs.replaceChildren(o("", "Compare with another BM"), ...those.map((x) => o(x.host, "Missing or different on " + x.name)));
+      if (!those.length) { const e = o("-", "Open Export there first, then here again"); e.disabled = true; els.vs.append(e); }
+    }
+    function compare(host) { const x = those.find((y) => y.host === host); vs = x ? Object.assign({ how: X.against(x.list) }, x) : null; drawList(); }
+    const HOW = { gone: "Not there", type: "Its object type isn't there" };
+    const howOf = (r) => { const w = vs.how(r.t, r.a); return w === "kind" ? "There it's " + (((vs.list[r.t.id].list.find((x) => x.id === r.a.id) || {}).type || "").toLowerCase() || "of another kind") : HOW[w] || ""; };
+    function noteOf() {
+      const all = view === EVERY ? types : types.filter((t) => t.id === view), lists = new Map(all.filter((t) => known(t).list).map((t) => [t.id, known(t).list]));
+      const only = X.onlyThere(vs.list, lists), not = all.filter((t) => (known(t).list || []).length && vs.how(t, { id: "" }) === "?").map((t) => t.id);
+      const p = h("p", "ex-vs", "Compared by ID and kind of value with what " + vs.name + " had " + (Math.floor((Date.now() - vs.at) / 60e3) < 1 ? "just now" : L.relText(vs.at, Date.now())) + ".");
+      if (only.length) { const s = h("span", "", " Only there: " + only.slice(0, 4).join(", ") + (only.length > 4 ? " and " + (only.length - 4) + " more." : ".")); s.title = only.slice(0, 60).join("\n"); p.append(s); }
+      if (not.length) { const s = h("span", "", " Not read there: " + not.slice(0, 4).join(", ") + (not.length > 4 ? " and " + (not.length - 4) + " more." : ".")); s.title = not.join("\n"); p.append(s); }
+      return p;
     }
 
     /* ---------- ticking ---------- */
@@ -298,7 +322,8 @@
 
     /* ---------- the list ---------- */
     const date = (at) => { if (!at) return ""; const d = new Date(at), now = new Date(); return d.toDateString() === now.toDateString() ? "Today" : d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" }); };
-    function rowsNow() {
+    const rowsNow = () => { const l = rowsHere(); return vs ? l.filter((r) => { const w = vs.how(r.t, r.a); return w && w !== "?"; }) : l; };
+    function rowsHere() {
       const f = { q, kind, since: days ? Date.now() - days * DAY : 0 };
       if (view === EVERY) return X.filter(inView(), Object.assign(f, { side })).sort((x, y) => y.a.at - x.a.at);
       const t = typeOf(view), gs = t && known(t).groups || [], ids = (list) => new Set(list.flatMap(X.members).map((m) => m.id));
@@ -312,10 +337,10 @@
       if (t && v && t.custom !== (v === "custom")) { go(EVERY); return; }
       drawTypes(); drawList();
     }
-    const clear = () => { q = els.find.value = grp = kind = ""; days = 0; drawList(); els.find.focus(); };
+    const clear = () => { q = els.find.value = grp = kind = els.vs.value = ""; days = 0; vs = null; drawList(); els.find.focus(); };
     function row({ t, a }) {
       const e = h("label", "ex-r" + (view === EVERY ? " two" : "")), c = h("input"), n = h("div"); c.type = "checkbox"; c.dataset.t = t.id; c.dataset.a = a.id;
-      n.append(a.name || a.id); if (a.name && a.name !== a.id) n.append(h("small", "", a.id)); n.title = (a.name || a.id) + "\n" + a.id;
+      n.append(a.name || a.id); if (a.name && a.name !== a.id) n.append(h("small", "", a.id)); if (vs) n.append(h("small", "ex-how", howOf({ t, a }))); n.title = (a.name || a.id) + "\n" + a.id;
       const mine = view === EVERY ? [] : (known(t).groups || []).filter((g) => X.members(g).some((m) => m.id === a.id)).map((g) => X.first(g.display_name) || g.id), last = h("span", "", view === EVERY ? t.id : mine.length > 1 ? mine[0] + " and " + (mine.length - 1) + " more" : mine[0] || (known(t).groups ? "No group" : ""));
       if (mine.length > 1) last.title = mine.join("\n");
       const w = h("span", "", date(a.at)); if (a.at) w.title = new Date(a.at).toLocaleString();
@@ -335,8 +360,9 @@
       if (kind && !kinds.includes(kind)) kinds.push(kind);
       els.kind.hidden = kinds.length < 2;
       els.kind.replaceChildren(...["", ...kinds].map((k) => { const o = h("option", "", k || "Any kind"); o.value = k; o.selected = k === kind; return o; }));
-      [[els.group, grp], [els.kind, kind], [els.days, days]].forEach(([e, on]) => e.classList.toggle("on", !!on));
-      els.clear.hidden = !grp && !kind && !days;
+      const oldNote = els.bar.querySelector(".ex-vs"); if (oldNote) oldNote.remove(); if (vs) els.bar.append(noteOf());
+      [[els.group, grp], [els.kind, kind], [els.days, days], [els.vs, vs]].forEach(([e, on]) => e.classList.toggle("on", !!on));
+      els.clear.hidden = !grp && !kind && !days && !vs;
       els.group.hidden = every || !d || !(d.groups || []).length;
       if (!els.group.hidden) { els.group.replaceChildren(...[["", "All groups"], ...d.groups.map((g) => [g.id, X.first(g.display_name) || g.id]), [NONE, "In no group"]].map(([v, n]) => { const o = h("option", "", n); o.value = v; o.selected = v === grp; return o; })); }
       rows = rowsNow(); shown = 0; els.list.replaceChildren();
@@ -349,10 +375,11 @@
       if (rows.length) {
         const head = h("label", "ex-r head" + (every ? " two" : "")), c = els.every = h("input"); c.type = "checkbox";
         c.addEventListener("change", () => { const on = c.checked, by = new Map(); rows.forEach((r) => by.set(r.t, (by.get(r.t) || []).concat(r.a.id))); by.forEach((ids, x) => set(x, ids, on)); marks(); });
-        head.append(c, h("div", "", (rows.length > 1 ? "All " : "") + many(rows.length, "attribute") + (q || grp || kind || days ? " found" : "") + (every && reading ? " so far, " + scan.n + " of " + scan.of + " object types read" : "")), h("span", "", "Kind"), h("span", "", every ? "Object type" : "Group"), h("span", "", "Changed"));
+        head.append(c, h("div", "", (rows.length > 1 ? "All " : "") + many(rows.length, "attribute") + (vs ? " missing or different there" : q || grp || kind || days ? " found" : "") + (every && reading ? " so far, " + scan.n + " of " + scan.of + " object types read" : "")), h("span", "", "Kind"), h("span", "", every ? "Object type" : "Group"), h("span", "", "Changed"));
         els.list.append(head); els.list.append(...rows.slice(0, PART).map(row)); shown = PART;
         els.list.scrollTop = at; more();
-      } else if (!reading && (q || grp || kind || days)) { none("No attribute fits."); els.list.lastChild.append(h("br"), button("Clear the filters", "ex-link", clear)); }
+      } else if (!reading && vs && !q && !grp && !kind && !days) none("Nothing is missing on " + vs.name + (every ? "." : ", as far as " + view + " goes."));
+      else if (!reading && (q || grp || kind || days || vs)) { none("No attribute fits."); els.list.lastChild.append(h("br"), button("Clear the filters", "ex-link", clear)); }
       else none(every && reading ? "Reading " + scan.of + " object types… " + scan.n + " done" : reading ? "Reading…" : every ? side === "custom" && !types.some((x) => x.custom) ? "This BM has no custom object types." : "No attributes of your own yet." : t && !t.custom ? "Only BM's own attributes here. Every BM has them, so there's nothing to take along" + ((d.groups || []).length ? " but the groups: tick " + t.id + " on the left." : ".") : "No attributes yet.");
       marks(true); focusOn(f);
     }
@@ -476,8 +503,9 @@
       els.group.ariaLabel = "Group"; els.group.addEventListener("change", () => { grp = els.group.value; drawList(); });
       els.days.ariaLabel = "Changed"; [[0, "Changed any time"], [1, "Changed in the last day"], [7, "Changed in 7 days"], [30, "Changed in 30 days"], [90, "Changed in 90 days"], [365, "Changed in 12 months"]].forEach(([v, n]) => { const o = h("option", "", n); o.value = v; els.days.append(o); });
       els.days.addEventListener("change", () => { days = +els.days.value; drawList(); });
+      els.vs = h("select"); els.vs.ariaLabel = "Compare with another BM"; els.vs.append(h("option", "", "Compare with another BM")); els.vs.addEventListener("change", () => compare(els.vs.value));
       els.age = h("span", "ex-age"); els.age.hidden = true; const again = button("Read again", "ex-link", () => load(true)); again.dataset.k = "again"; again.title = "Someone else may have changed attributes since"; els.age.append("", again);
-      const by = h("div", "ex-by"); by.append(els.group, els.kind, els.days, els.clear, els.age);
+      const by = h("div", "ex-by"); by.append(els.group, els.kind, els.days, els.vs, els.clear, els.age);
       els.bar.append(els.name, af, by); els.list.addEventListener("scroll", more, { passive: true });
       mid.append(els.bar, els.list);
       els.say.setAttribute("role", "status");
@@ -494,12 +522,14 @@
       const id = new URLSearchParams(location.search).get("ObjectTypeDefinitionUUID"), name = X.orderIn((document.querySelector(L.part("type.title")) || {}).textContent);
       return types.find((t) => id && t.uuid === id) || typeOf(name) || null;
     }
-    async function open() {
+    // find: an attribute to look for right away.
+    async function open(find) {
       if (box) return;
-      back = document.activeElement; work = new AbortController(); apps = L.bases(); types = []; data = new Map(); scan = null; view = q = tq = grp = kind = side = problem = ""; days = 0;
-      build(); drawList(); drawFile(); els.typeFind.focus();
+      back = document.activeElement; work = new AbortController(); apps = L.bases(); types = []; data = new Map(); scan = null; vs = null; those = []; view = q = tq = grp = kind = side = problem = ""; days = 0;
+      build(); drawList(); drawFile(); els.typeFind.focus(); readThose();
       if (!await load()) return;
-      const t = here(); go(t ? t.id : EVERY); drawFile();
+      const t = find ? null : here(); go(t ? t.id : EVERY); drawFile();
+      if (find) { q = els.find.value = find; drawList(); els.find.focus(); }
       if (t) { els.find.focus(); const on = all(els.types, "[aria-current]")[0]; if (on) on.scrollIntoView({ block: "center" }); }
     }
     // The object types, and what's still known about them. fresh: nothing is, and
@@ -952,7 +982,7 @@
     start(ctx) {
       let style = null, chip = null;
       const addStyle = () => { style = style || ctx.ui.css(STYLE); }, now = () => ctx;
-      const swap = (id) => { M.close(); R.close(); (id === "products" ? R : M).open(); };
+      const swap = (id, find) => { M.close(); R.close(); if (id === "products") R.open(); else M.open(typeof find === "string" ? find : ""); };
       const M = metadata(now, ctx.signal, addStyle, swap), R = products(now, ctx.signal, addStyle, swap), O = orders(now, ctx.signal, addStyle);
       // Without a choice: products where BM is about products.
       const usual = () => swap(/^(ViewProduct|BMCatalog-|VisualMerchandising-|ViewCatalogImpex)/.test(L.bmPath(location.pathname).screen) ? "products" : "metadata");

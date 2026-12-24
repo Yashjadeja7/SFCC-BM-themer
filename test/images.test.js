@@ -159,3 +159,13 @@ test("a ZIP others can open", () => {
     o += 46 + n;
   }
 });
+
+test("The list of products fits in memory and comes back as it was", () => {
+  const at = (view, n) => ({ abs_url: "https://demo.example/on/demandware.static/-/Sites-m/default/dw0a1b2c3d/images/" + view + "/P" + n + ".jpg", dis_base_url: "https://demo.example/dw/image/v2/AAAA/on/demandware.static/-/Sites-m/default/dw0a1b2c3d/images/" + view + "/P" + n + ".jpg" });
+  const list = Array.from({ length: 300 }, (_, n) => I.product({ id: "P" + n, name: { default: "Product " + n }, image_groups: ["large", "medium", "small"].map((v) => ({ view_type: v, images: [at(v, n), at(v, n + "_1")] })) }, "https://demo.example"));
+  list.push(I.product({ id: "none", name: "No image" }, "https://demo.example"), I.product({ id: "one", name: "Only one", image: at("large", "ö 1") }, "https://demo.example"),
+    I.product({ id: "away", name: "Elsewhere", image_groups: [{ view_type: "large", images: [{ abs_url: "https://pics.example/a.jpg" }] }] }, "https://demo.example"));
+  const small = JSON.stringify(I.pack(list));
+  assert.deepEqual(JSON.parse(JSON.stringify(I.unpack(JSON.parse(small)))), JSON.parse(JSON.stringify(list)));
+  assert.ok(small.length < JSON.stringify(list).length / 4, "a quarter of the size at most");
+});

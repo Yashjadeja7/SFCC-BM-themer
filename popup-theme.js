@@ -114,7 +114,7 @@
   function use(t) {
     const c = cfg(); if (!c) return;
     c.theme = Object.assign(themeFields(t), { mode: c.theme.mode });
-    c.presetId = t.id;
+    c.presetId = t.id; c.back = "";
     changed();
   }
   function changed() {
@@ -135,6 +135,7 @@
     const near = tiles()[Math.min(i, tiles().length - 1)];
     if (kb && near) { setRoving(near); near.focus(); }
     toast("Deleted “" + t.name + "”", (kb2) => {
+      const s = P.settings;
       if (at < 0) s.hiddenThemes = s.hiddenThemes.filter((x) => x !== id);
       else if (!isOwn(id)) s.customThemes.splice(Math.min(at, s.customThemes.length), 0, t);
       users.forEach((host) => { const d = s.domains[host]; if (d && !d.presetId && sameLook(d.theme, t)) d.presetId = id; });
@@ -203,6 +204,15 @@
     const c = cfg();
     if (!edit || !c || c.theme.mode === edit.mode) return;
     c.theme.mode = edit.mode; P.saveNow();
+  }
+  // The settings were changed somewhere else meanwhile, see popup.js. was, now:
+  // what was stored before and after that.
+  function outside(was, now) {
+    if (!edit) return;
+    if (!cfg() || !P.settings.enabled) { P.closePage(); return; }
+    const a = was.domains[P.host], b = now.domains[P.host];
+    if (a && b && a.theme.mode !== b.theme.mode) edit.mode = b.theme.mode;
+    drawChooser(); drawEditor();
   }
   function endEdit() {
     const was = edit;
@@ -569,20 +579,24 @@
   }
 
   /* ---------- light or dark ---------- */
-  // The same four buttons on the first page and here.
-  const MODES = [["own", "BM's own", "i-bm", "No theme: BM's original colours"], ["light", "Light", "i-sun", ""], ["dark", "Dark", "i-moon", "Dark mode on and off: " + window.SFCCLABS.keyText("dark")], ["auto", "Auto", "i-auto", "Follow your system setting"]];
+  const MODES = [["light", "Light", "i-sun", ""], ["dark", "Dark", "i-moon", "Dark mode on and off: " + window.SFCCLABS.keyText("dark")], ["auto", "Auto", "i-auto", "Follow your system setting"]];
   function modeButtons(el) {
     el.replaceChildren(...MODES.map(([id, name, pic, title]) => {
-      const b = h("button", { type: "button", "data-mode": id, "data-key": (el.dataset.at || "mode") + ":" + id, "aria-pressed": "false" }, [icon(pic), h("span", { text: name })]);
+      const b = h("button", { type: "button", "data-mode": id, "data-key": "mode:" + id, "aria-pressed": "false" }, [icon(pic), h("span", { text: name })]);
       if (title) b.title = title;
-      b.addEventListener("click", () => setMode(id));
+      b.addEventListener("click", () => look_((c) => { c.theme.mode = id; }));
       return b;
     }));
   }
   function markModes() {
     const c = cfg(); if (!c) return;
-    document.querySelectorAll("[data-modes] > button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === (c.original ? "own" : c.theme.mode) ? "true" : "false"));
+    $("useTheme").checked = !c.original;
+    document.querySelectorAll("[data-modes] > button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === c.theme.mode ? "true" : "false"));
   }
+  // What the first page's switch shows and does. The shortcut does the same.
+  const system = () => matchMedia("(prefers-color-scheme: dark)").matches;
+  const dark = () => { const c = cfg(); return { on: !c.original && ENGINE.resolveDark(c.theme.mode), auto: !c.original && c.theme.mode === "auto" }; };
+  const flipDark = () => look_((c) => ENGINE.flipDark(c, system()), true);
 
   /* ---------- the page ---------- */
   P.pages.fix = { title: () => "Hard to read", panel: "panel-fix" };
@@ -597,15 +611,17 @@
     $("autoContrast").checked = !!c.autoContrast;
     $("autoContrastTag").textContent = ENGINE.resolveDark(c.theme.mode) ? "Repairs what a dark theme leaves unreadable" : "Works in dark mode only";
   }
-  // own: no theme, BM as Salesforce made it
-  function setMode(mode) {
+  // A look you chose yourself is what counts from now on, not the one before it.
+  function look_(change, keep) {
     const c = cfg(); if (!c) return;
-    c.original = mode === "own";
-    if (c.original) P.settings.smoothNav = true; else c.theme.mode = mode;
+    if (!keep) c.back = "";
+    change(c);
     changed(); P.tools.render();
   }
   function wire() {
     modeButtons($("pane-theme").querySelector("[data-modes]"));
+    // Off: no theme, BM as Salesforce made it. The theme is kept for when it's on again.
+    $("useTheme").addEventListener("change", (e) => look_((c) => { c.original = !e.target.checked; }));
     $("themeGrid").addEventListener("keydown", onTileKeys);
     $("fixBtn").addEventListener("click", () => P.openPage("fix"));
     $("shareBtn").addEventListener("click", () => P.openPage("share"));
@@ -634,5 +650,5 @@
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { render(); drawEditor(); P.tools.render(); });
   }
 
-  P.theme = { load, wire, render, picture, nameFor, idOf, modeButtons, markModes };
+  P.theme = { load, wire, render, picture, nameFor, idOf, dark, flipDark, outside };
 })();

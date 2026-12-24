@@ -217,7 +217,7 @@
   const DEFAULT_SETTINGS = {
     version: 2,
     enabled: true,                         // master switch
-    domains: {},                           // host -> { theme, autoContrast, label, presetId, original, tz, css }
+    domains: {},                           // host -> { theme, autoContrast, label, presetId, original, back, tz, css }
     customThemes: [],                      // [{ id, name, ...theme fields }]
     hiddenThemes: [],                      // ids of built-in themes the user deleted
     seedTheme: Object.assign({}, DEFAULT_THEME), // starting look for a newly added domain
@@ -295,6 +295,32 @@
     return PRESETS.map((p) => p.id).filter((id) => Array.isArray(list) && list.indexOf(id) >= 0);
   }
 
+  // The settings were changed somewhere else while we changed them too. base: what
+  // both started from. What only one side changed is taken over. Where both did,
+  // ours counts, but what one of them deleted is gone. Lists of things with an ID
+  // (your own themes) are merged one by one, any other list is one value.
+  function mergeSettings(base, mine, theirs) {
+    const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+    const flat = (v) => JSON.stringify(v, (k, x) => isObj(x) ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x);
+    const byId = (v) => Array.isArray(v) && v.every((x) => isObj(x) && typeof x.id === "string") ? Object.fromEntries(v.map((x) => [x.id, x])) : null;
+    const merge = (b, m, t) => {
+      const was = flat(b);
+      if (flat(m) === was) return t;
+      if (flat(t) === was) return m;
+      if (isObj(m) && isObj(t)) {
+        const out = {}, old = isObj(b) ? b : {};
+        new Set([...Object.keys(t), ...Object.keys(m)]).forEach((k) => {
+          if (has(m, k) && has(t, k)) out[k] = merge(old[k], m[k], t[k]);
+          else if (!has(old, k)) out[k] = has(m, k) ? m[k] : t[k];
+        });
+        return out;
+      }
+      const a = byId(m), c = byId(t);
+      return a && c ? Object.values(merge(byId(b) || {}, a, c)) : m;
+    };
+    return clone(merge(base, mine, theirs));
+  }
+
   // Bring any stored settings (v1 or v2, partial) to the current v2 shape.
   // Returns { settings, migratedFromV1 } — the caller (content script) uses the
   // flag to auto-add the current host once, preserving the user's old look.
@@ -322,6 +348,7 @@
           label: cleanText(d[host].label, 40),
           presetId: d[host].presetId || null,
           original: !!d[host].original,    // keep BM's own look: smooth page changes only
+          back: ["own light", "own dark", "own auto", "auto"].indexOf(d[host].back) >= 0 ? d[host].back : "",   // what switching dark mode goes back to
           tz: normalizeZones(d[host].tz),  // Labs: Clocks
           css: normalizeCssPaths(d[host].css)   // Labs: Quick preview, site id -> stylesheet path
         };
@@ -343,8 +370,20 @@
     return { settings: out, migratedFromV1: true };
   }
 
+  // Dark mode on or off, for the switch and the shortcut. Off again gives back what
+  // was there before: BM's own look (with the theme as it was kept), or following the computer.
+  function flipDark(d, systemDark) {
+    const mode = d.theme.mode, dark = !d.original && (mode === "dark" || mode === "auto" && systemDark), want = !dark;
+    if (d.original || mode === "auto") {
+      d.back = (d.original ? "own " : "") + mode;
+      d.original = false; d.theme.mode = want ? "dark" : "light";
+    } else if (/^own /.test(d.back) && !want) { d.original = true; d.theme.mode = d.back.slice(4); d.back = ""; }
+    else if (d.back === "auto" && want === systemDark) { d.theme.mode = "auto"; d.back = ""; }
+    else d.theme.mode = want ? "dark" : "light";
+  }
+
   /* ---------- Labs settings ---------- */
-  const LAB_IDS = ["search", "clocks", "fields", "preview", "privacy", "logs", "images", "export"];
+  const LAB_IDS = ["search", "clocks", "fields", "preview", "privacy", "logs", "code", "images", "tree", "plan", "export", "own"];
   const LAB_DEFAULT_ON = ["search", "fields"];       // on until switched off
   function normalizeLabs(l) {
     const out = {};
@@ -1221,7 +1260,7 @@ ${GO}{animation-play-state:running!important;}
     luminance, contrast, ensureContrast, mixHex, readableOnGradient, themeTokens,
     RULE_TOKENS, safeSelector, normalizeRule, normalizeRules, normalizeFixes, normalizePack, normalizeParts, buildRulesCSS, buildNavCSS,
     buildModernCSS, buildClassicCSS, buildSectionCSS,
-    clone, newId, normalizeTheme, normalizeSettings, normalizeCustom,
+    clone, newId, normalizeTheme, normalizeSettings, mergeSettings, normalizeCustom, flipDark,
     themeFields, sameLook, partOf, withPart, adapted, inMode, popupColors, gradientCSS, exportConfig, importConfig,
     LAB_IDS, normalizeLabs, normalizeZones, validZone, validCssPath
   };

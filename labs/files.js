@@ -85,33 +85,37 @@
   // known(): the last list of all of Impex, at(words for the find box) }
   L.filesView = function (env) {
     const { signal, why, stamp, clean } = env;
-    const dirs = new Map();             // "Impex/src/" -> { list, bad, busy }
+    const dirs = new Map();             // "Impex/src/" -> { list, bad, busy, next }
     const denied = new Set(), known = new Set(["Impex/"]);      // of the top folders
     let el = null, els = {}, cwd = "Impex/", open = new Set(["Impex/"]), pick = null, by = "at", up = false, q = "", drawn = "", shownPick = "", lost = "", tray = null, probed = false, hot = null;
     const MEM = "sfccDavRoots|" + env.host;
-    const dir = (path) => { if (!dirs.has(path)) dirs.set(path, { list: null, bad: "", busy: null }); return dirs.get(path); };
+    const dir = (path) => { if (!dirs.has(path)) dirs.set(path, { list: null, bad: "", busy: null, next: null }); return dirs.get(path); };
     const parent = (path) => path.replace(/[^/]+\/?$/, "");
     const words = (path) => G.crumbs(path).map((c) => c.name).join(" / ");
 
     /* ---------- reading ---------- */
     function read(path, again) {
       const d = dir(path);
-      if (d.busy || d.list && !again) return d.busy || Promise.resolve(d);
+      // Under way, but maybe from before what you want to see: once more after it.
+      if (d.busy) return again ? d.next = d.next || d.busy.then(() => { d.next = null; return read(path, true); }) : d.busy;
+      if (d.list && !again) return Promise.resolve(d);
       return d.busy = L.dav.list(path, false, signal).then((l) => { d.list = G.inside(l, path); d.bad = ""; }, (e) => { d.bad = why(e, "this folder"); if (e && e.status === 404) d.list = null; })
         .then(() => { d.busy = null; draw(); return d; });
     }
-    // Which of BM's top folders this user has. Asked once for each browser session.
+    // Which of BM's top folders this user has. A refusal counts for five minutes:
+    // after that someone may have been given access, or be someone else.
     async function probe() {
       if (probed) return;
       probed = true;
-      let no = await L.mem.get(MEM);
-      if (!Array.isArray(no)) {
+      const was = await L.mem.get(MEM);
+      let no = was && Array.isArray(was.no) && Date.now() - was.at < 5 * 60e3 ? was.no : null;
+      if (!no) {
         no = [];
         let sure = true;
         await Promise.all(G.ROOTS.map(async ([p]) => { try { await L.dav.list(p, 0, signal); } catch (e) { if (e && (e.status === 403 || e.status === 404)) no.push(p); else sure = false; } }));
-        if (sure) L.mem.set(MEM, no); else probed = false;
+        if (sure) L.mem.set(MEM, { at: Date.now(), no }); else probed = false;
       }
-      no.forEach((p) => denied.add(p));
+      denied.clear(); no.forEach((p) => denied.add(p));
       G.ROOTS.forEach(([p]) => { if (!denied.has(p)) known.add(p); });
       draw();
     }

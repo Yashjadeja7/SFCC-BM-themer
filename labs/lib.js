@@ -10,19 +10,23 @@
     { id: "search", name: "Search everything", sub: "Go anywhere, find anything" },
     { id: "fields", name: "Find a field", sub: "Search BM's long forms" },
     { id: "logs", name: "Logs, jobs and files", sub: "New errors, job runs, BM's folders" },
+    { id: "code", name: "Code", sub: "Read it, see what changed, review it" },
     { id: "images", name: "Product images", sub: "Find missing ones; edit, replace and download" },
+    { id: "tree", name: "Category map", sub: "See and change which products are where" },
+    { id: "plan", name: "Campaign calendar", sub: "What runs when, and why something doesn't" },
     { id: "export", name: "Export", sub: "Only the metadata, products and orders you pick" },
     { id: "clocks", name: "Clocks", sub: "What BM's dates mean in your time" },
     { id: "preview", name: "Quick preview", sub: "See HTML with your site's own styles" },
-    { id: "privacy", name: "Privacy blur", sub: "Hide customer data while you share your screen" }
+    { id: "privacy", name: "Privacy blur", sub: "Hide customer data while you share your screen" },
+    { id: "own", name: "Your own tools", sub: "Add tools that you, others or an AI made" }
   ];
 
   /* ---------- shortcuts on a BM page ----------
      One for everything that opens or switches. labs/core.js listens for the ones
      with Alt+Shift; Search, Logs and Find a field take care of theirs, and Chrome
      of the blur's (chrome://extensions/shortcuts). The popup shows them. */
-  const KEYS = { search: "Ctrl K", logs: "Ctrl J", fields: "Alt Shift F", images: "Alt Shift I", export: "Alt Shift E", clocks: "Alt Shift H", privacy: "Alt Shift B", dark: "Alt Shift D" };
-  const BY_KEY = { KeyI: "images", KeyE: "export", KeyH: "clocks", KeyD: "dark" };
+  const KEYS = { search: "Ctrl K", logs: "Ctrl J", fields: "Alt Shift F", code: "Alt Shift S", images: "Alt Shift I", tree: "Alt Shift C", plan: "Alt Shift K", export: "Alt Shift E", own: "Alt Shift O", clocks: "Alt Shift H", privacy: "Alt Shift B", dark: "Alt Shift D" };
+  const BY_KEY = { KeyS: "code", KeyI: "images", KeyC: "tree", KeyK: "plan", KeyE: "export", KeyO: "own", KeyH: "clocks", KeyD: "dark" };
   const MAC = typeof navigator !== "undefined" && /mac/i.test(navigator.platform || ""), SIGNS = { Ctrl: "⌘", Alt: "⌥", Shift: "⇧" };
   // "Alt Shift E" -> "Alt+Shift+E", on a Mac "⌥⇧E". Takes a key, or a tool's id.
   function keyText(k, mac) {
@@ -51,7 +55,7 @@
     { id: "menu.site", name: "Menu: the site picker", on: "a Merchant Tools screen", s: "#siteselect_select" },
     { id: "zone.site", name: "Site settings: the time zone list", on: "a site's settings", s: "select[name=ChannelForm_SiteTimeZone]" },
     { id: "zone.instance", name: "Global preferences: the instance's time zone", on: "Instance Time Zone", s: "select[name=FormUpdateInstanceTimeZone_InstanceTimeZone]" },
-    { id: "app.new", name: "Coupons, customer groups: the New button", on: "the list of coupons", s: ".screenActions button.slds-button_brand" },
+    { id: "app.new", name: "Coupons, customer groups: the New button", on: "the list of coupons", s: ".screenActions button.slds-button_brand", press: true },
     { id: "page.breadcrumb", name: "Classic screens: the breadcrumb", on: "a content asset", s: "td.breadcrumb" },
     { id: "types.link", name: "Object types: the link to a type", on: "System Object Types", s: 'a.table_detail_link[href*="ObjectTypeDefinitionUUID"]' },
     { id: "type.title", name: "Object type or order: its heading", on: "an object type", s: "td.table_title" },
@@ -65,10 +69,13 @@
     { id: "products.id", name: "Catalog export: a product's ID", on: "Catalog export, Select Products", s: "a.table_detail_link" }
   ];
   let changedParts = {};
+  // The rule pack's selector for a place, or "". Never for a button a tool
+  // presses (press): what gets pressed in BM isn't decided by a download.
+  const packPart = (p, pack) => !p.press && pack && typeof pack[p.id] === "string" ? pack[p.id] : "";
   function setParts(mine, pack) {
-    const next = Object.assign({}, pack, mine), was = JSON.stringify(changedParts);
+    const was = JSON.stringify(changedParts);
     changedParts = {};
-    BM_PARTS.forEach((p) => { if (typeof next[p.id] === "string") changedParts[p.id] = next[p.id]; });
+    BM_PARTS.forEach((p) => { const s = mine && typeof mine[p.id] === "string" ? mine[p.id] : packPart(p, pack); if (s) changedParts[p.id] = s; });
     return JSON.stringify(changedParts) !== was;
   }
   function part(id) {
@@ -257,6 +264,44 @@
   }
   function parseDate(s, order) { const m = DATE_ONLY.exec(String(s || "").trim()); return m ? readDate(m, 1, order) : null; }
   function parseTime(s) { const m = new RegExp("^" + TIME_SRC + "$").exec(String(s || "").trim()); return m ? readTime(m, 1) : null; }
+  // What stands behind a time and says its zone: "Z", "GMT+01:00", "UTC+1", "-0500", "EST".
+  // -> { min, zone, all: nothing comes after it }, { unsure: "BST" } for letters that
+  // mean a different zone in different countries, or null.
+  const LETTERS = { EST: -300, EDT: -240, CST: -360, CDT: -300, MST: -420, MDT: -360, PST: -480, PDT: -420, AKST: -540, AKDT: -480, HST: -600, WET: 0, WEST: 60, CET: 60, CEST: 120, EET: 120, EEST: 180, MSK: 180, JST: 540, KST: 540, AEST: 600, AEDT: 660, NZST: 720, NZDT: 780, BST: null, IST: null, AST: null, GST: null };
+  function zoneBehind(s) {
+    const m = /^(?:\s?(?:GMT|UTC)\s?([+\u2212-])(\d\d?)(?::?(\d\d))?|\s?([+\u2212-])(\d\d):?(\d\d)|([+-])(\d\d)|\s?(Z|GMT|UTC)|\s\(?([A-Z]{3,4})\)?)(?![\w:/+-])/.exec(s); if (!m) return null;
+    const all = m[0].length === s.trimEnd().length; if (m[9]) return { min: 0, zone: "UTC", all };
+    if (m[10]) { if (!Object.prototype.hasOwnProperty.call(LETTERS, m[10])) return null; const min = LETTERS[m[10]]; return min === null ? { unsure: m[10], all } : { min, zone: m[10] + " (" + offsetText(min) + ")", all }; }
+    const h = +(m[2] || m[5] || m[8]), mi = +(m[3] || m[6] || 0), min = ((m[1] || m[4] || m[7]) === "+" ? 1 : -1) * (h * 60 + mi); if (h > 14 || mi > 59) return null; return { min, zone: min ? offsetText(min) : "UTC", all };
+  }
+  // One moment in whatever way somebody has it: a line of a log, BM's own dates,
+  // ISO, as browsers, mail and web servers write it, the seconds or milliseconds
+  // since 1970, or only a time (today's).
+  // tz: the zone when the text doesn't name one. -> { ms, zone, how } or null;
+  // zone: "" when it was the one given. how: "count", "date" or "time".
+  // unsure: letters for a zone that can mean several.
+  const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec", CLOCK = "(\\d{1,2}):(\\d\\d)(?::\\d\\d)?", WORDY = new RegExp("\\b(?:(\\d{1,2})([ /-])([A-Z][a-z]{2})[a-z]*\\2(\\d{4})(?:,? +|:)|([A-Z][a-z]{2})[a-z]* (\\d{1,2}),? (\\d{4}),? +)" + CLOCK + "(?:\\s*([AaPp])\\.?[Mm]\\b)?");
+  function readMoment(text, tz, now, order) {
+    const s = String(text || "").trim(); if (!s || s.length > 400) return null;
+    const ok = (ms, zone, how) => ms > 0 && ms < 72e11 ? { ms, zone, how } : null;
+    let m = /^(\d{10}|\d{13})(?:\.\d+)?$/.exec(s); if (m) return ok(m[1].length === 10 ? Math.round(parseFloat(s) * 1000) : +m[1], "UTC", "count");
+    let w = null, end = 0, from = 0, how = "date";
+    if ((m = WORDY.exec(s))) {
+      const mo = MONTHS.indexOf(m[3] || m[5]) / 3 + 1, t = readTime(m, 8), d = t && mo >= 1 && mo % 1 === 0 && readDate([0, m[4] || m[7], String(mo).padStart(2, "0"), (m[1] || m[6]).padStart(2, "0")], 1);
+      if (d) { w = Object.assign(d, t, { zone: "" }); from = m.index; end = from + m[0].length; }
+    }
+    if (!w && (w = findDates(s, order)[0])) { from = w.index; end = w.end; }
+    if (!w) {
+      m = new RegExp("^" + TIME_SRC).exec(s); const t = m && readTime(m, 1), rest = t ? s.slice(m[0].length) : "", z = rest && zoneBehind(rest); if (!t || rest && !(z && z.all)) return null;
+      const at = now || Date.now(), day = z && z.zone ? wallOf(at + z.min * 60000, "UTC") : wallOf(at, tz); w = Object.assign({ y: day.y, mo: day.mo, d: day.d, zone: "" }, t); end = m[0].length; how = "time";
+    }
+    // The seconds, which the dates on BM's pages don't need.
+    const x = /(?<!\d)\d{1,2}:\d\d(?::(\d\d)(?:[.,](\d{1,9}))?)?/.exec(s.slice(from)), more = x && x[1] ? +x[1] * 1000 + +((x[2] || "") + "000").slice(0, 3) : 0; if (more > 60999) return null;
+    const z = w.zone ? null : zoneBehind(s.slice(end).replace(/^[.,]\d+/, ""));
+    if (z && z.zone) return ok(Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi) + more - z.min * 60000, z.zone, how);
+    // status and later: the clocks go forward or back just then (see wallToUtc).
+    const r = wallToUtc(w, w.zone || tz), out = ok(r.ms + more, w.zone === "GMT" ? "UTC" : w.zone, how); if (out && r.status !== "ok") Object.assign(out, { status: r.status, later: r.later + more }); if (out && z) out.unsure = z.unsure; return out;
+  }
   // Does this text show that the page writes the day first?
   function dayFirst(text) {
     const m = /(?<![\d/])(\d{1,2})\/(\d{1,2})\/(?:\d{4}|\d{2})(?![\d/])/.exec(String(text || ""));
@@ -460,10 +505,10 @@
   }
 
   root.SFCCLABS = Object.assign(root.SFCCLABS || {}, {
-    lib: true, EXPERIMENTS, BM_PARTS, setParts, part,
+    lib: true, EXPERIMENTS, BM_PARTS, packPart, setParts, part,
     KEYS, keyFor, keyText, bmPath, envShort,
     zoneValid, allZones, wallOf, offsetMin, wallToUtc, transitions, zoneName, isUTC, offsetText, diffText, headerOffset, fmt, dayDelta, relText,
-    findDates, parseDate, parseTime, dayFirst, parseSchedule, scheduleState,
+    findDates, parseDate, parseTime, readMoment, dayFirst, parseSchedule, scheduleState,
     normLabel, PRIVACY_GROUPS, privacyReason, togglePrivacyLabel, normalizePrivacy, hasEmail, matchField, fieldName, matchTerms, normalizeFieldSets,
     looksLikeHTML, looksLikeJSON, resolveContent, librariesIn, lintHTML, checkJSON
   });

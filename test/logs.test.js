@@ -192,3 +192,31 @@ test("what's too big to keep for undoing", () => {
   const it = (name, size) => ({ name, old: size == null ? null : file(name, size) });
   eq(G.tooBig([it("new"), it("a", 40), it("b", 70), it("c", 60), it("d", 1)], 100), ["b", "d"]);
 });
+
+test("a job that takes far longer than usual, and what ran beside it", () => {
+  const run = (id, start, ms, state, job) => ({ id, job: job || "feed", start, end: state === "running" ? 0 : start + ms, ms, state: state || "ok" }), M = 60e3;
+  const good = [1, 2, 3, 4, 5].map((i) => run("g" + i, i * 100 * M, (4 + i % 3) * M)), slow = run("s", 900 * M, 13 * M);
+  assert.equal(G.slower(good.concat(slow), slow), 5 * M);
+  assert.equal(G.slower(good.concat(slow), good[0]), 0, "a usual one");
+  assert.equal(G.slower(good.slice(0, 3).concat(slow), slow), 0, "too few to say what's usual");
+  const quick = [1, 2, 3, 4].map((i) => run("q" + i, i * M, 2000)), q = run("q", 90 * M, 9000);
+  assert.equal(G.slower(quick.concat(q), q), 0, "a few seconds more don't matter");
+  const going = run("r", 900 * M, 0, "running");
+  assert.equal(G.slower(good.concat(going), going, 915 * M), 5 * M, "one that's still running counts up to now"); assert.equal(G.slower(good.concat(going), going, 902 * M), 0);
+  const all = [run("a", 10 * M, 5 * M, "ok", "x"), run("b", 14 * M, 9 * M, "ok", "y"), run("c", 40 * M, M, "ok", "z"), run("d", 1 * M, 0, "running", "w"), run("e", 12 * M, M)];
+  eq(G.during(all, 12 * M, 20 * M, "feed").map((r) => r.id), ["d", "a", "b"]);
+});
+
+test("an error that began with a release", () => {
+  const M = 60e3, live = 600 * M;
+  eq(G.sinceLive({ first: 612 * M }, live, 60 * M), { after: 12 * M, quiet: 540 * M });
+  assert.equal(G.sinceLive({ first: 590 * M }, live, 60 * M), null, "it happened before");
+  assert.equal(G.sinceLive({ first: 612 * M }, live, 590 * M), null, "the logs don't go back far enough to say");
+  assert.equal(G.sinceLive({ first: 612 * M }, 0, 60 * M), null, "BM didn't say when it went live");
+});
+
+test("the quota files, and the place in a line of a stack trace", () => {
+  eq(G.pickQuotas([file("Logs/quota-ecom-1-appserver-20261224.log", 5, 10), file("Logs/quota-old.log", 5, 1), file("Logs/customerror-x-20261224.log", 5, 10), file("Logs/quota-empty.log", 0, 10)], 5).map((f) => f.path), ["Logs/quota-ecom-1-appserver-20261224.log"]);
+  assert.equal(G.placeIn("\tat app_x/cartridge/scripts/cart/totals.js:14 (anonymous)"), "app_x/cartridge/scripts/cart/totals.js:14");
+  assert.equal(G.placeIn("\tat modules/server/route.js:69 (next)"), "");
+});
