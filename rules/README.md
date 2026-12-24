@@ -32,6 +32,8 @@ The tools find things in BM's pages with the CSS selectors listed as `BM_PARTS`
 in [`labs/lib.js`](../labs/lib.js). `parts` replaces one by its name. Unknown
 names are ignored and selectors are checked like `s` below. A selector someone
 typed in their own popup (**Settings → When BM changes**) wins over this file.
+Those marked `press` in `BM_PARTS` (`app.new`) are buttons a tool presses: this file
+can't change them, only a new version or the user can.
 
 Leave `parts` out when nothing is broken, and put the same selector in
 `BM_PARTS` for the next release. Versions before 3.0.0 ignore `parts`.

@@ -1076,7 +1076,7 @@
     });
   } catch (e) {}
 
-  try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render); } catch (e) {}
+  try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (settings) clearAutoFix(); render(); }); } catch (e) {}
 
   // Keep the theme's <style> last in its parent, so stylesheets BM adds later
   // (often to <head>) can't override it. Capped per second in case another

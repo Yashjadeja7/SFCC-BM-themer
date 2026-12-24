@@ -316,3 +316,8 @@ test("only letters, in their order, when nothing else matches", () => {
   assert.equal(first("cdply"), "menu:studio_code_deployment");
   assert.equal(S.find(ALL, "xqzt", {}).flat.length, 0);
 });
+test("a menu's code tells other rights apart, not another order", () => {
+  assert.equal(S.menuCode(["a", "b", "c"]), S.menuCode(["c", "a", "b", "a"]));
+  assert.notEqual(S.menuCode(["a", "b"]), S.menuCode(["a", "b", "c"]));
+  assert.match(S.menuCode(MENU.map((x) => x.id)), /^[0-9a-z]{1,7}$/);
+});

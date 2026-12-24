@@ -84,10 +84,12 @@
   /* ---------- groups ---------- */
   const members = (g) => Array.isArray(g.attribute_definitions) ? g.attribute_definitions : [];
   // The API also lists groups that BM neither shows nor exports, some with an ID
-  // that's there twice. shown: the IDs on BM's own page, in BM's order.
+  // that's there twice. shown: the IDs on BM's own page, in BM's order. null: that
+  // page couldn't be read, so all of them. Each ID once, or an import would
+  // replace the group by its empty double.
   function realGroups(groups, shown) {
-    if (!shown) return groups.slice().sort((a, b) => (a.position || 0) - (b.position || 0));
-    return shown.map((id) => groups.filter((g) => g.id === id).sort((a, b) => members(b).length - members(a).length)[0]).filter(Boolean);
+    const ids = shown || [...new Set(groups.slice().sort((a, b) => (a.position || 0) - (b.position || 0)).map((g) => g.id))];
+    return ids.map((id) => groups.filter((g) => g.id === id).sort((a, b) => members(b).length - members(a).length)[0]).filter(Boolean);
   }
   // The groups these attributes are in.
   const groupsOf = (groups, ids) => groups.filter((g) => members(g).some((a) => ids.has(a.id)));

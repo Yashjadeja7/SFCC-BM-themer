@@ -295,6 +295,32 @@
     return PRESETS.map((p) => p.id).filter((id) => Array.isArray(list) && list.indexOf(id) >= 0);
   }
 
+  // The settings were changed somewhere else while we changed them too. base: what
+  // both started from. What only one side changed is taken over. Where both did,
+  // ours counts, but what one of them deleted is gone. Lists of things with an ID
+  // (your own themes) are merged one by one, any other list is one value.
+  function mergeSettings(base, mine, theirs) {
+    const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+    const flat = (v) => JSON.stringify(v, (k, x) => isObj(x) ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x);
+    const byId = (v) => Array.isArray(v) && v.every((x) => isObj(x) && typeof x.id === "string") ? Object.fromEntries(v.map((x) => [x.id, x])) : null;
+    const merge = (b, m, t) => {
+      const was = flat(b);
+      if (flat(m) === was) return t;
+      if (flat(t) === was) return m;
+      if (isObj(m) && isObj(t)) {
+        const out = {}, old = isObj(b) ? b : {};
+        new Set([...Object.keys(t), ...Object.keys(m)]).forEach((k) => {
+          if (has(m, k) && has(t, k)) out[k] = merge(old[k], m[k], t[k]);
+          else if (!has(old, k)) out[k] = has(m, k) ? m[k] : t[k];
+        });
+        return out;
+      }
+      const a = byId(m), c = byId(t);
+      return a && c ? Object.values(merge(byId(b) || {}, a, c)) : m;
+    };
+    return clone(merge(base, mine, theirs));
+  }
+
   // Bring any stored settings (v1 or v2, partial) to the current v2 shape.
   // Returns { settings, migratedFromV1 } — the caller (content script) uses the
   // flag to auto-add the current host once, preserving the user's old look.
@@ -1221,7 +1247,7 @@ ${GO}{animation-play-state:running!important;}
     luminance, contrast, ensureContrast, mixHex, readableOnGradient, themeTokens,
     RULE_TOKENS, safeSelector, normalizeRule, normalizeRules, normalizeFixes, normalizePack, normalizeParts, buildRulesCSS, buildNavCSS,
     buildModernCSS, buildClassicCSS, buildSectionCSS,
-    clone, newId, normalizeTheme, normalizeSettings, normalizeCustom,
+    clone, newId, normalizeTheme, normalizeSettings, mergeSettings, normalizeCustom,
     themeFields, sameLook, partOf, withPart, adapted, inMode, popupColors, gradientCSS, exportConfig, importConfig,
     LAB_IDS, normalizeLabs, normalizeZones, validZone, validCssPath
   };

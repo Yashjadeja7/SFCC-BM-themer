@@ -249,14 +249,15 @@
     return b;
   }
   // The blur's switch says whether something is blurred now, not whether the tool
-  // is ready: people share their screen on the strength of it.
+  // is ready: people share their screen on the strength of it. The same for its
+  // shortcut: it's only there once the tool is on (background.js).
   function privacyCard() {
     const on = isOn("privacy") && !!labsState.privacy;
     const sw = h("input", { type: "checkbox", role: "switch", id: "blurNow", "aria-describedby": "blurSub", "data-key": "blur" });
     sw.checked = on;
     sw.addEventListener("change", () => { if (sw.checked) toggle("privacy", true); else { setState({ privacy: false, peekUntil: 0 }); render(); } });
     return h("div", { class: "card quick" + (on ? " on" : "") }, [
-      h("label", { class: "quick-head", for: "blurNow" }, [P.icon("i-hide"), h("span", { class: "tile-text grow" }, [h("span", { class: "tile-name", text: "Privacy blur" }), h("span", { class: "tile-sub", id: "blurSub", text: on ? "Customer data is blurred" : "Off · " + keyOf("privacy") })]),
+      h("label", { class: "quick-head", for: "blurNow" }, [P.icon("i-hide"), h("span", { class: "tile-text grow" }, [h("span", { class: "tile-name", text: "Privacy blur" }), h("span", { class: "tile-sub", id: "blurSub", text: on ? "Customer data is blurred" : isOn("privacy") ? "Off · " + keyOf("privacy") : "Off" })]),
         h("span", { class: "switch" }, [sw, h("span", { class: "slider", "aria-hidden": "true" })])]),
       privacyChips("home")]);
   }
@@ -313,7 +314,7 @@
     if (!list) return;
     const usePack = P.settings && P.settings.rulePack;
     list.replaceChildren(...L.BM_PARTS.map((p) => {
-      const base = (usePack && packParts[p.id]) || p.s, mine = parts[p.id];
+      const base = (usePack && L.packPart(p, packParts)) || p.s, mine = parts[p.id];
       const found = h("span", { class: "part-n", role: "status" });
       const input = h("input", { type: "text", class: "text-input", spellcheck: "false", autocomplete: "off", "aria-label": "Selector for " + p.name });
       input.value = mine || base;

@@ -224,6 +224,14 @@ test("places in BM: the user's correction wins, bad ones don't get in", () => {
   assert.equal(L.setParts({}, {}), false);
   assert.equal(L.part("form.id"), "[data-dw-tooltip]");
   L.BM_PARTS.forEach((p) => assert.equal(E.safeSelector(p.s), p.s, p.id));
+  // What gets pressed isn't decided by a download, only by us or the user.
+  const press = { "app.new": "button.other" }, ours = L.part("app.new");
+  assert.equal(L.setParts({}, press), false);
+  assert.equal(L.part("app.new"), ours);
+  assert.equal(L.packPart(L.BM_PARTS.find((p) => p.id === "app.new"), press), "");
+  assert.equal(L.setParts(press, {}), true);
+  assert.equal(L.part("app.new"), "button.other");
+  L.setParts({}, {});
 });
 
 test("HTML notes", () => {
