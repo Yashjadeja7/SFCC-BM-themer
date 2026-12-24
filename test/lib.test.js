@@ -33,7 +33,7 @@ test("the short name of an instance", () => {
 test("shortcuts: one key for one thing, and only with Alt+Shift", () => {
   const press = (code, o) => L.keyFor(Object.assign({ code, altKey: true, shiftKey: true }, o));
   assert.equal(new Set(Object.values(L.KEYS)).size, Object.keys(L.KEYS).length);
-  for (const id of ["images", "tree", "pages", "export", "clocks", "dark"]) assert.equal(press("Key" + L.KEYS[id].slice(-1)), id);
+  for (const id of ["images", "tree", "pages", "plan", "words", "export", "clocks", "dark"]) assert.equal(press("Key" + L.KEYS[id].slice(-1)), id);
   assert.equal(press("KeyF"), "", "Find a field takes care of its own");
   assert.equal(press("KeyE", { ctrlKey: true }), "");
   assert.equal(press("KeyE", { shiftKey: false }), "");

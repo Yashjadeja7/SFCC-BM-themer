@@ -5,7 +5,7 @@ All notable changes to SFCC BM Companion (SFCC BM Themer up to 2.4.1). This proj
 
 ## [Unreleased]
 
-Two new tools for merchandising, both off until you turn them on (popup, *Tools*). They
+Four new tools for merchandising, all off until you turn them on (popup, *Tools*). They
 haven't been used on many BMs yet, so try them on a sandbox first.
 
 ### Added
@@ -18,6 +18,13 @@ haven't been used on many BMs yet, so try them on a sandbox first.
   from a library export. Search the words on the pages; find those that are offline, over,
   copies, empty or not linked; see where a picture, content block or content asset is used.
   It only reads.
+
+- **Campaign calendar** (Alt+Shift+K): campaigns, promotions and content slots as bars over
+  time. What runs now, what ends soon, what has no end, and why a promotion doesn't run, who
+  gets it and which others it can't be combined with. It only reads.
+- **Translations** (Alt+Shift+T): which products, categories and promotions miss a text in one
+  of the site's languages. Download them as a list for a translator, read the list back, and get a
+  file for BM's catalog import. It saves nothing in BM itself.
 
 ### Changed
 - **Less waiting for BM.** *Product images* opens at once the second time, also on another

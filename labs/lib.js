@@ -13,6 +13,8 @@
     { id: "images", name: "Product images", sub: "Find missing ones; edit, replace and download" },
     { id: "tree", name: "Category map", sub: "See and change which products are where" },
     { id: "pages", name: "Pages", sub: "Every Page Designer page as a picture" },
+    { id: "plan", name: "Campaign calendar", sub: "What runs when, and why something doesn't" },
+    { id: "words", name: "Translations", sub: "What's missing in which language" },
     { id: "export", name: "Export", sub: "Only the metadata you pick; orders in one click" },
     { id: "clocks", name: "Clocks", sub: "What BM's dates mean in your time" },
     { id: "preview", name: "Quick preview", sub: "See HTML with your site's own styles" },
@@ -23,8 +25,8 @@
      One for everything that opens or switches. labs/core.js listens for the ones
      with Alt+Shift; Search, Logs and Find a field take care of theirs, and Chrome
      of the blur's (chrome://extensions/shortcuts). The popup shows them. */
-  const KEYS = { search: "Ctrl K", logs: "Ctrl J", fields: "Alt Shift F", images: "Alt Shift I", tree: "Alt Shift C", pages: "Alt Shift P", export: "Alt Shift E", clocks: "Alt Shift H", privacy: "Alt Shift B", dark: "Alt Shift D" };
-  const BY_KEY = { KeyI: "images", KeyC: "tree", KeyP: "pages", KeyE: "export", KeyH: "clocks", KeyD: "dark" };
+  const KEYS = { search: "Ctrl K", logs: "Ctrl J", fields: "Alt Shift F", images: "Alt Shift I", tree: "Alt Shift C", pages: "Alt Shift P", plan: "Alt Shift K", words: "Alt Shift T", export: "Alt Shift E", clocks: "Alt Shift H", privacy: "Alt Shift B", dark: "Alt Shift D" };
+  const BY_KEY = { KeyI: "images", KeyC: "tree", KeyP: "pages", KeyK: "plan", KeyT: "words", KeyE: "export", KeyH: "clocks", KeyD: "dark" };
   const MAC = typeof navigator !== "undefined" && /mac/i.test(navigator.platform || ""), SIGNS = { Ctrl: "⌘", Alt: "⌥", Shift: "⇧" };
   // "Alt Shift E" -> "Alt+Shift+E", on a Mac "⌥⇧E". Takes a key, or a tool's id.
   function keyText(k, mac) {

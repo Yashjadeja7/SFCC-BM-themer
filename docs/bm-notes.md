@@ -95,6 +95,18 @@ private one (`/s/-/dw/bm/v1/…`), about 0.3 s a call. Seen (26.10)
 - `*_search` for promotions, campaigns, coupons, customer groups, source code
   groups, slots, stores and A/B tests (per site), products, categories and jobs.
   A `text_query` finds parts of words. `job_search` can only query `id`.
+- What runs when (Docs, the Data API's own description; Unverified here):
+  `sites/<id>/campaign_search` has `start_date`, `end_date`, `coupons`,
+  `customer_groups`, `source_code_groups`, but can't sort by a date.
+  `promotion_campaign_assignment_search` and
+  `slot_configuration_campaign_assignment_search` have their own `schedule`, `enabled`
+  and `rank`; `coupons_based`, `customer_groups_based` and `source_code_based` set
+  to false mean that the campaign's are ignored. `promotion_search` has
+  `promotion_class` and `exclusivity`: `no` goes with any promotion, `class` with none
+  of its class, `global` with no other.
+- Languages (Docs; Unverified here): `sites/<id>/locale_info/locales`. A localized
+  text comes as one object with every language that has a value,
+  `{"default": …, "de": …}`; HTML texts as `{"source": …, "markup": …}`.
 - `system_object_definitions/<Type>/attribute_definitions?count=1000`, and
   `…/SitePreferences/attribute_groups?expand=definition` for every preference
   with its group in one call (about half a second).
@@ -548,6 +560,10 @@ press `find`. Seen (26.10)
 
 ## Open questions
 
+- Does a catalog import in the mode *Merge* keep the languages of a text that aren't
+  in the file? *Translations* writes all of them, so it doesn't matter there.
+- Does the locale fallback work the same for every attribute? It can be switched off
+  for a locale, and search refinements have none (Docs).
 - Whether every BM XHR counts as activity for the idle logout, and WebDAV
   requests too.
 - What Salesforce's terms say about an extension using BM's API with the user's

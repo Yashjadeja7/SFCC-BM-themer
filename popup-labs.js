@@ -177,6 +177,14 @@
       about: "Your Page Designer pages with what's on them, so you recognise them. Find those that nobody sees any more, copies, and pages nothing leads to; search the text on them, and see where a picture is used. It reads a library export from Impex or from your computer, and changes nothing.",
       open: "Open the pages", icon: "i-pages", hint: "See what's on them"
     },
+    plan: {
+      about: "Campaigns, promotions and content slots on one calendar: what runs now, what ends soon, and when nothing runs at all. Press a promotion to see why it isn't shown, who gets it, and which others it can't be combined with. Press a day to see only what runs then. It changes nothing.",
+      open: "Open the calendar", icon: "i-plan", hint: "What runs when"
+    },
+    words: {
+      about: "Products, categories and promotions without a text in one of your languages. Download what's missing as a list for a translator, read it back when it's done, and get a file for BM's catalog import. Nothing changes in BM until you import that file yourself.",
+      open: "Open translations", icon: "i-words", hint: "What's missing where"
+    },
     export: {
       about: "Metadata: tick attributes or whole object types and download them as one XML file, with the groups they're in. Orders: the Orders list has a button that exports the whole list, the orders you ticked, or the one you have open. The orders stay as they are.",
       open: "Open metadata export", icon: "i-export", hint: "Metadata and orders", home: "Export"

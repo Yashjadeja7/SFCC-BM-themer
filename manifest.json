@@ -49,6 +49,8 @@
         "labs/export-lib.js",
         "labs/tree-lib.js",
         "labs/pages-lib.js",
+        "labs/plan-lib.js",
+        "labs/words-lib.js",
         "labs/core.js",
         "labs/api.js",
         "labs/clocks.js",
@@ -61,6 +63,8 @@
         "labs/images.js",
         "labs/tree.js",
         "labs/pages.js",
+        "labs/plan.js",
+        "labs/words.js",
         "labs/export.js"
       ],
       "run_at": "document_start",

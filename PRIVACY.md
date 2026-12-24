@@ -134,6 +134,19 @@ you've added.
   reads all this in the open page and only shows it: nothing is changed, stored
   or sent anywhere. Pictures load from that BM's own static files; those on other
   servers aren't loaded. *Download as list* saves a list to your computer.
+- **Campaign calendar**: when you open it, it asks that BM for the site's campaigns,
+  promotions, content slot configurations and which are in which campaign, with
+  their dates, coupon IDs, customer group IDs and source code groups. No coupon
+  codes from a list and no customers. The answers stay in the browser's
+  memory for five minutes. It changes nothing. *Download as list* saves a list to
+  your computer.
+- **Translations**: when you open it, it asks that BM for the site's languages and
+  for the names, descriptions and page titles of its online products, or of its
+  categories or promotions, in every language. The texts stay in the open page
+  and are gone when you close it; the list of languages (30 minutes) and the one you chose
+  last stay in the browser's memory. A translated list you choose is read in the
+  page and sent nowhere; for the products in it, BM is asked again for the
+  texts it has now. The lists and import files are saved to your computer.
 - **Export**: for metadata it reads the object types, attributes and attribute
   groups from the BM you're signed in to, when you open it and again when you
   download or copy. It changes nothing there. For orders it runs BM's own order
